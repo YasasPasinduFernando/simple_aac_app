@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../models/aac_card_model.dart';
 import 'card_storage_service.dart';
@@ -342,6 +343,26 @@ class BackupService {
     } on PlatformException {
       return null;
     }
+  }
+
+  static Future<void> shareZipFile(
+    String filePath, {
+    String mimeType = 'application/zip',
+    String chooserTitle = 'Share',
+  }) async {
+    if (Platform.isAndroid) {
+      try {
+        final ok = await _channel.invokeMethod<bool>('shareFile', {
+          'filePath': filePath,
+          'mimeType': mimeType,
+          'title': chooserTitle,
+        });
+        if (ok == true) return;
+      } catch (_) {
+        // Fallback to share_plus if native channel is unavailable
+      }
+    }
+    await Share.shareXFiles([XFile(filePath, mimeType: mimeType)]);
   }
 
   static Future<String?> saveZipToDownloads(List<int> zipBytes) =>

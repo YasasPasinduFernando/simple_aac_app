@@ -2,10 +2,13 @@ package com.example.simple_aac_app
 
 import android.app.Activity
 import android.app.KeyguardManager
+import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import androidx.core.content.FileProvider
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Rect
@@ -155,6 +158,20 @@ class MainActivity : FlutterActivity() {
                     }
                 } else if (call.method == "getSdkVersion") {
                     result.success(Build.VERSION.SDK_INT)
+                } else if (call.method == "shareFile") {
+                    val filePath = call.argument<String>("filePath")
+                    val mimeType = call.argument<String>("mimeType") ?: "application/zip"
+                    val chooserTitle = call.argument<String>("title") ?: "Share"
+                    if (filePath.isNullOrBlank()) {
+                        result.error("NO_PATH", "No filePath provided", null)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        shareFileViaChooser(filePath, mimeType, chooserTitle)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("SHARE_FAILED", e.message, null)
+                    }
                 } else if (call.method == "openExternalUrl") {
                     val rawUrl = call.argument<String>("url")
                     if (rawUrl == null || (!rawUrl.startsWith("https://") && !rawUrl.startsWith("http://"))) {
@@ -563,6 +580,46 @@ class MainActivity : FlutterActivity() {
             "interior design",
             "font"
         )
+    }
+
+    private fun shareFileViaChooser(filePath: String, mimeType: String, chooserTitle: String) {
+        val source = File(filePath)
+        if (!source.exists() || source.length() <= 0L) {
+            throw Exception("File does not exist: $filePath")
+        }
+        val shareCacheDir = File(cacheDir, "share_plus")
+        if (!shareCacheDir.exists()) {
+            shareCacheDir.mkdirs()
+        }
+        val targetFile = File(shareCacheDir, source.name)
+        source.copyTo(targetFile, overwrite = true)
+
+        val uri = FileProvider.getUriForFile(
+            this,
+            "${packageName}.flutter.share_provider",
+            targetFile
+        )
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newUri(contentResolver, targetFile.name, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val targets = packageManager.queryIntentActivities(
+            shareIntent,
+            PackageManager.MATCH_DEFAULT_ONLY
+        )
+        for (resolveInfo in targets) {
+            grantUriPermission(
+                resolveInfo.activityInfo.packageName,
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
+        val chooser = Intent.createChooser(shareIntent, chooserTitle).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(chooser)
     }
 
     private fun saveToDownloads(fileName: String, bytes: ByteArray): String {

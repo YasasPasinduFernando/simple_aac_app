@@ -9,7 +9,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../data/default_seed_cards.dart';
 import '../models/aac_card_model.dart';
@@ -4210,9 +4209,9 @@ class _HomePageState extends State<HomePage> {
       },
     );
     if (sharePath != null && mounted) {
-      await Share.shareXFiles(
-        [XFile(sharePath!)],
-        text: 'AAC App backup',
+      await BackupService.shareZipFile(
+        sharePath!,
+        chooserTitle: 'Share AAC Backup',
       );
     }
   }

@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../models/aac_card_model.dart';
 import '../services/backup_service.dart';
@@ -134,9 +133,10 @@ class _SharePackageDialogState extends State<SharePackageDialog> {
     if (res == null || _isActionBusy) return;
     setState(() => _isActionBusy = true);
     try {
-      await Share.shareXFiles(
-        [XFile(res.packageFile.path, mimeType: 'application/zip')],
-        text: 'Simple AAC ${widget.card.isFolder ? "folder" : "card"}: ${widget.card.getLabel(widget.language)}',
+      await BackupService.shareZipFile(
+        res.packageFile.path,
+        chooserTitle:
+            'Share ${widget.card.isFolder ? "Folder" : "Card"} Package',
       );
       if (mounted) {
         Navigator.of(context).pop();
