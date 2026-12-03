@@ -31,6 +31,7 @@ import com.google.mlkit.vision.objects.ObjectDetector
 import com.google.mlkit.vision.objects.defaults.ObjectDetectorOptions
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileOutputStream
@@ -48,6 +49,9 @@ class MainActivity : FlutterActivity() {
     private val authChannelName = "aac_auth"
     private val orientationChannelName = "aac_orientation"
     private val lifecycleChannelName = "aac_lifecycle"
+    private val nearbyChannelName = "aac_nearby"
+    private val nearbyEventsChannelName = "aac_nearby_events"
+    private var nearbyManager: NearbySharingManager? = null
     private var isSystemProcessRecreation = false
     private var currentFolderStack: ArrayList<String> = ArrayList()
     private var restoredFolderStack: ArrayList<String>? = null
@@ -388,6 +392,14 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        val manager = nearbyManager ?: NearbySharingManager(this).also { nearbyManager = it }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, nearbyChannelName)
+            .setMethodCallHandler { call, result ->
+                manager.handleMethodCall(call, result)
+            }
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, nearbyEventsChannelName)
+            .setStreamHandler(manager)
     }
 
     private fun analyzeImageOffline(path: String): Map<String, Any> {
@@ -526,7 +538,20 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        if (nearbyManager?.onRequestPermissionsResult(requestCode, grantResults) == true) {
+            return
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    }
+
     override fun onDestroy() {
+        nearbyManager?.stopAll()
+        nearbyManager = null
         imageLabeler?.close()
         objectDetector?.close()
         imageLabeler = null

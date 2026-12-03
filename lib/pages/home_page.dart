@@ -26,6 +26,7 @@ import '../models/category_metadata.dart';
 import '../models/edit_session_snapshot.dart';
 import '../services/card_editor_draft_service.dart';
 import '../services/navigation_state_service.dart';
+import '../services/nearby_sharing_service.dart';
 import '../services/recycle_bin_service.dart';
 import '../services/personalize_service.dart';
 import '../services/starter_pack_service.dart';
@@ -41,6 +42,7 @@ import '../widgets/color_vision_dialog.dart';
 import '../widgets/professional_color_picker_dialog.dart';
 import '../widgets/share_package_dialog.dart';
 import '../widgets/import_package_dialog.dart';
+import '../widgets/nearby_transfer_dialog.dart';
 
 import '../widgets/child_friendly_splash.dart';
 import '../widgets/edit_mode_bar.dart';
@@ -3915,6 +3917,16 @@ class _HomePageState extends State<HomePage> {
                   await _backupAndShare();
                 },
               ),
+              if (NearbySharingService.isSupportedPlatform)
+                DialogOptionTile(
+                  icon: Icons.wifi_tethering_rounded,
+                  title: 'Share Nearby',
+                  subtitle: 'Send directly to another phone offline',
+                  onTap: () async {
+                    Navigator.pop(context);
+                    await _backupAndShareNearby();
+                  },
+                ),
             ],
           ),
         ),
@@ -4008,7 +4020,6 @@ class _HomePageState extends State<HomePage> {
       if (!allowed || !mounted) return;
     }
 
-    CardPackagePreview? preview;
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
@@ -4036,17 +4047,32 @@ class _HomePageState extends State<HomePage> {
         return;
       }
 
+      await _inspectAndImportPackageFile(sourceFile, cleanupTempFile: tempCopy);
+    } catch (e) {
+      if (!mounted) return;
+      final msg = e is CardPackageException
+          ? e.message
+          : 'Invalid or unreadable shared card package.';
+      _showMessage(msg);
+    }
+  }
+
+  Future<void> _inspectAndImportPackageFile(
+    File sourceFile, {
+    File? cleanupTempFile,
+  }) async {
+    CardPackagePreview? preview;
+    try {
       await _runAsyncOperation(
         title: 'Checking Shared Package...',
         subtitle: 'Validating cards, media & checksums',
         task: () async {
           preview = await CardPackageService.stageAndInspectPackage(
-            sourceFile: sourceFile!,
+            sourceFile: sourceFile,
             currentCards: cards,
           );
-          final tc = tempCopy;
-          if (tc != null && await tc.exists()) {
-            await tc.delete();
+          if (cleanupTempFile != null && await cleanupTempFile.exists()) {
+            await cleanupTempFile.delete();
           }
         },
       );
@@ -4115,11 +4141,82 @@ class _HomePageState extends State<HomePage> {
       }
     } catch (e) {
       await preview?.disposeStaging();
+      rethrow;
+    }
+  }
+
+  Future<void> _backupAndShareNearby() async {
+    String? sharePath;
+    await _runAsyncOperation(
+      title: 'Preparing Backup...',
+      subtitle: 'Packaging cards, GIFs & voice clips',
+      task: () async {
+        final zipBytes = await BackupService.buildBackupZip(
+          cards,
+          settings: _buildBackupSettings(),
+        );
+        if (zipBytes == null) {
+          _showMessage('Backup failed to create zip');
+          return;
+        }
+        final docsDir = await getApplicationDocumentsDirectory();
+        final path = '${docsDir.path}/aac_backup.zip';
+        await File(path).writeAsBytes(zipBytes, flush: true);
+        sharePath = path;
+      },
+    );
+    if (sharePath != null && mounted) {
+      await NearbyTransferDialog.showSend(
+        context,
+        filePath: sharePath!,
+        title: 'Full Backup',
+      );
+    }
+  }
+
+  Future<void> _receiveNearbyWithDialog() async {
+    if (CaregiverLockService.instance.isEnabled) {
+      final allowed = await CaregiverLockService.instance.authenticate(
+        context,
+        title: 'Receive Nearby',
+        reason: 'Confirm phone lock to receive shared cards or backups',
+      );
+      if (!allowed || !mounted) return;
+    }
+
+    final receivedFile = await NearbyTransferDialog.showReceive(context);
+    if (receivedFile == null || !mounted) return;
+
+    try {
+      final bytes = await receivedFile.readAsBytes();
+      final backupInfo = await BackupService.inspectBackupZipBytes(bytes);
       if (!mounted) return;
-      final msg = e is CardPackageException
-          ? e.message
-          : 'Invalid or unreadable shared card package.';
-      _showMessage(msg);
+
+      if (backupInfo.isCardPackage) {
+        await _inspectAndImportPackageFile(
+          receivedFile,
+          cleanupTempFile: receivedFile,
+        );
+      } else if (backupInfo.isValid) {
+        await _confirmAndApplyFullRestore(bytes);
+      } else {
+        _showMessage(
+          backupInfo.errorMessage ?? 'Received file is not a valid Simple AAC package.',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        final msg = e is CardPackageException
+            ? e.message
+            : 'Could not process received file.';
+        _showMessage(msg);
+      }
+    } finally {
+      try {
+        if (await receivedFile.exists()) {
+          await receivedFile.delete();
+        }
+      } catch (_) {}
     }
   }
 
@@ -5040,6 +5137,9 @@ class _HomePageState extends State<HomePage> {
                     onBackup: _backupWithPicker,
                     onRestore: _restoreWithPicker,
                     onImportSharedCards: _importSharedCardsWithPicker,
+                    onReceiveNearby: NearbySharingService.isSupportedPlatform
+                        ? _receiveNearbyWithDialog
+                        : null,
                     onShowStarterPack: _showStarterPackDialog,
                     onOpenRecycleBin: _openRecycleBin,
                     onResetSettings: _confirmResetSettings,

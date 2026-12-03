@@ -60,6 +60,7 @@ class HomeDrawer extends StatelessWidget {
   final VoidCallback onBackup;
   final VoidCallback onRestore;
   final VoidCallback? onImportSharedCards;
+  final VoidCallback? onReceiveNearby;
   final VoidCallback? onShowStarterPack;
   final VoidCallback? onOpenRecycleBin;
   final VoidCallback onResetSettings;
@@ -139,6 +140,7 @@ class HomeDrawer extends StatelessWidget {
     required this.onBackup,
     required this.onRestore,
     this.onImportSharedCards,
+    this.onReceiveNearby,
     this.onShowStarterPack,
     this.onOpenRecycleBin,
     required this.onResetSettings,
@@ -426,6 +428,16 @@ class HomeDrawer extends StatelessWidget {
                     subtitle:
                         'Safely add cards or folders shared from another device.',
                     onTap: onImportSharedCards!,
+                  ),
+                if (onReceiveNearby != null)
+                  _buildDrawerItem(
+                    context,
+                    itemKey: const ValueKey('drawer_receive_nearby_item'),
+                    icon: Icons.wifi_tethering_rounded,
+                    title: 'Receive Nearby',
+                    subtitle:
+                        'Connect directly to receive cards or backup offline',
+                    onTap: onReceiveNearby!,
                   ),
                 if (onShowStarterPack != null)
                   _buildDrawerItem(

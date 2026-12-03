@@ -6,6 +6,8 @@ import 'package:path_provider/path_provider.dart';
 import '../models/aac_card_model.dart';
 import '../services/backup_service.dart';
 import '../services/card_package_service.dart';
+import '../services/nearby_sharing_service.dart';
+import 'nearby_transfer_dialog.dart';
 import 'styled_dialog_header.dart';
 
 /// Compact export preview dialog for sharing a saved card or folder as a `.simpleaac.zip` package.
@@ -312,6 +314,26 @@ class _SharePackageDialogState extends State<SharePackageDialog> {
           child: const Text('Cancel'),
         ),
         if (!_isPreparing && _errorMessage == null) ...[
+          if (NearbySharingService.isSupportedPlatform)
+            OutlinedButton.icon(
+              key: const ValueKey('share_pkg_nearby_btn'),
+              icon: const Icon(Icons.wifi_tethering_rounded, size: 18),
+              label: const Text('Share Nearby'),
+              onPressed: _isActionBusy
+                  ? null
+                  : () async {
+                      final res = _exportResult;
+                      if (res == null) return;
+                      final sent = await NearbyTransferDialog.showSend(
+                        context,
+                        filePath: res.packageFile.path,
+                        title: widget.card.getLabel(widget.language),
+                      );
+                      if (sent == true && mounted) {
+                        Navigator.of(context).pop();
+                      }
+                    },
+            ),
           OutlinedButton.icon(
             key: const ValueKey('share_pkg_save_file_btn'),
             icon: const Icon(Icons.save_alt_rounded, size: 18),
