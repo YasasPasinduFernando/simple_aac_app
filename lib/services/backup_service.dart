@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
@@ -13,11 +14,35 @@ import 'starter_pack_service.dart';
 class BackupPayload {
   final List<AACCard> cards;
   final Map<String, dynamic> settings;
+  final String? errorMessage;
 
   const BackupPayload({
     required this.cards,
     required this.settings,
+    this.errorMessage,
   });
+}
+
+class BackupPreviewInfo {
+  final int topLevelCardCount;
+  final int totalCardCount;
+  final int folderCount;
+  final bool hasSettings;
+  final int mediaFileCount;
+  final bool isCardPackage;
+  final String? errorMessage;
+
+  const BackupPreviewInfo({
+    required this.topLevelCardCount,
+    required this.totalCardCount,
+    required this.folderCount,
+    required this.hasSettings,
+    required this.mediaFileCount,
+    this.isCardPackage = false,
+    this.errorMessage,
+  });
+
+  bool get isValid => errorMessage == null && !isCardPackage && totalCardCount > 0;
 }
 
 class BackupService {
@@ -144,6 +169,161 @@ class BackupService {
       return sdk ?? 0;
     } catch (_) {
       return 0;
+    }
+  }
+
+  static Future<String> sha256File(File file) async {
+    final digest = await sha256.bind(file.openRead()).first;
+    return digest.toString();
+  }
+
+  static Future<String?> createPreRestoreSafetySnapshot(
+    List<AACCard> cards, {
+    Map<String, dynamic>? settings,
+    Directory? overrideDir,
+  }) async {
+    final zipBytes = await buildBackupZip(cards, settings: settings);
+    if (zipBytes == null || zipBytes.isEmpty) return null;
+    final dir = overrideDir ?? await getApplicationDocumentsDirectory();
+    final tmpPath = '${dir.path}/aac_pre_restore_backup.zip.tmp';
+    final finalPath = '${dir.path}/aac_pre_restore_backup.zip';
+    final tmpFile = File(tmpPath);
+    await tmpFile.writeAsBytes(zipBytes, flush: true);
+    if (!await tmpFile.exists() || await tmpFile.length() <= 0) {
+      return null;
+    }
+    final finalFile = File(finalPath);
+    if (Platform.isWindows && await finalFile.exists()) {
+      await finalFile.delete();
+    }
+    await tmpFile.rename(finalPath);
+    return finalPath;
+  }
+
+  static Future<bool> _isCardPackageDir(Directory dir) async {
+    final manifestFile = File('${dir.path}/manifest.json');
+    if (!await manifestFile.exists()) return false;
+    try {
+      final decoded = jsonDecode(await manifestFile.readAsString());
+      return decoded is Map && decoded['packageType'] == 'aac_card_package';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static int _countFolders(List<AACCard> cards) {
+    var count = 0;
+    for (final c in cards) {
+      if (c.isFolder || c.subCards.isNotEmpty) {
+        count++;
+      }
+      count += _countFolders(c.subCards);
+    }
+    return count;
+  }
+
+  static Future<BackupPreviewInfo> inspectBackupZipBytes(List<int> bytes) async {
+    if (bytes.isEmpty) {
+      return const BackupPreviewInfo(
+        topLevelCardCount: 0,
+        totalCardCount: 0,
+        folderCount: 0,
+        hasSettings: false,
+        mediaFileCount: 0,
+        errorMessage: 'Selected backup file is empty.',
+      );
+    }
+    final tempDir = await Directory.systemTemp.createTemp('aac_backup_inspect_');
+    try {
+      try {
+        await _extractZipBytesToDirectory(bytes, tempDir);
+      } catch (e) {
+        return const BackupPreviewInfo(
+          topLevelCardCount: 0,
+          totalCardCount: 0,
+          folderCount: 0,
+          hasSettings: false,
+          mediaFileCount: 0,
+          errorMessage: 'Invalid or corrupted backup ZIP file.',
+        );
+      }
+
+      if (await _isCardPackageDir(tempDir)) {
+        return const BackupPreviewInfo(
+          topLevelCardCount: 0,
+          totalCardCount: 0,
+          folderCount: 0,
+          hasSettings: false,
+          mediaFileCount: 0,
+          isCardPackage: true,
+          errorMessage:
+              'This file is a shared card package (.simpleaac.zip). Use Import Shared Cards instead.',
+        );
+      }
+
+      Directory? backupRoot;
+      if (await File('${tempDir.path}/cards.json').exists()) {
+        backupRoot = tempDir;
+      } else if (await File('${tempDir.path}/AAC_Backup/cards.json').exists()) {
+        backupRoot = Directory('${tempDir.path}/AAC_Backup');
+      }
+
+      if (backupRoot == null) {
+        return const BackupPreviewInfo(
+          topLevelCardCount: 0,
+          totalCardCount: 0,
+          folderCount: 0,
+          hasSettings: false,
+          mediaFileCount: 0,
+          errorMessage: 'Backup not found in selected file.',
+        );
+      }
+
+      final raw = await File('${backupRoot.path}/cards.json').readAsString();
+      final decoded = jsonDecode(raw);
+      final List<dynamic> cardList = decoded is List
+          ? decoded
+          : (decoded is Map && decoded['cards'] is List
+              ? decoded['cards'] as List<dynamic>
+              : const []);
+      final parsed = <AACCard>[];
+      for (final item in cardList) {
+        if (item is Map) {
+          try {
+            parsed.add(AACCard.fromJson(Map<String, dynamic>.from(item)));
+          } catch (_) {}
+        }
+      }
+
+      final settings = await _readSettings(backupRoot);
+      var mediaCount = 0;
+      final filesDir = Directory('${backupRoot.path}/files');
+      if (await filesDir.exists()) {
+        await for (final e in filesDir.list(recursive: true)) {
+          if (e is File) mediaCount++;
+        }
+      }
+
+      return BackupPreviewInfo(
+        topLevelCardCount: parsed.length,
+        totalCardCount: CardStorageService.countCards(parsed),
+        folderCount: _countFolders(parsed),
+        hasSettings: settings.isNotEmpty,
+        mediaFileCount: mediaCount,
+      );
+    } catch (_) {
+      return const BackupPreviewInfo(
+        topLevelCardCount: 0,
+        totalCardCount: 0,
+        folderCount: 0,
+        hasSettings: false,
+        mediaFileCount: 0,
+        errorMessage: 'Unable to read backup archive.',
+      );
+    } finally {
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
     }
   }
 
@@ -278,11 +458,12 @@ class BackupService {
       final base = _basename(sourceFile.path);
       final mediaDir = await CardStorageService.mediaDirectory(mediaType);
       final destPath = '${mediaDir.path}/$base';
+      final sourceHash = await sha256File(sourceFile);
       var targetPath = destPath;
       var counter = 1;
       while (await File(targetPath).exists()) {
         final existingFile = File(targetPath);
-        if (await existingFile.length() == await sourceFile.length()) {
+        if (await sha256File(existingFile) == sourceHash) {
           targetPath = existingFile.path;
           break;
         }
@@ -348,7 +529,20 @@ class BackupService {
         await _extractZipBytesToDirectory(bytes, tempDir);
       } catch (e) {
         debugPrint('[BackupService] failed to unpack zip bytes: $e');
-        return const BackupPayload(cards: [], settings: {});
+        return const BackupPayload(
+          cards: [],
+          settings: {},
+          errorMessage: 'Invalid or corrupted backup ZIP file.',
+        );
+      }
+      if (await _isCardPackageDir(tempDir)) {
+        debugPrint('[BackupService] rejected card package in full restore');
+        return const BackupPayload(
+          cards: [],
+          settings: {},
+          errorMessage:
+              'This file is a shared card package (.simpleaac.zip). Please use Import Shared Cards instead.',
+        );
       }
       final directManifest = File('${tempDir.path}/cards.json');
       final nestedManifest = File('${tempDir.path}/AAC_Backup/cards.json');
@@ -422,10 +616,15 @@ List<int> _encodeZipDirectoryWorker(String dirPath) {
 }
 
 void _extractZipBytesWorker(_ExtractZipArgs args) {
+  const int maxBackupUncompressedBytes = 1024 * 1024 * 1024; // 1 GB safety cap
   final target = Directory(args.targetPath);
   final targetRoot = target.absolute.path.replaceAll('\\', '/');
   final archive = ZipDecoder().decodeBytes(args.bytes);
+  var totalUncompressed = 0;
   for (final file in archive) {
+    if (file.isSymbolicLink) {
+      continue;
+    }
     final rawName = file.name.replaceAll('\\', '/');
     if (rawName.startsWith('/') ||
         rawName.split('/').any((seg) => seg == '..')) {
@@ -438,9 +637,18 @@ void _extractZipBytesWorker(_ExtractZipArgs args) {
       continue;
     }
     if (file.isFile) {
+      if (file.size > maxBackupUncompressedBytes ||
+          totalUncompressed + file.size > maxBackupUncompressedBytes) {
+        throw const FormatException('Backup archive exceeds safe uncompressed limit');
+      }
+      final content = file.content as List<int>;
+      totalUncompressed += content.length;
+      if (totalUncompressed > maxBackupUncompressedBytes) {
+        throw const FormatException('Backup archive exceeds safe uncompressed limit');
+      }
       final outFile = File(outPath);
       outFile.parent.createSync(recursive: true);
-      outFile.writeAsBytesSync(file.content as List<int>, flush: true);
+      outFile.writeAsBytesSync(content, flush: true);
     } else {
       Directory(outPath).createSync(recursive: true);
     }
