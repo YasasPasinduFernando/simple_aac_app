@@ -16,6 +16,7 @@ import '../models/aac_card_model.dart';
 import '../models/tts_token.dart';
 import '../models/tutorial_step.dart';
 import '../services/backup_service.dart';
+import '../services/card_package_service.dart';
 import '../services/card_storage_service.dart';
 import '../services/caregiver_lock_service.dart';
 import '../services/multilingual_concept_service.dart';
@@ -39,6 +40,8 @@ import '../widgets/select_category_dialog.dart';
 import '../widgets/select_grid_size_dialog.dart';
 import '../widgets/color_vision_dialog.dart';
 import '../widgets/professional_color_picker_dialog.dart';
+import '../widgets/share_package_dialog.dart';
+import '../widgets/import_package_dialog.dart';
 
 import '../widgets/child_friendly_splash.dart';
 import '../widgets/edit_mode_bar.dart';
@@ -443,6 +446,13 @@ class _HomePageState extends State<HomePage> {
 
       final prefs = results[0] as SharedPreferences;
       final loadedCards = results[1] as List<AACCard>;
+      if (HomePage.initialCardsForTesting == null) {
+        unawaited(
+          CardPackageService.recoverInterruptedImportIfAny(
+            currentCards: loadedCards,
+          ),
+        );
+      }
 
       final nextGridColumns =
           (prefs.getInt('gridColumns') ?? prefs.getInt('grid_columns') ?? 2)
@@ -1216,6 +1226,22 @@ class _HomePageState extends State<HomePage> {
       _showManageSubCardsDialog(card);
     } else if (action == CardEditorAction.duplicate) {
       await _duplicateCard(card, candidateData: duplicateCandidateCard);
+    } else if (action == CardEditorAction.share) {
+      if (CaregiverLockService.instance.isEnabled) {
+        final allowed = await CaregiverLockService.instance.authenticate(
+          context,
+          title: card.isFolder ? 'Share Folder' : 'Share Card',
+          reason: 'Confirm phone lock to share communication cards',
+        );
+        if (!allowed || !mounted) return;
+      }
+      if (mounted) {
+        await SharePackageDialog.show(
+          context,
+          card: card,
+          language: currentLanguage,
+        );
+      }
     } else if (action == CardEditorAction.saved) {
       debugPrint(
         '[HomePage] card editor saved: id=${card.id}, label=${card.label}, '
@@ -3842,6 +3868,14 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _backupWithPicker() async {
+    if (CaregiverLockService.instance.isEnabled) {
+      final allowed = await CaregiverLockService.instance.authenticate(
+        context,
+        title: 'Export Backup',
+        reason: 'Confirm phone lock to export or share a backup',
+      );
+      if (!allowed || !mounted) return;
+    }
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -3896,6 +3930,21 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _restoreWithPicker() async {
+    if (CaregiverLockService.instance.isEnabled) {
+      final allowed = await CaregiverLockService.instance.authenticate(
+        context,
+        title: 'Import Restore',
+        reason: 'Confirm phone lock to restore a backup',
+      );
+      if (!allowed || !mounted) return;
+    }
+    bool hasSafetySnapshot = false;
+    try {
+      final docsDir = await getApplicationDocumentsDirectory();
+      hasSafetySnapshot =
+          await File('${docsDir.path}/aac_pre_restore_backup.zip').exists();
+    } catch (_) {}
+    if (!mounted) return;
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -3927,6 +3976,16 @@ class _HomePageState extends State<HomePage> {
                   await _restoreFromPickedFile();
                 },
               ),
+              if (hasSafetySnapshot)
+                DialogOptionTile(
+                  icon: Icons.health_and_safety_rounded,
+                  title: 'Pre-Restore Safety Snapshot',
+                  subtitle: 'Recover board saved before last restore',
+                  onTap: () async {
+                    Navigator.pop(context);
+                    await _restoreFromSafetySnapshot();
+                  },
+                ),
             ],
           ),
         ),
@@ -3938,6 +3997,131 @@ class _HomePageState extends State<HomePage> {
         ],
       ),
     );
+  }
+
+  Future<void> _importSharedCardsWithPicker() async {
+    if (CaregiverLockService.instance.isEnabled) {
+      final allowed = await CaregiverLockService.instance.authenticate(
+        context,
+        title: 'Import Shared Cards',
+        reason: 'Confirm phone lock to import shared cards',
+      );
+      if (!allowed || !mounted) return;
+    }
+
+    CardPackagePreview? preview;
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['zip'],
+        withData: false,
+      );
+      if (result == null || !mounted) return;
+
+      final picked = result.files.single;
+      File? sourceFile;
+      File? tempCopy;
+      if (picked.path != null) {
+        sourceFile = File(picked.path!);
+      } else if (picked.bytes != null) {
+        final tempDir = await getTemporaryDirectory();
+        tempCopy = File(
+          '${tempDir.path}/picked_pkg_${DateTime.now().microsecondsSinceEpoch}.simpleaac.zip',
+        );
+        await tempCopy.writeAsBytes(picked.bytes!, flush: true);
+        sourceFile = tempCopy;
+      }
+
+      if (sourceFile == null) {
+        _showMessage('Cannot read selected shared package.');
+        return;
+      }
+
+      await _runAsyncOperation(
+        title: 'Checking Shared Package...',
+        subtitle: 'Validating cards, media & checksums',
+        task: () async {
+          preview = await CardPackageService.stageAndInspectPackage(
+            sourceFile: sourceFile!,
+            currentCards: cards,
+          );
+          final tc = tempCopy;
+          if (tc != null && await tc.exists()) {
+            await tc.delete();
+          }
+        },
+      );
+
+      if (preview == null || !mounted) return;
+
+      final decision = await ImportPackageDialog.show(
+        context,
+        preview: preview!,
+        currentCards: cards,
+        language: currentLanguage,
+      );
+
+      if (decision == null || !mounted) {
+        await preview!.disposeStaging();
+        return;
+      }
+
+      // Re-verify Caregiver Lock if enabled before committing
+      if (CaregiverLockService.instance.isEnabled) {
+        final stillAllowed = await CaregiverLockService.instance.authenticate(
+          context,
+          title: 'Confirm Import',
+          reason: 'Confirm phone lock to add shared cards',
+        );
+        if (!stillAllowed || !mounted) {
+          await preview!.disposeStaging();
+          return;
+        }
+      }
+
+      CardPackageImportResult? importResult;
+      await _runAsyncOperation(
+        title: 'Importing Shared Cards...',
+        subtitle: 'Copying media & updating board safely',
+        task: () async {
+          importResult = await CardPackageService.commitStagedImport(
+            preview: preview!,
+            activeCards: cards,
+            visibleCardIdsByParent: visibleCardIdsByParent,
+            destinationMode: decision.destinationMode,
+            targetFolderId: decision.targetFolderId,
+            separateFolderName: decision.separateFolderName,
+            duplicatePolicy: decision.duplicatePolicy,
+          );
+        },
+      );
+
+      if (!mounted || importResult == null) return;
+      setState(() {
+        _updateCategories();
+      });
+
+      final res = importResult!;
+      if (res.importedTotalCardCount == 0) {
+        _showMessage(
+          'All items are already present (${res.skippedDuplicateCount} duplicate(s) skipped) — no new items were imported.',
+        );
+      } else {
+        final skippedNote = res.skippedDuplicateCount > 0
+            ? ' (${res.skippedDuplicateCount} duplicate(s) skipped)'
+            : '';
+        _showMessage(
+          'Imported ${res.importedTotalCardCount} item(s)$skippedNote.',
+        );
+      }
+    } catch (e) {
+      await preview?.disposeStaging();
+      if (!mounted) return;
+      final msg = e is CardPackageException
+          ? e.message
+          : 'Invalid or unreadable shared card package.';
+      _showMessage(msg);
+    }
   }
 
   Future<void> _runAsyncOperation({
@@ -4069,37 +4253,111 @@ class _HomePageState extends State<HomePage> {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['zip'],
-        withData: true,
+        withData: false,
       );
       if (result == null || !mounted) return;
 
       final picked = result.files.single;
-      await _runAsyncOperation(
-        title: 'Restoring Backup...',
-        subtitle: 'Unpacking cards, GIFs & settings safely',
-        task: () async {
-          var zipBytes = picked.bytes;
-          if (zipBytes == null && picked.path != null) {
-            zipBytes = await File(picked.path!).readAsBytes();
-          }
-          if (zipBytes == null) {
-            _showMessage('Cannot read selected backup');
-            return;
-          }
-          final payload = await BackupService.restoreFromZipBytes(zipBytes);
-          if (!mounted) return;
-          if (payload.cards.isEmpty) {
-            _showMessage('Backup not found in selected file');
-            return;
-          }
-          _applyRestoredBackup(payload);
-          _showMessage('Backup restored successfully!');
-        },
-      );
+      List<int>? zipBytes = picked.bytes;
+      if (zipBytes == null && picked.path != null) {
+        zipBytes = await File(picked.path!).readAsBytes();
+      }
+      if (zipBytes == null) {
+        _showMessage('Cannot read selected backup');
+        return;
+      }
+      await _confirmAndApplyFullRestore(zipBytes);
     } catch (e) {
       debugPrint('[HomePage] Backup restore failed: $e');
       _showMessage('Invalid or unreadable backup ZIP file');
     }
+  }
+
+  Future<void> _confirmAndApplyFullRestore(
+    List<int> zipBytes, {
+    bool createSafetySnapshot = true,
+  }) async {
+    BackupPreviewInfo? info;
+    await _runAsyncOperation(
+      title: 'Inspecting Backup...',
+      subtitle: 'Validating archive without modifying your board',
+      task: () async {
+        info = await BackupService.inspectBackupZipBytes(zipBytes);
+      },
+    );
+    if (!mounted || info == null) return;
+
+    if (!info!.isValid) {
+      _showMessage(info!.errorMessage ?? 'Backup not found in selected file');
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const StyledDialogHeader(
+          icon: Icons.warning_amber_rounded,
+          title: 'Confirm Full Restore',
+          subtitle: 'This replaces your current communication board',
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Backup contains ${info!.totalCardCount} cards (${info!.folderCount} folders), ${info!.mediaFileCount} media files${info!.hasSettings ? ", and appearance settings" : ""}.',
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Full restore replaces all existing cards and applicable settings. Caregiver PIN and Recycle Bin are preserved. A pre-restore safety snapshot will be saved first.',
+              style: TextStyle(fontSize: 13),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('confirm_full_restore_btn'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Restore Now'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    await _runAsyncOperation(
+      title: 'Restoring Backup...',
+      subtitle: 'Creating safety snapshot & unpacking archive',
+      task: () async {
+        if (createSafetySnapshot) {
+          final snapshotPath = await BackupService.createPreRestoreSafetySnapshot(
+            cards,
+            settings: _buildBackupSettings(),
+          );
+          if (snapshotPath == null) {
+            _showMessage(
+              'Could not create pre-restore safety snapshot. Restore cancelled safely.',
+            );
+            return;
+          }
+        }
+        final payload = await BackupService.restoreFromZipBytes(zipBytes);
+        if (!mounted) return;
+        if (payload.cards.isEmpty) {
+          _showMessage(
+            payload.errorMessage ?? 'Backup not found in selected file',
+          );
+          return;
+        }
+        _applyRestoredBackup(payload);
+        _showMessage('Backup restored successfully!');
+      },
+    );
   }
 
   void _applyRestoredBackup(BackupPayload payload) {
@@ -4311,33 +4569,36 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _restoreFromAppDocsZip() async {
-    await _runAsyncOperation(
-      title: 'Restoring Backup...',
-      subtitle: 'Restoring local backup ZIP safely',
-      task: () async {
-        try {
-          final docsDir = await getApplicationDocumentsDirectory();
-          final zipFile = File('${docsDir.path}/aac_backup.zip');
-          if (!await zipFile.exists()) {
-            _showMessage('No backup found in app folder');
-            return;
-          }
-          final payload = await BackupService.restoreFromZipBytes(
-            await zipFile.readAsBytes(),
-          );
-          if (!mounted) return;
-          if (payload.cards.isEmpty) {
-            _showMessage('Backup not found in app folder file');
-            return;
-          }
-          _applyRestoredBackup(payload);
-          _showMessage('Backup restored successfully!');
-        } catch (e) {
-          debugPrint('[HomePage] AppDocs restore failed: $e');
-          _showMessage('Backup file could not be restored');
-        }
-      },
-    );
+    try {
+      final docsDir = await getApplicationDocumentsDirectory();
+      final zipFile = File('${docsDir.path}/aac_backup.zip');
+      if (!await zipFile.exists()) {
+        _showMessage('No backup found in app folder');
+        return;
+      }
+      await _confirmAndApplyFullRestore(await zipFile.readAsBytes());
+    } catch (e) {
+      debugPrint('[HomePage] AppDocs restore failed: $e');
+      _showMessage('Backup file could not be restored');
+    }
+  }
+
+  Future<void> _restoreFromSafetySnapshot() async {
+    try {
+      final docsDir = await getApplicationDocumentsDirectory();
+      final zipFile = File('${docsDir.path}/aac_pre_restore_backup.zip');
+      if (!await zipFile.exists()) {
+        _showMessage('No pre-restore safety snapshot found');
+        return;
+      }
+      await _confirmAndApplyFullRestore(
+        await zipFile.readAsBytes(),
+        createSafetySnapshot: false,
+      );
+    } catch (e) {
+      debugPrint('[HomePage] Safety snapshot restore failed: $e');
+      _showMessage('Safety snapshot could not be restored');
+    }
   }
 
   void _showAbout() {
@@ -4779,6 +5040,7 @@ class _HomePageState extends State<HomePage> {
                     onShowVisibleCount: _showVisibleCountDialog,
                     onBackup: _backupWithPicker,
                     onRestore: _restoreWithPicker,
+                    onImportSharedCards: _importSharedCardsWithPicker,
                     onShowStarterPack: _showStarterPackDialog,
                     onOpenRecycleBin: _openRecycleBin,
                     onResetSettings: _confirmResetSettings,

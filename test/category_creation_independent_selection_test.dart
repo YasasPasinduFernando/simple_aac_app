@@ -131,6 +131,10 @@ void main() {
     }
     final target = find.text(text);
     final drawerScrollable = find.byType(Scrollable).last;
+    if (target.evaluate().isEmpty) {
+      await tester.drag(drawerScrollable, const Offset(0, 600));
+      await tester.pumpAndSettle();
+    }
     await tester.scrollUntilVisible(target, 200, scrollable: drawerScrollable);
     await tester.pumpAndSettle();
     await tester.tap(target);

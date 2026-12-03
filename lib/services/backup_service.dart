@@ -327,19 +327,25 @@ class BackupService {
     }
   }
 
-  static Future<String?> saveZipToDownloads(List<int> zipBytes) async {
+  static Future<String?> saveBytesToDownloads(
+    String fileName,
+    List<int> bytes,
+  ) async {
     try {
       return await _channel.invokeMethod<String>(
         'saveToDownloads',
         {
-          'fileName': 'aac_backup.zip',
-          'bytes': Uint8List.fromList(zipBytes),
+          'fileName': fileName,
+          'bytes': Uint8List.fromList(bytes),
         },
       );
     } on PlatformException {
       return null;
     }
   }
+
+  static Future<String?> saveZipToDownloads(List<int> zipBytes) =>
+      saveBytesToDownloads('aac_backup.zip', zipBytes);
 
   static Future<List<AACCard>> restoreFromBackupDir(
     Directory backupDir,

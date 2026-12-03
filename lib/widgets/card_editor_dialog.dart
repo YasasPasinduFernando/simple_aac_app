@@ -22,7 +22,7 @@ import 'smart_image_search_dialog.dart';
 import 'styled_dialog_header.dart';
 import 'tutorial/tutorial_overlay.dart';
 
-enum CardEditorAction { saved, addSubCard, manageSubCards, duplicate }
+enum CardEditorAction { saved, addSubCard, manageSubCards, duplicate, share }
 
 enum _FolderToWordChoice { moveToHome, delete, cancel }
 
@@ -744,6 +744,52 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
     }
   }
 
+  bool _hasUnsavedEdits() {
+    if (_controllerEn.text.trim() != widget.card.label.trim()) return true;
+    if (_controllerSi.text.trim() != (widget.card.labelSinhala ?? '').trim()) {
+      return true;
+    }
+    if (_controllerTa.text.trim() != (widget.card.labelTamil ?? '').trim()) {
+      return true;
+    }
+    if (_selectedCategory != widget.card.category) return true;
+    if (_selectedType != widget.card.type) return true;
+    if (widget.card.imagePath != _initialImagePath) return true;
+    return false;
+  }
+
+  Future<void> _handleSharePressed() async {
+    if (_isClosing || widget.isNew) return;
+    if (_hasUnsavedEdits()) {
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Unsaved Edits'),
+          content: const Text(
+            'Unsaved changes will not be included in the shared package. Share the last saved version?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Share Saved'),
+            ),
+          ],
+        ),
+      );
+      if (proceed != true || !mounted) return;
+      _revertUnsavedImage();
+    }
+    _isClosing = true;
+    await _stopAll();
+    if (mounted) {
+      Navigator.pop(context, CardEditorAction.share);
+    }
+  }
+
   Future<bool?> _showDuplicateConfirmationDialog(
     BuildContext context,
     AACCard candidate,
@@ -1276,6 +1322,34 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
                         ),
                       ),
                       onPressed: _handleDuplicatePressed,
+                    ),
+                  ],
+                  if (!widget.isNew) ...[
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      key: const ValueKey('card_editor_share_btn'),
+                      icon: const Icon(Icons.ios_share_rounded, size: 20),
+                      label: Text(
+                        (widget.card.isFolder || _selectedType == 'folder')
+                            ? 'Share Folder'
+                            : 'Share Card',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF0369A1),
+                        side: const BorderSide(
+                          color: Color(0xFF0369A1),
+                          width: 1.5,
+                        ),
+                        minimumSize: const Size.fromHeight(48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: _handleSharePressed,
                     ),
                   ],
                 ],

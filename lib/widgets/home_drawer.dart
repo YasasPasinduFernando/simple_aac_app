@@ -59,6 +59,7 @@ class HomeDrawer extends StatelessWidget {
   final VoidCallback? onShowCardTextSize;
   final VoidCallback onBackup;
   final VoidCallback onRestore;
+  final VoidCallback? onImportSharedCards;
   final VoidCallback? onShowStarterPack;
   final VoidCallback? onOpenRecycleBin;
   final VoidCallback onResetSettings;
@@ -137,6 +138,7 @@ class HomeDrawer extends StatelessWidget {
     this.onShowCardTextSize,
     required this.onBackup,
     required this.onRestore,
+    this.onImportSharedCards,
     this.onShowStarterPack,
     this.onOpenRecycleBin,
     required this.onResetSettings,
@@ -415,6 +417,16 @@ class HomeDrawer extends StatelessWidget {
                   subtitle: 'Restore board from zip backup',
                   onTap: onRestore,
                 ),
+                if (onImportSharedCards != null)
+                  _buildDrawerItem(
+                    context,
+                    itemKey: const ValueKey('drawer_import_shared_cards_item'),
+                    icon: Icons.download_for_offline_rounded,
+                    title: 'Import Shared Cards',
+                    subtitle:
+                        'Safely add cards or folders shared from another device.',
+                    onTap: onImportSharedCards!,
+                  ),
                 if (onShowStarterPack != null)
                   _buildDrawerItem(
                     context,
