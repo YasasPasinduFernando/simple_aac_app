@@ -22,6 +22,7 @@ import '../services/google_drive_backup_service.dart';
 import '../services/external_import_service.dart';
 import '../utils/external_import_strings.dart';
 import 'external_import_page.dart';
+import 'card_search_page.dart';
 import 'google_drive_backup_page.dart';
 import '../services/multilingual_concept_service.dart';
 import '../services/network_policy_service.dart';
@@ -2286,108 +2287,28 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Future<void> _speakCardInSearch(AACCard card) async {
+    if (card.voicePath != null && card.voicePath!.isNotEmpty) {
+      final played = await _playVoice(card.voicePath!);
+      if (played) return;
+    }
+    final text = card.getLabel(currentLanguage).trim();
+    if (text.isNotEmpty) {
+      await _speak(text);
+    }
+  }
+
   void _showSearchDialog() {
-    final controller = TextEditingController(text: searchQuery);
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) {
-        final viewInsets = MediaQuery.of(context).viewInsets;
-        final colorScheme = Theme.of(context).colorScheme;
-        return AnimatedPadding(
-          padding: EdgeInsets.only(
-            left: 16,
-            right: 16,
-            bottom: viewInsets.bottom + 24,
-            top: 16,
-          ),
-          duration: const Duration(milliseconds: 150),
-          curve: Curves.easeOut,
-          child: Material(
-            borderRadius: BorderRadius.circular(24),
-            color: colorScheme.surface,
-            elevation: 6,
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const StyledDialogHeader(
-                      icon: Icons.search_rounded,
-                      title: 'Search Cards',
-                      subtitle: 'Find a word across the current board',
-                    ),
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: controller,
-                      decoration: InputDecoration(
-                        labelText: 'Search cards',
-                        hintText: 'Type keyword...',
-                        prefixIcon: const Icon(Icons.search_rounded),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      autofocus: true,
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(context),
-                          child: const Text('Cancel'),
-                        ),
-                        const SizedBox(width: 6),
-                        TextButton(
-                          onPressed: () {
-                            setState(() {
-                              searchQuery = '';
-                            });
-                            Navigator.pop(context);
-                          },
-                          child: const Text('Clear'),
-                        ),
-                        const SizedBox(width: 8),
-                        FilledButton(
-                          onPressed: () {
-                            final pattern = controller.text.trim();
-                            if (pattern.isEmpty) {
-                              setState(() {
-                                searchQuery = '';
-                              });
-                              Navigator.pop(context);
-                              return;
-                            }
-                            try {
-                              RegExp(pattern);
-                              setState(() {
-                                searchQuery = pattern;
-                              });
-                              Navigator.pop(context);
-                            } catch (_) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                    content: Text('Invalid regex pattern')),
-                              );
-                            }
-                          },
-                          child: const Text('Apply'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    ).whenComplete(controller.dispose);
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CardSearchPage(
+          allCards: cards,
+          boardLanguage: currentLanguage,
+          gridColumns: gridColumns,
+          onSpeakCard: _speakCardInSearch,
+        ),
+      ),
+    );
   }
 
   Map<String, dynamic> _buildBackupSettings() {
@@ -5347,6 +5268,7 @@ class _HomePageState extends State<HomePage> {
                             ? _openGoogleDriveBackupPage
                             : null,
                     onImportSharedCards: _importSharedCardsWithPicker,
+                    onSearchCards: _showSearchDialog,
                     onReceiveNearby: NearbySharingService.isSupportedPlatform
                         ? _receiveNearbyWithDialog
                         : null,

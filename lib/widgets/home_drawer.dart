@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/tutorial_service.dart';
+import '../utils/card_search_strings.dart';
 import '../utils/theme_accessibility.dart';
 import 'tutorial/mini_guides_dialog.dart';
 
@@ -62,6 +63,7 @@ class HomeDrawer extends StatelessWidget {
   final VoidCallback? onOpenGoogleDriveBackup;
   final VoidCallback? onImportSharedCards;
   final VoidCallback? onReceiveNearby;
+  final VoidCallback? onSearchCards;
   final VoidCallback? onShowStarterPack;
   final VoidCallback? onOpenRecycleBin;
   final VoidCallback onResetSettings;
@@ -143,6 +145,7 @@ class HomeDrawer extends StatelessWidget {
     this.onOpenGoogleDriveBackup,
     this.onImportSharedCards,
     this.onReceiveNearby,
+    this.onSearchCards,
     this.onShowStarterPack,
     this.onOpenRecycleBin,
     required this.onResetSettings,
@@ -450,6 +453,28 @@ class HomeDrawer extends StatelessWidget {
                         'Connect directly to receive cards or backup offline',
                     onTap: onReceiveNearby!,
                   ),
+                if (onSearchCards != null) ...[
+                  _buildDrawerItem(
+                    context,
+                    itemKey: const ValueKey('drawer_search_cards_item'),
+                    icon: Icons.search_rounded,
+                    title: CardSearchStrings(
+                      currentLanguageLabel.contains('සිංහල')
+                          ? 'si'
+                          : currentLanguageLabel.contains('தமிழ்')
+                              ? 'ta'
+                              : 'en',
+                    ).title,
+                    subtitle: CardSearchStrings(
+                      currentLanguageLabel.contains('සිංහල')
+                          ? 'si'
+                          : currentLanguageLabel.contains('தமிழ்')
+                              ? 'ta'
+                              : 'en',
+                    ).settingsSubtitle,
+                    onTap: onSearchCards!,
+                  ),
+                ],
                 if (onShowStarterPack != null)
                   _buildDrawerItem(
                     context,
