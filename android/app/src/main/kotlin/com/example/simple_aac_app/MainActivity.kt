@@ -55,7 +55,10 @@ class MainActivity : FlutterActivity() {
     private val lifecycleChannelName = "aac_lifecycle"
     private val nearbyChannelName = "aac_nearby"
     private val nearbyEventsChannelName = "aac_nearby_events"
+    private val driveChannelName = "aac_drive"
+    private val driveEventsChannelName = "aac_drive_events"
     private var nearbyManager: NearbySharingManager? = null
+    private var googleDriveManager: GoogleDriveBackupManager? = null
     private var isSystemProcessRecreation = false
     private var currentFolderStack: ArrayList<String> = ArrayList()
     private var restoredFolderStack: ArrayList<String>? = null
@@ -472,6 +475,14 @@ class MainActivity : FlutterActivity() {
             }
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, nearbyEventsChannelName)
             .setStreamHandler(manager)
+
+        val driveMgr = googleDriveManager ?: GoogleDriveBackupManager(this).also { googleDriveManager = it }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, driveChannelName)
+            .setMethodCallHandler { call, result ->
+                driveMgr.handleMethodCall(call, result)
+            }
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, driveEventsChannelName)
+            .setStreamHandler(driveMgr)
     }
 
     private fun analyzeImageOffline(path: String): Map<String, Any> {
@@ -750,6 +761,9 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (nearbyManager?.onActivityResult(requestCode, resultCode) == true) {
+            return
+        }
+        if (googleDriveManager?.onActivityResult(requestCode, resultCode, data) == true) {
             return
         }
         if (requestCode == REQUEST_CODE_DRIVE_CREATE) {

@@ -88,4 +88,5 @@ dependencies {
     implementation("com.google.mlkit:image-labeling:17.0.9")
     implementation("com.google.mlkit:object-detection:17.0.2")
     implementation("com.google.android.gms:play-services-nearby:19.0.0")
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
 }

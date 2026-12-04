@@ -59,8 +59,7 @@ class HomeDrawer extends StatelessWidget {
   final VoidCallback? onShowCardTextSize;
   final VoidCallback onBackup;
   final VoidCallback onRestore;
-  final VoidCallback? onBackupToDrive;
-  final VoidCallback? onRestoreFromDrive;
+  final VoidCallback? onOpenGoogleDriveBackup;
   final VoidCallback? onImportSharedCards;
   final VoidCallback? onReceiveNearby;
   final VoidCallback? onShowStarterPack;
@@ -141,8 +140,7 @@ class HomeDrawer extends StatelessWidget {
     this.onShowCardTextSize,
     required this.onBackup,
     required this.onRestore,
-    this.onBackupToDrive,
-    this.onRestoreFromDrive,
+    this.onOpenGoogleDriveBackup,
     this.onImportSharedCards,
     this.onReceiveNearby,
     this.onShowStarterPack,
@@ -423,23 +421,14 @@ class HomeDrawer extends StatelessWidget {
                   subtitle: 'Restore board from zip backup',
                   onTap: onRestore,
                 ),
-                if (onBackupToDrive != null)
+                if (onOpenGoogleDriveBackup != null)
                   _buildDrawerItem(
                     context,
-                    itemKey: const ValueKey('drawer_backup_drive_item'),
-                    icon: Icons.cloud_upload_outlined,
-                    title: 'Back Up to Drive',
-                    subtitle: 'Save backup to your personal Google Drive',
-                    onTap: onBackupToDrive!,
-                  ),
-                if (onRestoreFromDrive != null)
-                  _buildDrawerItem(
-                    context,
-                    itemKey: const ValueKey('drawer_restore_drive_item'),
-                    icon: Icons.cloud_download_outlined,
-                    title: 'Restore from Drive',
-                    subtitle: 'Restore board from Google Drive backup',
-                    onTap: onRestoreFromDrive!,
+                    itemKey: const ValueKey('drawer_google_drive_backup_item'),
+                    icon: Icons.add_to_drive_rounded,
+                    title: 'Google Drive Backup',
+                    subtitle: 'Back up or restore with your Google account',
+                    onTap: onOpenGoogleDriveBackup!,
                   ),
                 if (onImportSharedCards != null)
                   _buildDrawerItem(
