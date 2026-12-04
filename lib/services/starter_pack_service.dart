@@ -220,20 +220,49 @@ class StarterPackService {
   }
 
   /// Imports the starter pack into currentCards safely:
-  /// - If not present, appends the root folder to currentCards.
+  /// - If not present, appends the root folder to currentCards (skipping any IDs already present elsewhere).
   /// - If already present, safely merges any missing categories or word cards
-  ///   WITHOUT overwriting any existing cards or user edits.
+  ///   WITHOUT overwriting any existing cards or creating duplicate IDs anywhere in the tree.
   /// - Returns an ImportStarterPackResult detailing what was added.
   static ImportStarterPackResult importStarterPack(
     List<AACCard> currentCards, {
     AACCard? packRoot,
   }) {
+    final allExistingIds = <String>{};
+    void collectIds(List<AACCard> list) {
+      for (final c in list) {
+        allExistingIds.add(c.id);
+        collectIds(c.subCards);
+      }
+    }
+
+    collectIds(currentCards);
+
     final rootToImport = packRoot ?? getStarterPackRootClone();
     final existingRoot = findStarterPackRoot(currentCards);
 
     if (existingRoot == null) {
+      // Filter out any nested categories/words whose IDs already exist elsewhere on the board
+      final filteredCategories = <AACCard>[];
+      for (final cat in rootToImport.subCards) {
+        if (allExistingIds.contains(cat.id)) continue;
+        allExistingIds.add(cat.id);
+        final filteredWords = <AACCard>[];
+        for (final w in cat.subCards) {
+          if (allExistingIds.contains(w.id)) continue;
+          allExistingIds.add(w.id);
+          filteredWords.add(w);
+        }
+        cat.subCards
+          ..clear()
+          ..addAll(filteredWords);
+        filteredCategories.add(cat);
+      }
+      rootToImport.subCards
+        ..clear()
+        ..addAll(filteredCategories);
+
       currentCards.add(rootToImport);
-      // Count total cards in rootToImport
       int countAll(AACCard c) {
         var count = 1;
         for (final sub in c.subCards) {
@@ -259,14 +288,24 @@ class StarterPackService {
     for (final packCategory in rootToImport.subCards) {
       final existingCat = existingCategoriesById[packCategory.id];
       if (existingCat == null) {
-        existingRoot.subCards.add(AACCard.fromJson(packCategory.toJson()));
-        addedCount += 1 + packCategory.subCards.length;
+        if (allExistingIds.contains(packCategory.id)) continue;
+        allExistingIds.add(packCategory.id);
+        final catClone = AACCard.fromJson(packCategory.toJson());
+        final safeSubCards = <AACCard>[];
+        for (final w in catClone.subCards) {
+          if (allExistingIds.contains(w.id)) continue;
+          allExistingIds.add(w.id);
+          safeSubCards.add(w);
+        }
+        catClone.subCards
+          ..clear()
+          ..addAll(safeSubCards);
+        existingRoot.subCards.add(catClone);
+        addedCount += 1 + safeSubCards.length;
       } else {
-        final existingWordsById = {
-          for (final word in existingCat.subCards) word.id: word,
-        };
         for (final packWord in packCategory.subCards) {
-          if (!existingWordsById.containsKey(packWord.id)) {
+          if (!allExistingIds.contains(packWord.id)) {
+            allExistingIds.add(packWord.id);
             existingCat.subCards.add(AACCard.fromJson(packWord.toJson()));
             addedCount++;
           }

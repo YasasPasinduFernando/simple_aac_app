@@ -82,6 +82,14 @@ class CardStorageService {
     // 1. Primary file read
     final primaryCards = await _readCardsFile(file, source: 'primary');
     if (primaryCards != null) {
+      if (hasDuplicateOrEmptyIds(primaryCards)) {
+        await repairDuplicateCardIdsOnDisk(
+          primaryCards,
+          prefs: prefs,
+          cardsFile: file,
+          backupFile: backupFile,
+        );
+      }
       final needsMigration =
           !hasSeeded || (seededVersion ?? 0) < defaultCatalogVersion;
       if (!needsMigration) {
@@ -1034,6 +1042,167 @@ class CardStorageService {
     final dot = fileName.lastIndexOf('.');
     if (dot <= 0 || dot == fileName.length - 1) return fallback;
     return fileName.substring(dot);
+  }
+
+  static int _repairIdCounter = 0;
+
+  /// Fast O(N) check for duplicate or empty card IDs anywhere in the card tree.
+  static bool hasDuplicateOrEmptyIds(List<AACCard> cards) {
+    final seen = <String>{};
+    bool visit(List<AACCard> list) {
+      for (final card in list) {
+        final id = card.id.trim();
+        if (id.isEmpty || !seen.add(id)) return true;
+        if (visit(card.subCards)) return true;
+      }
+      return false;
+    }
+
+    return visit(cards);
+  }
+
+  /// Safely repairs duplicate or empty card IDs in-memory while preserving the
+  /// canonical card ID (preferring canonical starter parent for starter IDs)
+  /// and keeping all cards, categories, images, GIFs, and recordings intact.
+  static int repairDuplicateCardIdsInMemory(
+    List<AACCard> cards, {
+    Map<String, List<String>>? visibleAdditionsByParent,
+  }) {
+    final allIds = <String>{};
+    final occurrences = <String, List<({AACCard card, String parentId})>>{};
+
+    void collect(List<AACCard> list, String parentId) {
+      for (final card in list) {
+        final id = card.id.trim();
+        if (id.isNotEmpty) {
+          allIds.add(id);
+          occurrences.putIfAbsent(id, () => []).add((card: card, parentId: parentId));
+        } else {
+          occurrences.putIfAbsent('', () => []).add((card: card, parentId: parentId));
+        }
+        collect(card.subCards, id.isEmpty ? parentId : id);
+      }
+    }
+
+    collect(cards, '__root__');
+
+    String nextUniqueId() {
+      var candidate =
+          'card_${DateTime.now().microsecondsSinceEpoch}_${_repairIdCounter++}';
+      while (allIds.contains(candidate) ||
+          candidate.startsWith('seed_') ||
+          candidate.startsWith('simpleaac.starter.')) {
+        candidate =
+            'card_${DateTime.now().microsecondsSinceEpoch}_${_repairIdCounter++}';
+      }
+      allIds.add(candidate);
+      return candidate;
+    }
+
+    var repaired = 0;
+    for (final entry in occurrences.entries) {
+      final id = entry.key;
+      final list = entry.value;
+      if (id.isNotEmpty && list.length <= 1) continue;
+
+      var canonicalIdx = 0;
+      if (id.startsWith('simpleaac.starter.v2.')) {
+        final parts = id.split('.');
+        if (parts.length >= 5) {
+          final expectedParent = parts.sublist(0, 4).join('.');
+          final matchIdx = list.indexWhere((o) => o.parentId == expectedParent);
+          if (matchIdx >= 0) canonicalIdx = matchIdx;
+        }
+      }
+
+      for (var i = 0; i < list.length; i++) {
+        if (id.isNotEmpty && i == canonicalIdx) continue;
+        final item = list[i];
+        final newId = nextUniqueId();
+        item.card.id = newId;
+        repaired++;
+        if (visibleAdditionsByParent != null) {
+          visibleAdditionsByParent
+              .putIfAbsent(item.parentId, () => [])
+              .add(newId);
+        }
+      }
+    }
+    return repaired;
+  }
+
+  /// Creates and verifies a local pre-repair safety snapshot, repairs duplicate
+  /// card IDs transactionally, updates visibility metadata, and rolls back on failure.
+  static Future<int> repairDuplicateCardIdsOnDisk(
+    List<AACCard> cards, {
+    required SharedPreferences prefs,
+    required File cardsFile,
+    required File backupFile,
+  }) async {
+    if (!hasDuplicateOrEmptyIds(cards)) return 0;
+
+    final preRepairSnapshot = File('${cardsFile.path}.pre_repair.bak');
+    if (await cardsFile.exists()) {
+      await cardsFile.copy(preRepairSnapshot.path);
+      if (!await preRepairSnapshot.exists() ||
+          await preRepairSnapshot.length() <= 0) {
+        debugPrint(
+          '[CardStorage] aborting duplicate-ID repair: safety snapshot failed verification',
+        );
+        return 0;
+      }
+    }
+
+    final cloned = cards.map(_cloneCard).toList();
+    final Map<String, List<String>> additionsByParent = {};
+    final repairedCount = repairDuplicateCardIdsInMemory(
+      cloned,
+      visibleAdditionsByParent: additionsByParent,
+    );
+    if (repairedCount == 0) return 0;
+
+    try {
+      await _writeCardsFile(cardsFile, backupFile, cloned);
+
+      final rawVis = prefs.getString('visibleCardIdsByParent');
+      if (rawVis != null && rawVis.isNotEmpty && additionsByParent.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(rawVis);
+          if (decoded is Map<String, dynamic>) {
+            var visChanged = false;
+            for (final addEntry in additionsByParent.entries) {
+              final existing = decoded[addEntry.key];
+              if (existing is List) {
+                final set = existing.map((e) => e.toString()).toSet();
+                set.addAll(addEntry.value);
+                decoded[addEntry.key] = set.toList();
+                visChanged = true;
+              }
+            }
+            if (visChanged) {
+              await prefs.setString('visibleCardIdsByParent', jsonEncode(decoded));
+            }
+          }
+        } catch (_) {}
+      }
+
+      cards
+        ..clear()
+        ..addAll(cloned);
+      await _syncLegacyCards(prefs, cards);
+      debugPrint(
+        '[CardStorage] safely repaired $repairedCount duplicate/empty card ID(s) with verified pre-repair snapshot',
+      );
+      return repairedCount;
+    } catch (e) {
+      debugPrint('[CardStorage] duplicate-ID repair failed, rolling back: $e');
+      if (await preRepairSnapshot.exists()) {
+        try {
+          await preRepairSnapshot.copy(cardsFile.path);
+        } catch (_) {}
+      }
+      return 0;
+    }
   }
 
   static String _safeFileComponent(String value) {

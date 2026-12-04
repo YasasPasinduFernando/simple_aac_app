@@ -295,6 +295,16 @@ class BackupService {
           } catch (_) {}
         }
       }
+      if (parsed.isEmpty || _hasEmptyOrCircularCards(parsed)) {
+        return const BackupPreviewInfo(
+          topLevelCardCount: 0,
+          totalCardCount: 0,
+          folderCount: 0,
+          hasSettings: false,
+          mediaFileCount: 0,
+          errorMessage: 'Backup contains malformed or invalid card structure.',
+        );
+      }
 
       final settings = await _readSettings(backupRoot);
       var mediaCount = 0;
@@ -576,13 +586,13 @@ class BackupService {
       if (await directManifest.exists()) {
         final restored = await restoreFromBackupDir(tempDir);
         final settings = await _readSettings(tempDir);
-        return BackupPayload(cards: restored, settings: settings);
+        return _validatedRestorePayload(restored, settings);
       }
       if (await nestedManifest.exists()) {
         final dir = Directory('${tempDir.path}/AAC_Backup');
         final restored = await restoreFromBackupDir(dir);
         final settings = await _readSettings(dir);
-        return BackupPayload(cards: restored, settings: settings);
+        return _validatedRestorePayload(restored, settings);
       }
 
       // Check if archive contains a starter pack manifest
@@ -611,6 +621,55 @@ class BackupService {
         await tempDir.delete(recursive: true);
       }
     }
+  }
+
+  static bool _hasEmptyOrCircularCards(List<AACCard> cards) {
+    bool visit(AACCard card, Set<String> ancestors) {
+      final id = card.id.trim();
+      if (id.isEmpty || ancestors.contains(id)) return true;
+      final next = Set<String>.from(ancestors)..add(id);
+      for (final sub in card.subCards) {
+        if (visit(sub, next)) return true;
+      }
+      return false;
+    }
+
+    for (final c in cards) {
+      if (visit(c, const {})) return true;
+    }
+    return false;
+  }
+
+  static BackupPayload _validatedRestorePayload(
+    List<AACCard> restored,
+    Map<String, dynamic> settings,
+  ) {
+    if (restored.isEmpty || _hasEmptyOrCircularCards(restored)) {
+      return const BackupPayload(
+        cards: [],
+        settings: {},
+        errorMessage: 'Backup contains malformed or invalid card structure.',
+      );
+    }
+    if (CardStorageService.hasDuplicateOrEmptyIds(restored)) {
+      final additionsByParent = <String, List<String>>{};
+      CardStorageService.repairDuplicateCardIdsInMemory(
+        restored,
+        visibleAdditionsByParent: additionsByParent,
+      );
+      final visRaw = settings['visibleCardIdsByParent'];
+      if (visRaw is Map && additionsByParent.isNotEmpty) {
+        for (final entry in additionsByParent.entries) {
+          final existing = visRaw[entry.key];
+          if (existing is List) {
+            final set = existing.map((e) => e.toString()).toSet()
+              ..addAll(entry.value);
+            visRaw[entry.key] = set.toList();
+          }
+        }
+      }
+    }
+    return BackupPayload(cards: restored, settings: settings);
   }
 
   static bool _isAssetPath(String path) {

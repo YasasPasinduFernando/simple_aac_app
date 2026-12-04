@@ -2801,9 +2801,18 @@ class _HomePageState extends State<HomePage> {
   Future<void> _handleEditDone() async {
     final validationError = _validateCardHierarchy(cards);
     if (validationError != null) {
+      debugPrint('[HomePage] Edit Words save blocked: $validationError');
+      final friendlyMsg = switch (currentLanguage) {
+        'si' =>
+          'දැනට සමහර කාඩ්පත්වල එකම හඳුනාගැනීමේ අංකයක් ඇත. යෙදුම නැවත ආරම්භ කරන්න; ඔබගේ සියලුම කාඩ්පත් සුරැකිව පවතී.',
+        'ta' =>
+          'சில அட்டைகள் ஒரே அடையாள எண்ணைப் பகிர்கின்றன. செயலியை மீண்டும் தொடங்கவும்; உங்கள் எல்லா அட்டைகளும் பாதுகாப்பாக இருக்கும்.',
+        _ =>
+          'Some cards share the same internal ID. Please restart Simple AAC to repair safely — your cards will not be deleted.',
+      };
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Cannot save: $validationError'),
+          content: Text(friendlyMsg),
           backgroundColor: Colors.red.shade800,
         ),
       );

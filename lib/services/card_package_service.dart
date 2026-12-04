@@ -973,6 +973,10 @@ class CardPackageService {
         _registerNestedFolderVisibility(inserted, visibleCardIdsByParent);
       }
 
+      if (CardStorageService.hasDuplicateOrEmptyIds(activeCards)) {
+        CardStorageService.repairDuplicateCardIdsInMemory(activeCards);
+      }
+
       // Write crash-recovery journal before atomic commit
       await journalFile.writeAsString(
         jsonEncode({
