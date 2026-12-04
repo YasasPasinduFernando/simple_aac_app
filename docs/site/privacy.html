@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy — Simple AAC</title>
+  <link rel="icon" type="image/png" href="logo-120.png">
+  <style>
+    :root { --bg:#f6f8fc; --surface:#fff; --text:#182437; --muted:#54647b; --primary:#0277bd; --border:#dce4f0; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#141920; --surface:#1d242d; --text:#edf3f8; --muted:#b3c0d0; --primary:#7ec8f2; --border:#2c3746; }
+    }
+    body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.65; }
+    .container { max-width:860px; margin:0 auto; padding:24px 18px 48px; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:16px; border-bottom:1px solid var(--border); }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .brand img { width:44px; height:44px; border-radius:10px; }
+    nav a { color:var(--primary); text-decoration:none; font-weight:600; margin-left:14px; }
+    article { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:26px 24px; margin-top:20px; }
+    h1 { margin-top:0; }
+    h2 { margin-top:26px; font-size:1.2rem; }
+    .muted { color:var(--muted); font-size:0.92rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <img src="logo-120.png" alt="Simple AAC logo" width="44" height="44">
+        <strong>Simple AAC</strong>
+      </div>
+      <nav aria-label="Primary">
+        <a href="index.html">Home</a>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms of Service</a>
+      </nav>
+    </header>
+    <article>
+      <h1>Privacy Policy for Simple AAC</h1>
+      <p class="muted">Last updated: 5 December 2026 · Package IDs: <code>lk.yasas.simpleaac</code> (production), <code>lk.yasas.simpleaac.dev</code> (development)</p>
+
+      <p>Simple AAC ("we", "our", or the "Application") is an offline-first Augmentative and Alternative Communication (AAC) Android application developed by Yasas Pasindu Fernando.</p>
+
+      <h2>1. Offline-First Core Behaviour</h2>
+      <p>You can use the core AAC communication board, starter vocabulary pack, local photos, GIFs, voice recordings, and offline text-to-speech without creating an account or connecting to the internet. Communication data is stored locally on your device.</p>
+
+      <h2>2. Optional Google Account Authorization</h2>
+      <ul>
+        <li>Connecting a Google account is strictly optional and is only initiated by a caregiver.</li>
+        <li>Simple AAC requests only the minimal <code>https://www.googleapis.com/auth/drive.appdata</code> scope.</li>
+        <li>This scope does <strong>not</strong> allow Simple AAC to view, edit, or delete your general Google Drive files or folders.</li>
+        <li>Simple AAC never asks for your Gmail password and never uploads OAuth tokens or security PINs to any developer server.</li>
+      </ul>
+
+      <h2>3. Personal Cloud Backup (Google Drive <code>appDataFolder</code>)</h2>
+      <ul>
+        <li>Backups are stored exclusively in your own Google Drive private application data folder (<code>appDataFolder</code>). We do not operate a developer-owned backup server.</li>
+        <li>A backup archive may include your communication cards, categories, custom images, GIFs, recorded voice clips, and supported board appearance preferences.</li>
+        <li>Security PINs, Caregiver Lock settings, and OAuth tokens are excluded from backups.</li>
+        <li>Backups are transferred directly over HTTPS and protected by your Google account, but are <strong>not</strong> independently client-side password-encrypted in the current version.</li>
+        <li><strong>Retention:</strong> Simple AAC retains up to the latest 2 verified backups in <code>appDataFolder</code>. Older backups beyond the latest 2 are removed only after a new backup has been uploaded and verified remotely.</li>
+      </ul>
+
+      <h2>4. Google API Services User Data Policy (Limited Use)</h2>
+      <p>Simple AAC's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements. Data accessed via <code>drive.appdata</code> is used solely to provide user-initiated backup and restore inside Simple AAC, is never used for advertising, is never sold or shared with third parties, and is never used to train AI/ML models.</p>
+
+      <h2>5. Children's Privacy &amp; Caregiver Responsibility</h2>
+      <p>Communication boards created by caregivers or therapists may include a child's photographs or voice recordings. Caregivers are responsible for deciding whether to add personal media and whether to enable optional Google Drive backup or peer-to-peer sharing. Simple AAC includes optional Caregiver Lock protection to prevent unintended changes or sharing by a child.</p>
+
+      <h2>6. Other Optional Features &amp; Permissions</h2>
+      <ul>
+        <li><strong>Camera &amp; Microphone:</strong> Used only when you choose to take a card photo or record a voice clip locally on your device.</li>
+        <li><strong>Optional Child-Safe Image Search:</strong> Disabled by default (100% strict offline mode). When explicitly turned on by a caregiver, image search queries are sent to Openverse, Wikimedia Commons, or ARASAAC.</li>
+        <li><strong>Direct Nearby Sharing (where enabled):</strong> Transfers packages directly offline between nearby Android devices using Google Play Services Nearby Connections. Per Google's SDK documentation, Google Play Services Nearby Connections may collect basic diagnostic and usage telemetry.</li>
+      </ul>
+
+      <h2>7. Data Control &amp; Deletion</h2>
+      <ul>
+        <li><strong>Disconnect Google Account:</strong> You can disconnect your Google account inside Simple AAC's Google Drive Backup page. Disconnecting revokes the app's local link and stops further cloud access, but does <strong>not</strong> automatically delete backups already stored in your Google Drive <code>appDataFolder</code>.</li>
+        <li><strong>Delete Cloud Backups:</strong> To delete remote backups stored in <code>appDataFolder</code>, open Google Drive on the web &rarr; <em>Settings &rarr; Manage apps &rarr; Simple AAC &rarr; Options &rarr; Delete hidden app data</em>, or revoke access at <a href="https://myaccount.google.com/permissions" rel="noopener noreferrer">myaccount.google.com/permissions</a>.</li>
+        <li><strong>Delete Local Data:</strong> Delete individual cards via Edit Mode / Recycle Bin, or uninstall Simple AAC / clear app data in Android Settings.</li>
+      </ul>
+
+      <h2>8. Contact</h2>
+      <p>For privacy questions or deletion assistance, contact: <a href="mailto:yasaspasindufernando@gmail.com">yasaspasindufernando@gmail.com</a>.</p>
+    </article>
+  </div>
+</body>
+</html>
