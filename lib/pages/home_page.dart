@@ -155,6 +155,8 @@ class _HomePageState extends State<HomePage> {
   bool _hasHorizontalOverflow = false;
   bool _canScrollHorizontallyLeft = false;
   bool _canScrollHorizontallyRight = false;
+  bool _isLandscapeSidebarHidden = false;
+  double _landscapeEdgeDragAccum = 0.0;
   bool _isInitialLoading = true;
   bool _splashDismissed = false;
   bool _showStartupLoader = false;
@@ -467,6 +469,8 @@ class _HomePageState extends State<HomePage> {
       final nextShowTtsInput = prefs.getBool('showTtsInput') ?? true;
       final nextOrientation = prefs.getString('orientationMode') ?? 'portrait';
       final nextFullScreen = prefs.getBool('fullScreen') ?? true;
+      final nextLandscapeSidebarHidden =
+          prefs.getBool('landscapeSidebarHidden') ?? false;
       final nextLanguage = prefs.getString('language') ?? 'en';
       final nextPrimary =
           prefs.getInt('themePrimaryColor') ?? _defaultPrimaryColorValue;
@@ -544,6 +548,7 @@ class _HomePageState extends State<HomePage> {
         showTtsInput = nextShowTtsInput;
         orientationMode = nextOrientation;
         fullScreen = nextFullScreen;
+        _isLandscapeSidebarHidden = nextLandscapeSidebarHidden;
         currentLanguage = nextLanguage;
         _themePrimaryColor = nextPrimary;
         _themeTextColor = nextText;
@@ -4340,6 +4345,18 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Future<void> _setLandscapeSidebarHidden(bool hidden) async {
+    if (_isLandscapeSidebarHidden == hidden) return;
+    setState(() {
+      _isLandscapeSidebarHidden = hidden;
+      _landscapeEdgeDragAccum = 0.0;
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('landscapeSidebarHidden', hidden);
+    } catch (_) {}
+  }
+
   Future<void> _checkPendingExternalImport() async {
     final pending = await ExternalImportService.getPendingImport();
     if (pending != null && mounted) {
@@ -5132,6 +5149,8 @@ class _HomePageState extends State<HomePage> {
                     },
                     titleTextColor: themeText,
                   ),
+            endDrawerEnableOpenDragGesture:
+                !isLandscape || !_isLandscapeSidebarHidden,
             endDrawer: isPinned
                 ? null
                 : HomeDrawer(
@@ -5350,100 +5369,215 @@ class _HomePageState extends State<HomePage> {
                   ),
             body: SafeArea(
               child: isLandscape
-                  ? Row(
+                  ? Stack(
                       children: [
-                        Expanded(
-                          child: Container(
-                            color: themeBackground,
-                            child: _buildMainContent(
-                              isTablet,
-                              themePrimary,
-                              themeText,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Container(
+                                color: themeBackground,
+                                child: _buildMainContent(
+                                  isTablet,
+                                  themePrimary,
+                                  themeText,
+                                ),
+                              ),
+                            ),
+                            ClipRect(
+                              child: IgnorePointer(
+                                ignoring: _isLandscapeSidebarHidden,
+                                child: ExcludeSemantics(
+                                  excluding: _isLandscapeSidebarHidden,
+                                  child: AnimatedAlign(
+                                    alignment: Alignment.centerLeft,
+                                    widthFactor:
+                                        _isLandscapeSidebarHidden ? 0.0 : 1.0,
+                                    duration: const Duration(milliseconds: 220),
+                                    curve: Curves.easeOutCubic,
+                                    child: LandscapeMenu(
+                                      showPin: true,
+                                      isPinned: isPinned,
+                                      canGoBack: activeParentCard != null,
+                                      baseColor: themePrimary,
+                                      textColor: themeText,
+                                      showHorizontalArrows:
+                                          _hasHorizontalOverflow,
+                                      canScrollLeft:
+                                          _canScrollHorizontallyLeft,
+                                      canScrollRight:
+                                          _canScrollHorizontallyRight,
+                                      onTogglePin: _handleTogglePin,
+                                      onUnpinLongPress: _handleUnpinLongPress,
+                                      onPinTapWhenPinned:
+                                          _showPressAndHoldToUnpinNotice,
+                                      onOpenMenu: () {
+                                        TutorialService.instance
+                                            .notifyMenuOpened();
+                                        if (_isDrawerExpanded !=
+                                            _openSettingsFullScreen) {
+                                          setState(() {
+                                            _isDrawerExpanded =
+                                                _openSettingsFullScreen;
+                                          });
+                                        }
+                                        _scaffoldKey.currentState
+                                            ?.openEndDrawer();
+                                      },
+                                      onGoBack: _navigateBackFromSubCards,
+                                      onHome: () {
+                                        setState(() {
+                                          selectedCategory = 'All';
+                                          _parentStack.clear();
+                                          activeParentCard = null;
+                                          searchQuery = '';
+                                        });
+                                        unawaited(NavigationStateService
+                                            .syncFolderStack([]));
+                                      },
+                                      onUp: () {
+                                        if (!_gridController.hasClients) return;
+                                        final next =
+                                            _gridController.offset - 300;
+                                        _gridController.animateTo(
+                                          next < 0 ? 0 : next,
+                                          duration:
+                                              const Duration(milliseconds: 200),
+                                          curve: Curves.easeOut,
+                                        );
+                                      },
+                                      onDown: () {
+                                        if (!_gridController.hasClients) return;
+                                        final max = _gridController
+                                            .position.maxScrollExtent;
+                                        final next =
+                                            _gridController.offset + 300;
+                                        _gridController.animateTo(
+                                          next > max ? max : next,
+                                          duration:
+                                              const Duration(milliseconds: 200),
+                                          curve: Curves.easeOut,
+                                        );
+                                      },
+                                      onLeft: () {
+                                        if (!_horizontalScrollController
+                                            .hasClients) {
+                                          return;
+                                        }
+                                        final pos = _horizontalScrollController
+                                            .position;
+                                        final step =
+                                            pos.viewportDimension * 0.8;
+                                        final next = (pos.pixels - step).clamp(
+                                          pos.minScrollExtent,
+                                          pos.maxScrollExtent,
+                                        );
+                                        _horizontalScrollController.animateTo(
+                                          next,
+                                          duration:
+                                              const Duration(milliseconds: 250),
+                                          curve: Curves.easeOutCubic,
+                                        );
+                                      },
+                                      onRight: () {
+                                        if (!_horizontalScrollController
+                                            .hasClients) {
+                                          return;
+                                        }
+                                        final pos = _horizontalScrollController
+                                            .position;
+                                        final step =
+                                            pos.viewportDimension * 0.8;
+                                        final next = (pos.pixels + step).clamp(
+                                          pos.minScrollExtent,
+                                          pos.maxScrollExtent,
+                                        );
+                                        _horizontalScrollController.animateTo(
+                                          next,
+                                          duration:
+                                              const Duration(milliseconds: 250),
+                                          curve: Curves.easeOutCubic,
+                                        );
+                                      },
+                                      onSearch: _showSearchDialog,
+                                      onOrientation: _showOrientationDialog,
+                                      onHideBar: () =>
+                                          _setLandscapeSidebarHidden(true),
+                                      hideBarLabel: switch (currentLanguage) {
+                                        'si' => 'තීරුව සඟවන්න',
+                                        'ta' => 'பட்டையை மறை',
+                                        _ => 'Hide Bar',
+                                      },
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (_isLandscapeSidebarHidden)
+                          Positioned(
+                            right: 0,
+                            top: 0,
+                            bottom: 0,
+                            width: 32,
+                            child: GestureDetector(
+                              key: const ValueKey('landscape_edge_reveal_zone'),
+                              behavior: HitTestBehavior.translucent,
+                              onHorizontalDragStart: (_) {
+                                _landscapeEdgeDragAccum = 0.0;
+                              },
+                              onHorizontalDragUpdate: (details) {
+                                _landscapeEdgeDragAccum += details.delta.dx;
+                                if (_landscapeEdgeDragAccum <= -16.0) {
+                                  _setLandscapeSidebarHidden(false);
+                                }
+                              },
+                              onHorizontalDragEnd: (details) {
+                                if ((details.primaryVelocity ?? 0.0) <=
+                                    -150.0) {
+                                  _setLandscapeSidebarHidden(false);
+                                }
+                              },
+                              child: Align(
+                                alignment: Alignment.centerRight,
+                                child: Semantics(
+                                  button: true,
+                                  label: switch (currentLanguage) {
+                                    'si' => 'සංචාලන තීරුව පෙන්වන්න',
+                                    'ta' => 'வழிசெலுத்தல் பட்டையைக் காட்டு',
+                                    _ => 'Show navigation bar',
+                                  },
+                                  child: InkWell(
+                                    key: const ValueKey(
+                                        'landscape_edge_reveal_handle'),
+                                    borderRadius: const BorderRadius.horizontal(
+                                      left: Radius.circular(14),
+                                    ),
+                                    onTap: () =>
+                                        _setLandscapeSidebarHidden(false),
+                                    child: Container(
+                                      width: 24,
+                                      height: 64,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: themePrimary.withValues(
+                                            alpha: 0.72),
+                                        borderRadius:
+                                            const BorderRadius.horizontal(
+                                          left: Radius.circular(14),
+                                        ),
+                                      ),
+                                      child: Icon(
+                                        Icons.chevron_left_rounded,
+                                        size: 20,
+                                        color: themeText,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                        LandscapeMenu(
-                          showPin: true,
-                          isPinned: isPinned,
-                          canGoBack: activeParentCard != null,
-                          baseColor: themePrimary,
-                          textColor: themeText,
-                          showHorizontalArrows: _hasHorizontalOverflow,
-                          canScrollLeft: _canScrollHorizontallyLeft,
-                          canScrollRight: _canScrollHorizontallyRight,
-                          onTogglePin: _handleTogglePin,
-                          onUnpinLongPress: _handleUnpinLongPress,
-                          onPinTapWhenPinned: _showPressAndHoldToUnpinNotice,
-                          onOpenMenu: () {
-                            TutorialService.instance.notifyMenuOpened();
-                            if (_isDrawerExpanded != _openSettingsFullScreen) {
-                              setState(() {
-                                _isDrawerExpanded = _openSettingsFullScreen;
-                              });
-                            }
-                            _scaffoldKey.currentState?.openEndDrawer();
-                          },
-                          onGoBack: _navigateBackFromSubCards,
-                          onHome: () {
-                            setState(() {
-                              selectedCategory = 'All';
-                              _parentStack.clear();
-                              activeParentCard = null;
-                              searchQuery = '';
-                            });
-                            unawaited(NavigationStateService.syncFolderStack([]));
-                          },
-                          onUp: () {
-                            if (!_gridController.hasClients) return;
-                            final next = _gridController.offset - 300;
-                            _gridController.animateTo(
-                              next < 0 ? 0 : next,
-                              duration: const Duration(milliseconds: 200),
-                              curve: Curves.easeOut,
-                            );
-                          },
-                          onDown: () {
-                            if (!_gridController.hasClients) return;
-                            final max =
-                                _gridController.position.maxScrollExtent;
-                            final next = _gridController.offset + 300;
-                            _gridController.animateTo(
-                              next > max ? max : next,
-                              duration: const Duration(milliseconds: 200),
-                              curve: Curves.easeOut,
-                            );
-                          },
-                          onLeft: () {
-                            if (!_horizontalScrollController.hasClients) return;
-                            final pos = _horizontalScrollController.position;
-                            final step = pos.viewportDimension * 0.8;
-                            final next = (pos.pixels - step).clamp(
-                              pos.minScrollExtent,
-                              pos.maxScrollExtent,
-                            );
-                            _horizontalScrollController.animateTo(
-                              next,
-                              duration: const Duration(milliseconds: 250),
-                              curve: Curves.easeOutCubic,
-                            );
-                          },
-                          onRight: () {
-                            if (!_horizontalScrollController.hasClients) return;
-                            final pos = _horizontalScrollController.position;
-                            final step = pos.viewportDimension * 0.8;
-                            final next = (pos.pixels + step).clamp(
-                              pos.minScrollExtent,
-                              pos.maxScrollExtent,
-                            );
-                            _horizontalScrollController.animateTo(
-                              next,
-                              duration: const Duration(milliseconds: 250),
-                              curve: Curves.easeOutCubic,
-                            );
-                          },
-                          onSearch: _showSearchDialog,
-                          onOrientation: _showOrientationDialog,
-                        ),
                       ],
                     )
                   : Container(

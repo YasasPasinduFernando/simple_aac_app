@@ -21,6 +21,8 @@ class LandscapeMenu extends StatelessWidget {
   final bool canScrollLeft;
   final bool canScrollRight;
   final VoidCallback? onOrientation;
+  final VoidCallback? onHideBar;
+  final String hideBarLabel;
 
   const LandscapeMenu({
     Key? key,
@@ -44,6 +46,8 @@ class LandscapeMenu extends StatelessWidget {
     this.canScrollLeft = false,
     this.canScrollRight = false,
     this.onOrientation,
+    this.onHideBar,
+    this.hideBarLabel = 'Hide Bar',
   }) : super(key: key);
 
   @override
@@ -196,6 +200,16 @@ class LandscapeMenu extends StatelessWidget {
                     icon: Icons.screen_rotation_rounded,
                     label: 'Orientation',
                     onTap: onOrientation,
+                    color: resolvedBaseColor,
+                    textColor: resolvedTextColor,
+                    width: showHorizontalArrows ? 96 : 84,
+                  ),
+                if (onHideBar != null)
+                  _MenuButton(
+                    key: const ValueKey('landscape_nav_hide_bar'),
+                    icon: Icons.keyboard_double_arrow_right_rounded,
+                    label: hideBarLabel,
+                    onTap: onHideBar,
                     color: resolvedBaseColor,
                     textColor: resolvedTextColor,
                     width: showHorizontalArrows ? 96 : 84,
