@@ -27,11 +27,28 @@ class SharePackageDialog extends StatefulWidget {
     BuildContext context, {
     required AACCard card,
     required String language,
-  }) {
-    return showDialog<void>(
+  }) async {
+    final nearbyRequest = await showDialog<_NearbyShareLaunchRequest>(
       context: context,
       barrierDismissible: true,
       builder: (_) => SharePackageDialog(card: card, language: language),
+    );
+    if (nearbyRequest == null || !context.mounted) return;
+    await NearbyTransferDialog.showSend(
+      context,
+      filePath: nearbyRequest.filePath,
+      title: nearbyRequest.title,
+      language: language,
+      offer: nearbyRequest.offer,
+      onFallbackShareAsFile: () async {
+        try {
+          await BackupService.shareZipFile(
+            nearbyRequest.filePath,
+            chooserTitle:
+                'Share ${card.isFolder ? "Folder" : "Card"} Package',
+          );
+        } catch (_) {}
+      },
     );
   }
 
@@ -299,6 +316,59 @@ class _SharePackageDialogState extends State<SharePackageDialog> {
                             ],
                           ),
                         ),
+                        const SizedBox(height: 14),
+                        if (NearbySharingService.isSupportedPlatform) ...[
+                          DialogOptionTile(
+                            key: const ValueKey('share_pkg_nearby_btn'),
+                            icon: Icons.wifi_tethering_rounded,
+                            title: 'Share Nearby',
+                            subtitle:
+                                'Send directly to another Simple AAC device',
+                            onTap: _isActionBusy
+                                ? () {}
+                                : () {
+                                    final res = _exportResult;
+                                    if (res == null) return;
+                                    final offer = NearbyTransferOffer(
+                                      endpointId: '',
+                                      title: displayTitle,
+                                      packageType: widget.card.isFolder
+                                          ? 'folder'
+                                          : 'card',
+                                      cardCount: res.totalCardCount,
+                                      folderCount: res.totalFolderCount,
+                                      mediaCount: _photoCount +
+                                          _gifCount +
+                                          _voiceCount,
+                                      sizeBytes: res.sizeBytes,
+                                      formatVersion: 1,
+                                    );
+                                    Navigator.of(context).pop(
+                                      _NearbyShareLaunchRequest(
+                                        filePath: res.packageFile.path,
+                                        title: displayTitle,
+                                        offer: offer,
+                                      ),
+                                    );
+                                  },
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        DialogOptionTile(
+                          key: const ValueKey('share_pkg_share_btn'),
+                          icon: Icons.share_rounded,
+                          title: 'Share via Other Apps',
+                          subtitle: 'Use available Android sharing options',
+                          onTap: _isActionBusy ? () {} : _sharePackage,
+                        ),
+                        const SizedBox(height: 8),
+                        DialogOptionTile(
+                          key: const ValueKey('share_pkg_save_file_btn'),
+                          icon: Icons.save_alt_rounded,
+                          title: 'Save as File',
+                          subtitle: 'Keep a portable copy for later',
+                          onTap: _isActionBusy ? () {} : _saveToFile,
+                        ),
                       ],
                     )),
         ),
@@ -313,41 +383,19 @@ class _SharePackageDialogState extends State<SharePackageDialog> {
                 },
           child: const Text('Cancel'),
         ),
-        if (!_isPreparing && _errorMessage == null) ...[
-          if (NearbySharingService.isSupportedPlatform)
-            OutlinedButton.icon(
-              key: const ValueKey('share_pkg_nearby_btn'),
-              icon: const Icon(Icons.wifi_tethering_rounded, size: 18),
-              label: const Text('Share Nearby'),
-              onPressed: _isActionBusy
-                  ? null
-                  : () async {
-                      final res = _exportResult;
-                      if (res == null) return;
-                      final sent = await NearbyTransferDialog.showSend(
-                        context,
-                        filePath: res.packageFile.path,
-                        title: widget.card.getLabel(widget.language),
-                      );
-                      if (sent == true && mounted) {
-                        Navigator.of(context).pop();
-                      }
-                    },
-            ),
-          OutlinedButton.icon(
-            key: const ValueKey('share_pkg_save_file_btn'),
-            icon: const Icon(Icons.save_alt_rounded, size: 18),
-            label: const Text('Save as File'),
-            onPressed: _isActionBusy ? null : _saveToFile,
-          ),
-          FilledButton.icon(
-            key: const ValueKey('share_pkg_share_btn'),
-            icon: const Icon(Icons.share_rounded, size: 18),
-            label: const Text('Share'),
-            onPressed: _isActionBusy ? null : _sharePackage,
-          ),
-        ],
       ],
     );
   }
+}
+
+class _NearbyShareLaunchRequest {
+  final String filePath;
+  final String title;
+  final NearbyTransferOffer offer;
+
+  const _NearbyShareLaunchRequest({
+    required this.filePath,
+    required this.title,
+    required this.offer,
+  });
 }

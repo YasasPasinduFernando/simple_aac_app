@@ -677,6 +677,9 @@ class MainActivity : FlutterActivity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (nearbyManager?.onActivityResult(requestCode, resultCode) == true) {
+            return
+        }
         if (requestCode == REQUEST_CODE_CONFIRM_CREDENTIAL) {
             val pending = pendingAuthResult
             pendingAuthResult = null

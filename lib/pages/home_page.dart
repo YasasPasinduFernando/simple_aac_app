@@ -4132,11 +4132,94 @@ class _HomePageState extends State<HomePage> {
           'All items are already present (${res.skippedDuplicateCount} duplicate(s) skipped) — no new items were imported.',
         );
       } else {
-        final skippedNote = res.skippedDuplicateCount > 0
-            ? ' (${res.skippedDuplicateCount} duplicate(s) skipped)'
-            : '';
-        _showMessage(
-          'Imported ${res.importedTotalCardCount} item(s)$skippedNote.',
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            title: const StyledDialogHeader(
+              icon: Icons.check_circle_rounded,
+              title: 'Cards imported',
+              subtitle: 'Your shared content has been added safely.',
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Theme.of(ctx)
+                              .colorScheme
+                              .surfaceContainerHighest
+                              .withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Column(
+                          children: [
+                            Text(
+                              '${res.importedTotalCardCount}',
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const Text('Added', style: TextStyle(fontSize: 12)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Theme.of(ctx)
+                              .colorScheme
+                              .surfaceContainerHighest
+                              .withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Column(
+                          children: [
+                            Text(
+                              '${res.skippedDuplicateCount}',
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const Text('Skipped',
+                                style: TextStyle(fontSize: 12)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Your existing cards and preferences were not replaced.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Done'),
+              ),
+            ],
+          ),
         );
       }
     } catch (e) {
@@ -4147,6 +4230,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _backupAndShareNearby() async {
     String? sharePath;
+    int shareSize = 0;
     await _runAsyncOperation(
       title: 'Preparing Backup...',
       subtitle: 'Packaging cards, GIFs & voice clips',
@@ -4163,6 +4247,7 @@ class _HomePageState extends State<HomePage> {
         final path = '${docsDir.path}/aac_backup.zip';
         await File(path).writeAsBytes(zipBytes, flush: true);
         sharePath = path;
+        shareSize = zipBytes.length;
       },
     );
     if (sharePath != null && mounted) {
@@ -4170,6 +4255,22 @@ class _HomePageState extends State<HomePage> {
         context,
         filePath: sharePath!,
         title: 'Full Backup',
+        language: currentLanguage,
+        offer: NearbyTransferOffer(
+          endpointId: '',
+          title: 'Full Backup',
+          packageType: 'backup',
+          cardCount: cards.length,
+          folderCount: 0,
+          mediaCount: 0,
+          sizeBytes: shareSize,
+          formatVersion: 1,
+        ),
+        onFallbackShareAsFile: () async {
+          if (mounted) {
+            await _backupAndShare();
+          }
+        },
       );
     }
   }
@@ -4184,7 +4285,10 @@ class _HomePageState extends State<HomePage> {
       if (!allowed || !mounted) return;
     }
 
-    final receivedFile = await NearbyTransferDialog.showReceive(context);
+    final receivedFile = await NearbyTransferDialog.showReceive(
+      context,
+      language: currentLanguage,
+    );
     if (receivedFile == null || !mounted) return;
 
     try {

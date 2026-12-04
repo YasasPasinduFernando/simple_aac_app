@@ -237,9 +237,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Import Shared Cards'), findsOneWidget);
+    expect(find.byKey(const ValueKey('import_pkg_choose_dest_btn')), findsOneWidget);
+    expect(find.byKey(const ValueKey('import_pkg_confirm_btn')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('import_pkg_choose_dest_btn')));
+    await tester.pumpAndSettle();
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Separate Imported Folder'), findsOneWidget);
-    expect(find.byKey(const ValueKey('import_pkg_confirm_btn')), findsOneWidget);
     await tester.runAsync(() => preview.disposeStaging());
   });
 

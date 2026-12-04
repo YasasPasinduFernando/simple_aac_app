@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/aac_card_model.dart';
 import '../services/card_package_service.dart';
+import '../utils/nearby_sharing_strings.dart';
 import 'styled_dialog_header.dart';
 
 class ImportPackageDecision {
@@ -18,6 +19,13 @@ class ImportPackageDecision {
     this.separateFolderName,
     required this.duplicatePolicy,
   });
+}
+
+class _FolderEntry {
+  final AACCard folder;
+  final String breadcrumb;
+
+  const _FolderEntry({required this.folder, required this.breadcrumb});
 }
 
 /// Preview and confirmation dialog for safely importing a `.simpleaac.zip` card package.
@@ -61,8 +69,13 @@ class _ImportPackageDialogState extends State<ImportPackageDialog> {
   late int _duplicateCount;
   late int _newCount;
   bool _isRecalculating = false;
+  bool _isChoosingDestination = false;
+  String _searchQuery = '';
   late final TextEditingController _folderNameController;
-  late final List<AACCard> _availableFolders;
+  late final TextEditingController _searchController;
+  late final List<_FolderEntry> _availableFolders;
+
+  NearbySharingStrings get _s => NearbySharingStrings(widget.language);
 
   @override
   void initState() {
@@ -74,7 +87,7 @@ class _ImportPackageDialogState extends State<ImportPackageDialog> {
         ? ImportDestinationMode.homeRoot
         : ImportDestinationMode.separateFolder;
     _selectedFolderId =
-        _availableFolders.isNotEmpty ? _availableFolders.first.id : null;
+        _availableFolders.isNotEmpty ? _availableFolders.first.folder.id : null;
     _duplicateCount = widget.preview.duplicateCount;
     _newCount = widget.preview.newCardCount;
 
@@ -84,6 +97,7 @@ class _ImportPackageDialogState extends State<ImportPackageDialog> {
     _folderNameController = TextEditingController(
       text: defaultName.isEmpty ? 'Imported Cards' : defaultName,
     );
+    _searchController = TextEditingController();
 
     if (_destinationMode != ImportDestinationMode.homeRoot) {
       _recalculateDuplicates();
@@ -93,22 +107,25 @@ class _ImportPackageDialogState extends State<ImportPackageDialog> {
   @override
   void dispose() {
     _folderNameController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
-  List<AACCard> _collectFolders(List<AACCard> cards) {
-    final result = <AACCard>[];
-    void walk(AACCard c) {
+  List<_FolderEntry> _collectFolders(List<AACCard> cards) {
+    final result = <_FolderEntry>[];
+    void walk(AACCard c, List<String> ancestors) {
       if (c.isFolder) {
-        result.add(c);
+        final label = c.getLabel(widget.language);
+        final path = [...ancestors, label].join(' / ');
+        result.add(_FolderEntry(folder: c, breadcrumb: 'Home / $path'));
         for (final sub in c.subCards) {
-          walk(sub);
+          walk(sub, [...ancestors, label]);
         }
       }
     }
 
     for (final c in cards) {
-      walk(c);
+      walk(c, const []);
     }
     return result;
   }
@@ -142,34 +159,54 @@ class _ImportPackageDialogState extends State<ImportPackageDialog> {
     return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
   }
 
+  String _selectedDestinationTitle() {
+    switch (_destinationMode) {
+      case ImportDestinationMode.homeRoot:
+        return 'Home';
+      case ImportDestinationMode.separateFolder:
+        final name = _folderNameController.text.trim();
+        return name.isEmpty ? 'Separate Imported Folder' : 'New folder: $name';
+      case ImportDestinationMode.existingFolder:
+        final match = _availableFolders
+            .where((e) => e.folder.id == _selectedFolderId)
+            .firstOrNull;
+        return match?.breadcrumb ?? 'Existing Folder';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    if (_isChoosingDestination) {
+      return _buildDestinationPickerDialog(colorScheme);
+    }
+
     final p = widget.preview;
     final effectiveNew = _duplicatePolicy == DuplicatePolicy.importAsCopy
         ? p.rootItemCount
         : _newCount;
 
     return AlertDialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: StyledDialogHeader(
         icon: Icons.download_for_offline_rounded,
         title: 'Import Shared Cards',
         subtitle: p.packageName,
       ),
       content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
+        constraints: const BoxConstraints(maxWidth: 440),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: colorScheme.surfaceContainerHighest
                       .withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -179,7 +216,7 @@ class _ImportPackageDialogState extends State<ImportPackageDialog> {
                       '${p.totalFolderCount > 0 ? " • ${p.totalFolderCount} ${p.totalFolderCount == 1 ? "folder" : "folders"}" : ""}'
                       ' • ${p.mediaCount} media • ${_formatBytes(p.estimatedBytes)}',
                       style: const TextStyle(
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                         fontSize: 13.5,
                       ),
                     ),
@@ -192,13 +229,13 @@ class _ImportPackageDialogState extends State<ImportPackageDialog> {
                       style: TextStyle(
                         fontSize: 13,
                         color: colorScheme.primary,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               Text(
                 'Destination',
                 style: TextStyle(
@@ -207,83 +244,62 @@ class _ImportPackageDialogState extends State<ImportPackageDialog> {
                   color: colorScheme.onSurfaceVariant,
                 ),
               ),
-              RadioListTile<ImportDestinationMode>(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Home'),
-                subtitle: const Text('Add directly to your Home board'),
-                value: ImportDestinationMode.homeRoot,
-                groupValue: _destinationMode,
-                onChanged: (val) {
-                  if (val == null) return;
-                  setState(() => _destinationMode = val);
-                  _recalculateDuplicates();
-                },
-              ),
-              if (_availableFolders.isNotEmpty)
-                RadioListTile<ImportDestinationMode>(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Existing Folder'),
-                  subtitle: _destinationMode ==
-                          ImportDestinationMode.existingFolder
-                      ? DropdownButton<String>(
-                          isExpanded: true,
-                          value: _selectedFolderId,
-                          items: _availableFolders
-                              .map(
-                                (f) => DropdownMenuItem<String>(
-                                  value: f.id,
-                                  child: Text(
-                                    f.getLabel(widget.language),
-                                    overflow: TextOverflow.ellipsis,
+              const SizedBox(height: 6),
+              Material(
+                color:
+                    colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  key: const ValueKey('import_pkg_choose_dest_btn'),
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => setState(() => _isChoosingDestination = true),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 56),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 12),
+                      child: Row(
+                        children: [
+                          Icon(
+                            _destinationMode == ImportDestinationMode.homeRoot
+                                ? Icons.home_rounded
+                                : Icons.folder_rounded,
+                            color: colorScheme.primary,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _selectedDestinationTitle(),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14.5,
                                   ),
                                 ),
-                              )
-                              .toList(),
-                          onChanged: (id) {
-                            if (id == null) return;
-                            setState(() => _selectedFolderId = id);
-                            _recalculateDuplicates();
-                          },
-                        )
-                      : const Text('Place inside a folder you already have'),
-                  value: ImportDestinationMode.existingFolder,
-                  groupValue: _destinationMode,
-                  onChanged: (val) {
-                    if (val == null) return;
-                    setState(() => _destinationMode = val);
-                    _recalculateDuplicates();
-                  },
-                ),
-              RadioListTile<ImportDestinationMode>(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Separate Imported Folder'),
-                subtitle: _destinationMode ==
-                        ImportDestinationMode.separateFolder
-                    ? Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: TextField(
-                          controller: _folderNameController,
-                          decoration: const InputDecoration(
-                            isDense: true,
-                            labelText: 'Folder name',
-                            border: OutlineInputBorder(),
+                                Text(
+                                  'Tap to change where cards are added',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      )
-                    : const Text('Group imported cards in a new folder'),
-                value: ImportDestinationMode.separateFolder,
-                groupValue: _destinationMode,
-                onChanged: (val) {
-                  if (val == null) return;
-                  setState(() => _destinationMode = val);
-                  _recalculateDuplicates();
-                },
+                          Icon(Icons.chevron_right_rounded,
+                              color: colorScheme.onSurfaceVariant),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
               if (_duplicateCount > 0) ...[
-                const Divider(height: 16),
+                const Divider(height: 20),
                 SwitchListTile.adaptive(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
@@ -301,17 +317,17 @@ class _ImportPackageDialogState extends State<ImportPackageDialog> {
                   },
                 ),
               ],
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Container(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: colorScheme.primaryContainer.withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
                   'Importing adds content to your board and never replaces existing cards or global settings.',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 12.5,
                     color: colorScheme.onSurface,
                   ),
                 ),
@@ -341,6 +357,218 @@ class _ImportPackageDialogState extends State<ImportPackageDialog> {
                   ),
         ),
       ],
+    );
+  }
+
+  Widget _buildDestinationPickerDialog(ColorScheme colorScheme) {
+    final query = _searchQuery.trim().toLowerCase();
+    final filteredFolders = query.isEmpty
+        ? _availableFolders
+        : _availableFolders
+            .where((f) =>
+                f.folder.getLabel(widget.language).toLowerCase().contains(query) ||
+                f.breadcrumb.toLowerCase().contains(query))
+            .toList();
+
+    return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: StyledDialogHeader(
+        icon: Icons.folder_open_rounded,
+        title: _s.chooseDestinationTitle,
+        subtitle: _s.chooseDestinationSubtitle,
+      ),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440, maxHeight: 460),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_availableFolders.isNotEmpty) ...[
+              TextField(
+                key: const ValueKey('import_pkg_folder_search'),
+                controller: _searchController,
+                decoration: InputDecoration(
+                  isDense: true,
+                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                  hintText: _s.searchFoldersHint,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onChanged: (v) => setState(() => _searchQuery = v),
+              ),
+              const SizedBox(height: 10),
+            ],
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _DestinationOptionCard(
+                      icon: Icons.home_rounded,
+                      title: 'Home',
+                      subtitle: 'Main communication board',
+                      selected:
+                          _destinationMode == ImportDestinationMode.homeRoot,
+                      onTap: () => setState(() {
+                        _destinationMode = ImportDestinationMode.homeRoot;
+                      }),
+                    ),
+                    const SizedBox(height: 8),
+                    _DestinationOptionCard(
+                      icon: Icons.create_new_folder_rounded,
+                      title: 'Separate Imported Folder',
+                      subtitle: 'Create a new folder on Home',
+                      selected: _destinationMode ==
+                          ImportDestinationMode.separateFolder,
+                      onTap: () => setState(() {
+                        _destinationMode =
+                            ImportDestinationMode.separateFolder;
+                      }),
+                    ),
+                    if (_destinationMode ==
+                        ImportDestinationMode.separateFolder) ...[
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _folderNameController,
+                        decoration: InputDecoration(
+                          isDense: true,
+                          labelText: 'New folder name',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (filteredFolders.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      ...filteredFolders.map(
+                        (entry) => Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _DestinationOptionCard(
+                            icon: Icons.folder_rounded,
+                            title: entry.folder.getLabel(widget.language),
+                            subtitle: entry.breadcrumb,
+                            selected: _destinationMode ==
+                                    ImportDestinationMode.existingFolder &&
+                                _selectedFolderId == entry.folder.id,
+                            onTap: () => setState(() {
+                              _destinationMode =
+                                  ImportDestinationMode.existingFolder;
+                              _selectedFolderId = entry.folder.id;
+                            }),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => setState(() => _isChoosingDestination = false),
+          child: Text(_s.back),
+        ),
+        FilledButton(
+          key: const ValueKey('import_pkg_use_dest_btn'),
+          onPressed: () {
+            setState(() => _isChoosingDestination = false);
+            _recalculateDuplicates();
+          },
+          child: Text(_s.useSelectedDestination),
+        ),
+      ],
+    );
+  }
+}
+
+class _DestinationOptionCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _DestinationOptionCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Material(
+      color: selected
+          ? colorScheme.primaryContainer.withValues(alpha: 0.55)
+          : colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 54),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? colorScheme.primary : Colors.transparent,
+              width: 1.5,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                icon,
+                color: selected
+                    ? colorScheme.primary
+                    : colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                selected
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_off_rounded,
+                color: selected
+                    ? colorScheme.primary
+                    : colorScheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
