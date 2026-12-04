@@ -18,6 +18,7 @@ import '../services/backup_service.dart';
 import '../services/card_package_service.dart';
 import '../services/card_storage_service.dart';
 import '../services/caregiver_lock_service.dart';
+import '../services/drive_backup_service.dart';
 import '../services/multilingual_concept_service.dart';
 import '../services/network_policy_service.dart';
 import '../services/speech_engine.dart';
@@ -3927,6 +3928,16 @@ class _HomePageState extends State<HomePage> {
                     await _backupAndShareNearby();
                   },
                 ),
+              if (DriveBackupService.isSupportedPlatform)
+                DialogOptionTile(
+                  icon: Icons.cloud_upload_outlined,
+                  title: 'Back Up to Drive',
+                  subtitle: 'Save backup to your personal Google Drive',
+                  onTap: () async {
+                    Navigator.pop(context);
+                    await _backupToDrive();
+                  },
+                ),
             ],
           ),
         ),
@@ -3987,6 +3998,16 @@ class _HomePageState extends State<HomePage> {
                   await _restoreFromPickedFile();
                 },
               ),
+              if (DriveBackupService.isSupportedPlatform)
+                DialogOptionTile(
+                  icon: Icons.cloud_download_outlined,
+                  title: 'Restore from Drive',
+                  subtitle: 'Select backup from Google Drive',
+                  onTap: () async {
+                    Navigator.pop(context);
+                    await _restoreFromDrive();
+                  },
+                ),
               if (hasSafetySnapshot)
                 DialogOptionTile(
                   icon: Icons.health_and_safety_rounded,
@@ -4321,6 +4342,349 @@ class _HomePageState extends State<HomePage> {
           await receivedFile.delete();
         }
       } catch (_) {}
+    }
+  }
+
+  Future<void> _backupToDrive() async {
+    if (CaregiverLockService.instance.isEnabled) {
+      final allowed = await CaregiverLockService.instance.authenticate(
+        context,
+        title: 'Back Up to Drive',
+        reason: 'Confirm phone lock to export a backup to Google Drive',
+      );
+      if (!allowed || !mounted) return;
+    }
+
+    final lastExport = await DriveBackupService.getLastExportTimestamp();
+    if (!mounted) return;
+
+    final proceed = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const StyledDialogHeader(
+          icon: Icons.cloud_upload_outlined,
+          title: 'Back Up to Drive',
+          subtitle: 'Save a full copy to your personal Google Drive',
+        ),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'This backup includes your cards, personal photos, GIFs, recorded voices, and board settings (excluding security PINs).',
+                  style: TextStyle(fontSize: 13.5),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(ctx)
+                        .colorScheme
+                        .tertiaryContainer
+                        .withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Text(
+                    'Privacy note: Simple AAC ZIP backups are not password-encrypted. Save your backup in a private folder in your Google Drive.',
+                    style: TextStyle(fontSize: 12.5),
+                  ),
+                ),
+                if (lastExport != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'Last exported: ${lastExport.toLocal().toString().substring(0, 16)} (local export time)',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(null),
+            child: const Text('Cancel'),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.of(ctx).pop('share'),
+            child: const Text('Share Backup'),
+          ),
+          FilledButton.icon(
+            key: const ValueKey('drive_backup_choose_location_btn'),
+            icon: const Icon(Icons.folder_open_rounded, size: 18),
+            label: const Text('Choose Drive Location'),
+            onPressed: () => Navigator.of(ctx).pop('create'),
+          ),
+        ],
+      ),
+    );
+
+    if (proceed == null || !mounted) return;
+    if (proceed == 'share') {
+      await _backupAndShare();
+      return;
+    }
+
+    File? tempFile;
+    int backupBytesCount = 0;
+    try {
+      await _runAsyncOperation(
+        title: 'Preparing Backup...',
+        subtitle: 'Creating and verifying backup archive',
+        task: () async {
+          final zipBytes = await BackupService.buildBackupZip(
+            cards,
+            settings: _buildBackupSettings(),
+          );
+          if (zipBytes == null || zipBytes.isEmpty) {
+            return;
+          }
+          final info = await BackupService.inspectBackupZipBytes(zipBytes);
+          if (!info.isValid) {
+            return;
+          }
+          final tempDir = await getTemporaryDirectory();
+          final file = File(
+            '${tempDir.path}/drive_export_${DateTime.now().microsecondsSinceEpoch}.zip',
+          );
+          await file.writeAsBytes(zipBytes, flush: true);
+          tempFile = file;
+          backupBytesCount = zipBytes.length;
+        },
+      );
+
+      if (!mounted) return;
+      if (tempFile == null) {
+        await _showDriveErrorDialog(
+          DriveBackupErrorMapper.fromCode('BACKUP_CREATE_FAILED', isExport: true),
+          onRetry: _backupToDrive,
+        );
+        return;
+      }
+
+      final suggestedName = DriveBackupService.formatBackupFilename();
+      final result = await DriveBackupService.createDocumentFromFile(
+        filePath: tempFile!.path,
+        suggestedName: suggestedName,
+      );
+      if (!mounted) return;
+
+      switch (result.status) {
+        case DriveSafCreateStatus.cancelled:
+          return;
+        case DriveSafCreateStatus.noProvider:
+          await _showDriveErrorDialog(
+            DriveBackupErrorMapper.fromCode('NO_PROVIDER', isExport: true),
+            onRetry: _backupToDrive,
+          );
+          return;
+        case DriveSafCreateStatus.error:
+          await _showDriveErrorDialog(
+            DriveBackupErrorMapper.fromCode(result.errorCode, isExport: true),
+            onRetry: _backupToDrive,
+          );
+          return;
+        case DriveSafCreateStatus.exported:
+          await DriveBackupService.recordLastExportTimestamp();
+          if (!mounted) return;
+          final sizeMb =
+              '${(backupBytesCount / (1024 * 1024)).toStringAsFixed(2)} MB';
+          final fileName = result.displayName?.isNotEmpty == true
+              ? result.displayName!
+              : suggestedName;
+          await showDialog<void>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              title: const StyledDialogHeader(
+                icon: Icons.check_circle_rounded,
+                title: 'Backup exported',
+                subtitle: 'Saved to selected location',
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    '$fileName ($sizeMb)',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Saved to your selected storage provider. If you chose Google Drive, Drive handles uploading in the background — upload completion is not independently verified by Simple AAC.',
+                    style: TextStyle(fontSize: 13),
+                  ),
+                ],
+              ),
+              actions: [
+                FilledButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Done'),
+                ),
+              ],
+            ),
+          );
+      }
+    } finally {
+      try {
+        if (tempFile != null && await tempFile!.exists()) {
+          await tempFile!.delete();
+        }
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _restoreFromDrive() async {
+    if (CaregiverLockService.instance.isEnabled) {
+      final allowed = await CaregiverLockService.instance.authenticate(
+        context,
+        title: 'Restore from Drive',
+        reason: 'Confirm phone lock to restore a backup from Google Drive',
+      );
+      if (!allowed || !mounted) return;
+    }
+
+    final openResult = await DriveBackupService.openDocumentToTempFile();
+    if (!mounted) return;
+
+    if (openResult.status == DriveSafOpenStatus.cancelled) {
+      return;
+    }
+    if (openResult.status == DriveSafOpenStatus.noProvider) {
+      await _showDriveErrorDialog(
+        DriveBackupErrorMapper.fromCode('NO_PROVIDER', isExport: false),
+        onRetry: _restoreFromDrive,
+      );
+      return;
+    }
+    if (openResult.status != DriveSafOpenStatus.staged ||
+        openResult.filePath == null) {
+      await _showDriveErrorDialog(
+        DriveBackupErrorMapper.fromCode(openResult.errorCode, isExport: false),
+        onRetry: _restoreFromDrive,
+      );
+      return;
+    }
+
+    final stagedFile = File(openResult.filePath!);
+    try {
+      if (!await stagedFile.exists() || await stagedFile.length() <= 0) {
+        if (!mounted) return;
+        await _showDriveErrorDialog(
+          DriveBackupErrorMapper.fromCode('PARTIAL_DOWNLOAD', isExport: false),
+          onRetry: _restoreFromDrive,
+        );
+        return;
+      }
+
+      final bytes = await stagedFile.readAsBytes();
+      final info = await BackupService.inspectBackupZipBytes(bytes);
+      if (!mounted) return;
+
+      if (info.isCardPackage) {
+        await _showDriveErrorDialog(
+          DriveBackupErrorMapper.fromCode('WRONG_PACKAGE_TYPE', isExport: false),
+          onRetry: _restoreFromDrive,
+        );
+        return;
+      }
+      if (!info.isValid) {
+        await _showDriveErrorDialog(
+          DriveBackupErrorMapper.fromCode('CORRUPTED_BACKUP', isExport: false),
+          onRetry: _restoreFromDrive,
+        );
+        return;
+      }
+
+      await _confirmAndApplyFullRestore(bytes);
+    } finally {
+      try {
+        if (await stagedFile.exists()) {
+          await stagedFile.delete();
+        }
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _showDriveErrorDialog(
+    DriveBackupErrorInfo info, {
+    required VoidCallback onRetry,
+  }) async {
+    if (!mounted) return;
+    final action = await showDialog<DriveRecoveryAction>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: StyledDialogHeader(
+          icon: Icons.warning_amber_rounded,
+          title: info.title,
+          accentColor: Theme.of(ctx).colorScheme.error,
+        ),
+        content: Text(info.message, style: const TextStyle(fontSize: 13.5)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(DriveRecoveryAction.cancel),
+            child: const Text('Cancel'),
+          ),
+          if (info.secondaryAction == DriveRecoveryAction.shareBackup)
+            OutlinedButton(
+              onPressed: () =>
+                  Navigator.of(ctx).pop(DriveRecoveryAction.shareBackup),
+              child: const Text('Share Backup'),
+            )
+          else if (info.secondaryAction == DriveRecoveryAction.saveLocally)
+            OutlinedButton(
+              onPressed: () =>
+                  Navigator.of(ctx).pop(DriveRecoveryAction.saveLocally),
+              child: const Text('Save Locally'),
+            ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(info.primaryAction),
+            child: Text(
+              switch (info.primaryAction) {
+                DriveRecoveryAction.shareBackup => 'Share Backup',
+                DriveRecoveryAction.saveLocally => 'Save Locally',
+                DriveRecoveryAction.importSharedCards => 'Import Shared Cards',
+                DriveRecoveryAction.chooseAnotherLocation => 'Choose Location',
+                _ => 'Retry',
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || action == null || action == DriveRecoveryAction.cancel) {
+      return;
+    }
+    switch (action) {
+      case DriveRecoveryAction.retry:
+      case DriveRecoveryAction.chooseAnotherLocation:
+        onRetry();
+        break;
+      case DriveRecoveryAction.shareBackup:
+        await _backupAndShare();
+        break;
+      case DriveRecoveryAction.saveLocally:
+        await _backupToDownloads();
+        break;
+      case DriveRecoveryAction.importSharedCards:
+        await _importSharedCardsWithPicker();
+        break;
+      case DriveRecoveryAction.cancel:
+        break;
     }
   }
 
@@ -5240,6 +5604,12 @@ class _HomePageState extends State<HomePage> {
                     onShowVisibleCount: _showVisibleCountDialog,
                     onBackup: _backupWithPicker,
                     onRestore: _restoreWithPicker,
+                    onBackupToDrive: DriveBackupService.isSupportedPlatform
+                        ? _backupToDrive
+                        : null,
+                    onRestoreFromDrive: DriveBackupService.isSupportedPlatform
+                        ? _restoreFromDrive
+                        : null,
                     onImportSharedCards: _importSharedCardsWithPicker,
                     onReceiveNearby: NearbySharingService.isSupportedPlatform
                         ? _receiveNearbyWithDialog

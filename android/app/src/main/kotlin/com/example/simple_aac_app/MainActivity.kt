@@ -2,6 +2,7 @@ package com.example.simple_aac_app
 
 import android.app.Activity
 import android.app.KeyguardManager
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
@@ -18,7 +19,9 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.StatFs
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.label.ImageLabel
@@ -34,6 +37,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentHashMap
@@ -57,7 +61,13 @@ class MainActivity : FlutterActivity() {
     private var restoredFolderStack: ArrayList<String>? = null
     private var isLandscapeMode = false
     private val REQUEST_CODE_CONFIRM_CREDENTIAL = 9482
+    private val REQUEST_CODE_DRIVE_CREATE = 9485
+    private val REQUEST_CODE_DRIVE_OPEN = 9486
     private var pendingAuthResult: MethodChannel.Result? = null
+    private var pendingDriveCreateResult: MethodChannel.Result? = null
+    private var pendingDriveCreateSourcePath: String? = null
+    private var pendingDriveOpenResult: MethodChannel.Result? = null
+    private val driveIoExecutor = Executors.newSingleThreadExecutor()
     private val visionExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -162,6 +172,68 @@ class MainActivity : FlutterActivity() {
                     }
                 } else if (call.method == "getSdkVersion") {
                     result.success(Build.VERSION.SDK_INT)
+                } else if (call.method == "createDocumentFromFile") {
+                    val filePath = call.argument<String>("filePath")
+                    val suggestedName = call.argument<String>("suggestedName") ?: "SimpleAAC_Backup.zip"
+                    val mimeType = call.argument<String>("mimeType") ?: "application/zip"
+                    if (filePath.isNullOrBlank()) {
+                        result.success(mapOf("status" to "error", "code" to "FILE_MISSING"))
+                        return@setMethodCallHandler
+                    }
+                    val src = File(filePath)
+                    if (!src.exists() || src.length() <= 0L) {
+                        result.success(mapOf("status" to "error", "code" to "FILE_MISSING"))
+                        return@setMethodCallHandler
+                    }
+                    if (pendingDriveCreateResult != null) {
+                        result.success(mapOf("status" to "error", "code" to "BUSY"))
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = mimeType
+                            putExtra(Intent.EXTRA_TITLE, suggestedName)
+                        }
+                        pendingDriveCreateResult = result
+                        pendingDriveCreateSourcePath = filePath
+                        startActivityForResult(intent, REQUEST_CODE_DRIVE_CREATE)
+                    } catch (_: ActivityNotFoundException) {
+                        pendingDriveCreateResult = null
+                        pendingDriveCreateSourcePath = null
+                        result.success(mapOf("status" to "no_provider"))
+                    } catch (e: Exception) {
+                        pendingDriveCreateResult = null
+                        pendingDriveCreateSourcePath = null
+                        result.success(mapOf("status" to "error", "code" to "LAUNCH_FAILED"))
+                    }
+                } else if (call.method == "openDocumentToTempFile") {
+                    if (pendingDriveOpenResult != null) {
+                        result.success(mapOf("status" to "error", "code" to "BUSY"))
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "application/zip"
+                            putExtra(
+                                Intent.EXTRA_MIME_TYPES,
+                                arrayOf(
+                                    "application/zip",
+                                    "application/x-zip-compressed",
+                                    "application/octet-stream"
+                                )
+                            )
+                        }
+                        pendingDriveOpenResult = result
+                        startActivityForResult(intent, REQUEST_CODE_DRIVE_OPEN)
+                    } catch (_: ActivityNotFoundException) {
+                        pendingDriveOpenResult = null
+                        result.success(mapOf("status" to "no_provider"))
+                    } catch (e: Exception) {
+                        pendingDriveOpenResult = null
+                        result.success(mapOf("status" to "error", "code" to "LAUNCH_FAILED"))
+                    }
                 } else if (call.method == "shareFile") {
                     val filePath = call.argument<String>("filePath")
                     val mimeType = call.argument<String>("mimeType") ?: "application/zip"
@@ -680,6 +752,32 @@ class MainActivity : FlutterActivity() {
         if (nearbyManager?.onActivityResult(requestCode, resultCode) == true) {
             return
         }
+        if (requestCode == REQUEST_CODE_DRIVE_CREATE) {
+            val pending = pendingDriveCreateResult
+            val srcPath = pendingDriveCreateSourcePath
+            pendingDriveCreateResult = null
+            pendingDriveCreateSourcePath = null
+            if (pending == null) return
+            val uri = data?.data
+            if (resultCode != Activity.RESULT_OK || uri == null || srcPath.isNullOrBlank()) {
+                pending.success(mapOf("status" to "cancelled"))
+                return
+            }
+            streamFileToDocumentUri(srcPath, uri, pending)
+            return
+        }
+        if (requestCode == REQUEST_CODE_DRIVE_OPEN) {
+            val pending = pendingDriveOpenResult
+            pendingDriveOpenResult = null
+            if (pending == null) return
+            val uri = data?.data
+            if (resultCode != Activity.RESULT_OK || uri == null) {
+                pending.success(mapOf("status" to "cancelled"))
+                return
+            }
+            streamDocumentUriToTempFile(uri, pending)
+            return
+        }
         if (requestCode == REQUEST_CODE_CONFIRM_CREDENTIAL) {
             val pending = pendingAuthResult
             pendingAuthResult = null
@@ -687,6 +785,171 @@ class MainActivity : FlutterActivity() {
                 pending?.success(mapOf("success" to true))
             } else {
                 pending?.success(mapOf("success" to false, "reason" to "canceled"))
+            }
+        }
+    }
+
+    private fun queryDocumentMeta(uri: Uri): Pair<String?, Long> {
+        var displayName: String? = null
+        var sizeBytes = -1L
+        try {
+            contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (nameIdx >= 0 && !cursor.isNull(nameIdx)) {
+                        displayName = cursor.getString(nameIdx)
+                    }
+                    val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) {
+                        sizeBytes = cursor.getLong(sizeIdx)
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            // Provider may not support metadata projection; treat size as unknown (-1)
+        }
+        return Pair(displayName, sizeBytes)
+    }
+
+    private fun classifyDriveIoError(e: Exception, defaultCode: String): String {
+        val msg = e.message?.lowercase() ?: ""
+        return when {
+            e is SecurityException -> "PERMISSION_DENIED"
+            msg.contains("enospc") || msg.contains("no space") -> "INSUFFICIENT_STORAGE"
+            msg.contains("quota") -> "QUOTA_EXCEEDED"
+            msg.contains("network") || msg.contains("offline") || msg.contains("unknownhost") ||
+                msg.contains("timed out") -> "NETWORK_UNAVAILABLE"
+            else -> defaultCode
+        }
+    }
+
+    private fun streamFileToDocumentUri(srcPath: String, uri: Uri, result: MethodChannel.Result) {
+        driveIoExecutor.execute {
+            val mainHandler = Handler(Looper.getMainLooper())
+            try {
+                val srcFile = File(srcPath)
+                if (!srcFile.exists() || srcFile.length() <= 0L) {
+                    mainHandler.post { result.success(mapOf("status" to "error", "code" to "FILE_MISSING")) }
+                    return@execute
+                }
+                val expectedBytes = srcFile.length()
+                var bytesWritten = 0L
+                val outStream = contentResolver.openOutputStream(uri)
+                if (outStream == null) {
+                    mainHandler.post { result.success(mapOf("status" to "error", "code" to "WRITE_FAILED")) }
+                    return@execute
+                }
+                outStream.use { output ->
+                    FileInputStream(srcFile).use { input ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            output.write(buffer, 0, read)
+                            bytesWritten += read
+                        }
+                    }
+                    output.flush()
+                }
+                if (bytesWritten != expectedBytes) {
+                    mainHandler.post { result.success(mapOf("status" to "error", "code" to "INCOMPLETE_WRITE")) }
+                    return@execute
+                }
+                val (displayName, _) = queryDocumentMeta(uri)
+                val authority = uri.authority ?: ""
+                mainHandler.post {
+                    result.success(
+                        mapOf(
+                            "status" to "exported",
+                            "bytesWritten" to bytesWritten,
+                            "displayName" to displayName,
+                            "providerAuthority" to authority
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                val code = classifyDriveIoError(e, "WRITE_FAILED")
+                mainHandler.post { result.success(mapOf("status" to "error", "code" to code)) }
+            }
+        }
+    }
+
+    private fun streamDocumentUriToTempFile(uri: Uri, result: MethodChannel.Result) {
+        driveIoExecutor.execute {
+            val mainHandler = Handler(Looper.getMainLooper())
+            val maxBytes = 250L * 1024L * 1024L
+            var stagedFile: File? = null
+            try {
+                val (displayName, expectedSize) = queryDocumentMeta(uri)
+                if (expectedSize > maxBytes) {
+                    mainHandler.post { result.success(mapOf("status" to "error", "code" to "FILE_TOO_LARGE")) }
+                    return@execute
+                }
+                val stagingDir = File(cacheDir, "drive_restore_staging")
+                if (!stagingDir.exists()) {
+                    stagingDir.mkdirs()
+                }
+                val availableBytes = try {
+                    StatFs(stagingDir.absolutePath).availableBytes
+                } catch (_: Exception) {
+                    -1L
+                }
+                if (availableBytes > 0L && expectedSize > 0L && availableBytes < expectedSize + (4L * 1024L * 1024L)) {
+                    mainHandler.post { result.success(mapOf("status" to "error", "code" to "INSUFFICIENT_STORAGE")) }
+                    return@execute
+                }
+                val outFile = File(stagingDir, "drive_backup_${System.currentTimeMillis()}.zip")
+                stagedFile = outFile
+                val inStream = contentResolver.openInputStream(uri)
+                if (inStream == null) {
+                    mainHandler.post { result.success(mapOf("status" to "error", "code" to "DOWNLOAD_FAILED")) }
+                    return@execute
+                }
+                var bytesRead = 0L
+                inStream.use { input ->
+                    FileOutputStream(outFile).use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            bytesRead += read
+                            if (bytesRead > maxBytes) {
+                                outFile.delete()
+                                mainHandler.post { result.success(mapOf("status" to "error", "code" to "FILE_TOO_LARGE")) }
+                                return@execute
+                            }
+                            output.write(buffer, 0, read)
+                        }
+                    }
+                }
+                if (bytesRead <= 0L || (expectedSize > 0L && bytesRead != expectedSize)) {
+                    outFile.delete()
+                    mainHandler.post { result.success(mapOf("status" to "error", "code" to "PARTIAL_DOWNLOAD")) }
+                    return@execute
+                }
+                val authority = uri.authority ?: ""
+                mainHandler.post {
+                    result.success(
+                        mapOf(
+                            "status" to "staged",
+                            "filePath" to outFile.absolutePath,
+                            "displayName" to displayName,
+                            "sizeBytes" to bytesRead,
+                            "expectedSizeBytes" to expectedSize,
+                            "providerAuthority" to authority
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                stagedFile?.delete()
+                val code = classifyDriveIoError(e, "DOWNLOAD_FAILED")
+                mainHandler.post { result.success(mapOf("status" to "error", "code" to code)) }
             }
         }
     }
