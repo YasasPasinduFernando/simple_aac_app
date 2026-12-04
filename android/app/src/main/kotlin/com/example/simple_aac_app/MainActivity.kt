@@ -59,6 +59,7 @@ class MainActivity : FlutterActivity() {
     private val driveEventsChannelName = "aac_drive_events"
     private var nearbyManager: NearbySharingManager? = null
     private var googleDriveManager: GoogleDriveBackupManager? = null
+    private var externalImportHandler: ExternalImportHandler? = null
     private var isSystemProcessRecreation = false
     private var currentFolderStack: ArrayList<String> = ArrayList()
     private var restoredFolderStack: ArrayList<String>? = null
@@ -80,6 +81,18 @@ class MainActivity : FlutterActivity() {
             isSystemProcessRecreation = true
             restoredFolderStack = savedInstanceState.getStringArrayList("saved_parent_stack_ids")
         }
+        externalImportHandler = ExternalImportHandler(applicationContext).also { handler ->
+            handler.cleanupAllStagedFiles()
+            if (savedInstanceState == null) {
+                handler.handleIntent(intent, isWarmStart = false)
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        externalImportHandler?.handleIntent(intent, isWarmStart = true)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -158,6 +171,11 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        val extChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            ExternalImportHandler.CHANNEL_NAME
+        )
+        externalImportHandler?.attachChannel(extChannel)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 if (call.method == "saveToDownloads") {

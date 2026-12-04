@@ -19,6 +19,9 @@ import '../services/card_package_service.dart';
 import '../services/card_storage_service.dart';
 import '../services/caregiver_lock_service.dart';
 import '../services/google_drive_backup_service.dart';
+import '../services/external_import_service.dart';
+import '../utils/external_import_strings.dart';
+import 'external_import_page.dart';
 import 'google_drive_backup_page.dart';
 import '../services/multilingual_concept_service.dart';
 import '../services/network_policy_service.dart';
@@ -318,6 +321,7 @@ class _HomePageState extends State<HomePage> {
         .addListener(_handleTutorialStepChanged);
 
     CaregiverLockService.instance.init();
+    ExternalImportService.registerWarmStartHandler(_handleExternalImportRequest);
 
     TutorialService.instance.onActionRequested = (step) {
       if (!mounted) return;
@@ -634,6 +638,7 @@ class _HomePageState extends State<HomePage> {
       if (mounted) {
         unawaited(_initTts());
         unawaited(_recoverLostCameraSession());
+        unawaited(_checkPendingExternalImport());
       }
       // Lightweight 30-day Recycle Bin cleanup
       unawaited(RecycleBinService.instance.purgeExpiredEntries(activeCards: loadedCards));
@@ -4324,6 +4329,52 @@ class _HomePageState extends State<HomePage> {
         }
       } catch (_) {}
     }
+  }
+
+  Future<void> _checkPendingExternalImport() async {
+    final pending = await ExternalImportService.getPendingImport();
+    if (pending != null && mounted) {
+      await _handleExternalImportRequest(pending);
+    }
+  }
+
+  Future<void> _handleExternalImportRequest(ExternalImportRequest request) async {
+    await ExternalImportService.acknowledgeImport(request.operationId);
+    if (!mounted || _isInitialLoading) return;
+
+    if (!ExternalImportService.tryBeginOperation(request.operationId)) {
+      if (ExternalImportService.isOperationActive) {
+        _showMessage(
+          ExternalImportStrings(currentLanguage)
+              .errorCopy('CONCURRENT_OPERATION')
+              .heading,
+        );
+      }
+      await ExternalImportService.cleanupStagedFile(request.stagedPath);
+      return;
+    }
+
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ExternalImportPage(
+          request: request,
+          language: currentLanguage,
+          currentCards: cards,
+          visibleCardIdsByParent: visibleCardIdsByParent,
+          buildBackupSettings: _buildBackupSettings,
+          onCardsChanged: () {
+            if (!mounted) return;
+            setState(() {
+              _updateCategories();
+            });
+          },
+          onApplyFullRestore: (payload) async {
+            if (!mounted) return;
+            _applyRestoredBackup(payload);
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _openGoogleDriveBackupPage() async {
