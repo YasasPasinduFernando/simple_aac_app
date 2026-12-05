@@ -412,4 +412,46 @@ void main() {
       }
     });
   });
+
+  group('H. Portrait Single-Column Square Aspect Ratio', () {
+    testWidgets(
+        'Portrait 1-column preserves square 1:1 card proportions while landscape 1-column stays responsive',
+        (tester) async {
+      HomePage.initialCardsForTesting = [
+        AACCard(id: 'c1', label: 'Family', colorValue: 0xFFFEE685),
+        AACCard(id: 'c2', label: 'Home', colorValue: 0xFFB9DCFE),
+        AACCard(id: 'c3', label: 'Food', colorValue: 0xFFBBF7D0),
+      ];
+
+      // 1. Portrait 1-column on Galaxy A34-like size (412x892 logical)
+      tester.view.physicalSize = const Size(412, 892);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      SharedPreferences.setMockInitialValues({
+        'has_completed_personalize_setup': true,
+        'grid_columns': 1,
+        'useImageOverlayLabel': true,
+      });
+
+      await tester.pumpWidget(const MaterialApp(home: HomePage()));
+      await tester.pumpAndSettle();
+
+      final portraitSize = tester.getSize(find.byKey(const ValueKey('c1')));
+      final portraitRatio = portraitSize.width / portraitSize.height;
+      expect(portraitRatio, closeTo(1.0, 0.08),
+          reason: 'Portrait 1-column card should be square (~1:1), got $portraitSize');
+      expect(tester.takeException(), isNull);
+
+      // 2. Landscape 1-column remains wide & fits cleanly inside viewport
+      tester.view.physicalSize = const Size(892, 412);
+      await tester.pumpWidget(const MaterialApp(home: HomePage()));
+      await tester.pumpAndSettle();
+
+      final landscapeSize = tester.getSize(find.byKey(const ValueKey('c1')));
+      expect(landscapeSize.width / landscapeSize.height, greaterThan(1.7),
+          reason: 'Landscape 1-column card should keep its wide layout');
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:archive/archive_io.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:simple_aac_app/models/aac_card_model.dart';
 import 'package:simple_aac_app/services/backup_service.dart';
@@ -280,6 +281,73 @@ void main() {
       );
       expect(preview2.totalCardCount, 1);
       await preview2.disposeStaging();
+    });
+
+    test(
+        'pickAndStageArchiveFile supports sequential unsupported, cancelled, and valid retries',
+        () async {
+      const channel = MethodChannel('aac_external_import');
+      final validZip = writeValidCardPackage('Angry.simpleaac.zip');
+      var callCount = 0;
+
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'pickAndStageArchiveFile') {
+          callCount += 1;
+          if (callCount == 1) {
+            return <String, dynamic>{
+              'operationId': 'op-1',
+              'errorCode': 'UNSUPPORTED_FORMAT',
+              'displayName': 'sample.mp3',
+            };
+          }
+          if (callCount == 2) {
+            return <String, dynamic>{'cancelled': true};
+          }
+          return <String, dynamic>{
+            'operationId': 'op-3',
+            'stagedPath': validZip.path,
+            'displayName': 'Angry.simpleaac.zip',
+            'errorCode': null,
+          };
+        }
+        if (call.method == 'cleanupStagedFile') {
+          return true;
+        }
+        return null;
+      });
+
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+
+      final first = await ExternalImportService.pickAndStageArchiveFile(
+        maxBytes: CardPackageService.maxCompressedBytes,
+      );
+      expect(first.cancelled, isFalse);
+      expect(first.errorCode, 'UNSUPPORTED_FORMAT');
+      expect(first.stagedPath, isNull);
+
+      final second = await ExternalImportService.pickAndStageArchiveFile(
+        maxBytes: CardPackageService.maxCompressedBytes,
+      );
+      expect(second.cancelled, isTrue);
+      expect(second.errorCode, isNull);
+
+      final third = await ExternalImportService.pickAndStageArchiveFile(
+        maxBytes: CardPackageService.maxCompressedBytes,
+      );
+      expect(third.cancelled, isFalse);
+      expect(third.errorCode, isNull);
+      expect(third.stagedPath, validZip.path);
+
+      final preview = await CardPackageService.stageAndInspectPackage(
+        sourceFile: File(third.stagedPath!),
+        currentCards: const [],
+      );
+      expect(preview.totalCardCount, 1);
+      await preview.disposeStaging();
     });
   });
 }

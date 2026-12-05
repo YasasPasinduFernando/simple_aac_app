@@ -33,7 +33,7 @@ class ExternalImportHandler(private val context: Context) {
         private const val STREAM_BUFFER_BYTES = 64 * 1024
         private const val MAX_STAGED_BYTES = 150L * 1024L * 1024L // 150 MB
         private const val MIN_FREE_BUFFER_BYTES = 32L * 1024L * 1024L // 32 MB
-        const val REQUEST_CODE_PICK_ARCHIVE = 9487
+        const val REQUEST_CODE_PICK_ARCHIVE = 9489
     }
 
     private val ioExecutor = Executors.newSingleThreadExecutor()
@@ -52,6 +52,7 @@ class ExternalImportHandler(private val context: Context) {
 
     fun attachChannel(methodChannel: MethodChannel) {
         channel = methodChannel
+        pendingPickResult = null
         methodChannel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "getPendingImport" -> {
@@ -110,16 +111,28 @@ class ExternalImportHandler(private val context: Context) {
             return true
         }
         val maxBytes = pendingPickMaxBytes
-        val mimeType = context.contentResolver.getType(uri)
+        val mimeType = try {
+            context.contentResolver.getType(uri)
+        } catch (_: Exception) {
+            null
+        }
         val opId = UUID.randomUUID().toString()
         ioExecutor.execute {
-            val payload = stageUriToPrivateFile(
-                operationId = opId,
-                uri = uri,
-                mimeType = mimeType,
-                action = "ACTION_OPEN_DOCUMENT",
-                maxBytes = maxBytes,
-            )
+            val payload = try {
+                stageUriToPrivateFile(
+                    operationId = opId,
+                    uri = uri,
+                    mimeType = mimeType,
+                    action = "ACTION_OPEN_DOCUMENT",
+                    maxBytes = maxBytes,
+                )
+            } catch (_: Throwable) {
+                errorPayload(
+                    operationId = opId,
+                    errorCode = "FILE_UNAVAILABLE",
+                    displayName = null,
+                )
+            }
             mainHandler.post {
                 pending.success(payload)
             }

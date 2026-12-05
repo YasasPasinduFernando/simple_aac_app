@@ -218,6 +218,9 @@ class _HomePageState extends State<HomePage> {
   Timer? _autoScrollTimer;
   double _autoScrollVelocityY = 0.0;
   double _autoScrollVelocityX = 0.0;
+  final ValueNotifier<bool> _isEditCardDraggingNotifier =
+      ValueNotifier<bool>(false);
+  bool _dragHintShownThisDrag = false;
   static const int _defaultPrimaryColorValue = 0xFF0277BD;
   int _themePrimaryColor = _defaultPrimaryColorValue;
   int _themeTextColor = Colors.white.value;
@@ -2914,7 +2917,7 @@ class _HomePageState extends State<HomePage> {
     final confirmed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => _NestingConfirmationDialog(
+      builder: (ctx) => NestingConfirmationDialog(
         draggedCard: draggedCard,
         targetCard: targetCard,
         isTargetFolder: isTargetFolder,
@@ -2986,7 +2989,18 @@ class _HomePageState extends State<HomePage> {
     if (activeParentCard == null) return;
 
     final cardName = card.getLabel(currentLanguage);
-    _recordUndoStep('Move $cardName up to Home');
+    final AACCard? destinationParent =
+        _parentStack.length > 1 ? _parentStack[_parentStack.length - 2] : null;
+    final destinationName =
+        destinationParent?.getLabel(currentLanguage) ?? 'Home';
+    final destinationStackIds = _parentStack.length > 1
+        ? _parentStack
+            .sublist(0, _parentStack.length - 1)
+            .map((c) => c.id)
+            .toList()
+        : <String>[];
+
+    _recordUndoStep('Move $cardName to $destinationName');
 
     setState(() {
       activeParentCard!.subCards.removeWhere((c) => c.id == card.id);
@@ -3001,6 +3015,22 @@ class _HomePageState extends State<HomePage> {
     _saveCards();
     HapticFeedback.heavyImpact();
 
+    final movedMessage = switch (currentLanguage) {
+      'si' => '$cardName $destinationName වෙත ගෙන යන ලදී',
+      'ta' => '$cardName $destinationName க்கு நகர்த்தப்பட்டது',
+      _ => 'Moved $cardName to $destinationName',
+    };
+    final viewLabel = switch (currentLanguage) {
+      'si' => 'බලන්න',
+      'ta' => 'பார்',
+      _ => 'View',
+    };
+    final undoLabel = switch (currentLanguage) {
+      'si' => 'පෙරට',
+      'ta' => 'செயல்தவிர்',
+      _ => 'UNDO',
+    };
+
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -3010,12 +3040,32 @@ class _HomePageState extends State<HomePage> {
                 color: Colors.white, size: 20),
             const SizedBox(width: 8),
             Expanded(
-              child: Text('Moved $cardName up to Home'),
+              child: Text(
+                movedMessage,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 4),
+            TextButton(
+              key: const ValueKey('move_up_view_destination_btn'),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF38BDF8),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: () {
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                _navigateToFolderIdPath(destinationStackIds);
+              },
+              child: Text(viewLabel),
             ),
           ],
         ),
         action: SnackBarAction(
-          label: 'UNDO',
+          label: undoLabel,
           textColor: const Color(0xFF38BDF8),
           onPressed: _undoEditChanges,
         ),
@@ -3023,6 +3073,36 @@ class _HomePageState extends State<HomePage> {
         behavior: SnackBarBehavior.floating,
       ),
     );
+  }
+
+  void _navigateToFolderIdPath(List<String> folderIds) {
+    if (folderIds.isEmpty) {
+      setState(() {
+        _parentStack.clear();
+        activeParentCard = null;
+      });
+      unawaited(NavigationStateService.syncFolderStack(const []));
+      return;
+    }
+
+    final resolved = <AACCard>[];
+    var currentList = cards;
+    for (final id in folderIds) {
+      final match = currentList.where((c) => c.id == id).firstOrNull;
+      if (match == null) return;
+      resolved.add(match);
+      currentList = match.subCards;
+    }
+
+    setState(() {
+      _parentStack
+        ..clear()
+        ..addAll(resolved);
+      activeParentCard = resolved.last;
+    });
+    unawaited(NavigationStateService.syncFolderStack(
+      resolved.map((c) => c.id).toList(),
+    ));
   }
 
   RenderBox? _findGridViewportBox() {
@@ -3052,6 +3132,13 @@ class _HomePageState extends State<HomePage> {
     final localPos = gridBox.globalToLocal(globalPosition);
     final width = gridBox.size.width;
     final height = gridBox.size.height;
+    final hintThresholdY = height * 0.45 > 140.0 ? height * 0.45 : 140.0;
+    if (activeParentCard != null &&
+        !_dragHintShownThisDrag &&
+        localPos.dy <= hintThresholdY) {
+      _dragHintShownThisDrag = true;
+      _isEditCardDraggingNotifier.value = true;
+    }
     const edgeMargin = 72.0;
     const maxSpeed = 14.0;
 
@@ -3160,6 +3247,14 @@ class _HomePageState extends State<HomePage> {
     _autoScrollTimer = null;
     _autoScrollVelocityY = 0.0;
     _autoScrollVelocityX = 0.0;
+  }
+
+  void _endEditCardDrag() {
+    _stopAutoScroll();
+    _dragHintShownThisDrag = false;
+    if (_isEditCardDraggingNotifier.value) {
+      _isEditCardDraggingNotifier.value = false;
+    }
   }
 
   List<AACCard> _cloneCards(List<AACCard> source) {
@@ -3979,6 +4074,12 @@ class _HomePageState extends State<HomePage> {
           }
         } on MissingPluginException {
           // Fall through to FilePicker in headless test or non-Android contexts.
+        } on PlatformException {
+          if (!mounted) return;
+          retryAnotherFile = await _showFriendlyImportErrorDialog(
+            errorCode: CardPackageErrorCode.fileUnavailable,
+          );
+          return;
         }
       }
 
@@ -4679,6 +4780,12 @@ class _HomePageState extends State<HomePage> {
           }
         } on MissingPluginException {
           // Fall through to FilePicker in headless test or non-Android contexts.
+        } on PlatformException {
+          if (!mounted) return;
+          await _showFriendlyImportErrorDialog(
+            errorCode: CardPackageErrorCode.fileUnavailable,
+          );
+          return;
         }
       }
 
@@ -5921,29 +6028,41 @@ class _HomePageState extends State<HomePage> {
         ),
         onTap: _navigateBackFromSubCards,
         borderRadius: BorderRadius.circular(8),
-        child: Container(
-          width: isEditMode ? null : double.infinity,
-          padding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 5,
-          ),
-          decoration: BoxDecoration(
-            color: _isDarkMode ? const Color(0xFF0F172A) : Colors.white,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: _isDarkMode
-                  ? Colors.white.withOpacity(0.18)
-                  : const Color(0xFFCBD5E1),
-              width: 1.2,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(_isDarkMode ? 0.25 : 0.05),
-                blurRadius: 3,
-                offset: const Offset(0, 1),
+        child: ValueListenableBuilder<bool>(
+          valueListenable: _isEditCardDraggingNotifier,
+          builder: (context, isDragging, child) {
+            final highlightBreadcrumbs = isEditMode && isDragging;
+            return Container(
+              width: isEditMode ? null : double.infinity,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 5,
               ),
-            ],
-          ),
+              decoration: BoxDecoration(
+                color: _isDarkMode ? const Color(0xFF0F172A) : Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: highlightBreadcrumbs
+                      ? const Color(0xFF00E5FF)
+                      : (_isDarkMode
+                          ? Colors.white.withOpacity(0.18)
+                          : const Color(0xFFCBD5E1)),
+                  width: highlightBreadcrumbs ? 1.8 : 1.2,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: highlightBreadcrumbs
+                        ? const Color(0xFF00E5FF).withOpacity(0.22)
+                        : Colors.black
+                            .withOpacity(_isDarkMode ? 0.25 : 0.05),
+                    blurRadius: highlightBreadcrumbs ? 6 : 3,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
+              ),
+              child: child,
+            );
+          },
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             physics: const ClampingScrollPhysics(),
@@ -6051,6 +6170,75 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildDragBreadcrumbHintSticker() {
+    final hintText = switch (currentLanguage) {
+      'si' => 'ඇදගෙන යන අතරතුර ෆෝල්ඩර මාරු කිරීමට මෙතැන තට්ටු කරන්න.',
+      'ta' => 'இழுக்கும்போது கோப்புறைகளை மாற்ற இங்கே தட்டவும்.',
+      _ => 'Tap here while dragging to change folders.',
+    };
+
+    return ValueListenableBuilder<bool>(
+      valueListenable: _isEditCardDraggingNotifier,
+      builder: (context, isDragging, _) {
+        if (!isDragging) return const SizedBox.shrink();
+        return Align(
+          alignment: Alignment.topLeft,
+          child: Container(
+            key: const ValueKey('drag_breadcrumb_hint_sticker'),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: _isDarkMode
+                  ? const Color(0xFF0F172A).withOpacity(0.94)
+                  : Colors.white.withOpacity(0.96),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: const Color(0xFF00E5FF).withOpacity(0.7),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(_isDarkMode ? 0.45 : 0.14),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.arrow_upward_rounded,
+                  size: 14,
+                  color: Color(0xFF0284C7),
+                ),
+                const SizedBox(width: 4),
+                const Icon(
+                  Icons.touch_app_rounded,
+                  size: 15,
+                  color: Color(0xFF0284C7),
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    hintText,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color:
+                          _isDarkMode ? Colors.white : const Color(0xFF0F172A),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -6263,8 +6451,10 @@ class _HomePageState extends State<HomePage> {
         Expanded(
           child: KeyedSubtree(
             key: _gridAreaKey,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
+            child: Stack(
+              children: [
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
             switchInCurve: Curves.easeOutCubic,
             switchOutCurve: Curves.easeInCubic,
             transitionBuilder: (child, animation) => FadeTransition(
@@ -6331,9 +6521,14 @@ class _HomePageState extends State<HomePage> {
                         }
                       });
 
+                      final bool isLandscapeViewport =
+                          MediaQuery.of(context).orientation ==
+                              Orientation.landscape;
                       final double baseAspectRatio;
                       if (effectiveCols == 1) {
-                        baseAspectRatio = isEditMode ? 1.8 : 2.2;
+                        baseAspectRatio = isLandscapeViewport
+                            ? (isEditMode ? 1.8 : 2.2)
+                            : (isEditMode ? 0.86 : 1.0);
                       } else {
                         baseAspectRatio = isEditMode
                             ? (isTablet ? 0.84 : 0.78)
@@ -6345,8 +6540,6 @@ class _HomePageState extends State<HomePage> {
                                   effectiveCols)
                               .clamp(40.0, 1200.0);
 
-                      final bool isLandscapeViewport =
-                          MediaQuery.of(context).orientation == Orientation.landscape;
                       double childAspectRatio = baseAspectRatio;
                       if (isLandscapeViewport &&
                           constraints.maxHeight.isFinite &&
@@ -6359,6 +6552,19 @@ class _HomePageState extends State<HomePage> {
                         if (naturalCardHeight > maxFirstRowHeight) {
                           childAspectRatio =
                               (cardLogicalWidth / maxFirstRowHeight).clamp(0.4, 6.0);
+                        }
+                      } else if (!isLandscapeViewport &&
+                          effectiveCols == 1 &&
+                          constraints.maxHeight.isFinite &&
+                          constraints.maxHeight > 0) {
+                        final double naturalCardHeight = cardLogicalWidth / baseAspectRatio;
+                        final double minHeight = isEditMode ? 140.0 : 120.0;
+                        final double maxViewportCardHeight =
+                            (constraints.maxHeight - (padding * 2))
+                                .clamp(minHeight, double.infinity);
+                        if (naturalCardHeight > maxViewportCardHeight) {
+                          childAspectRatio =
+                              (cardLogicalWidth / maxViewportCardHeight).clamp(0.6, 2.2);
                         }
                       }
 
@@ -6430,6 +6636,10 @@ class _HomePageState extends State<HomePage> {
                             );
                           }
                           final cardIndex = showGridBackCard ? i - 1 : i;
+                          if (cardIndex < 0 ||
+                              cardIndex >= displayedCards.length) {
+                            return const SizedBox.shrink();
+                          }
                           final card = displayedCards[cardIndex];
                           return RepaintBoundary(
                             key: ValueKey(card.id),
@@ -6484,6 +6694,18 @@ class _HomePageState extends State<HomePage> {
                       );
                     },
                   ),
+                ),
+                if (isEditMode && activeParentCard != null)
+                  Positioned(
+                    top: 6,
+                    left: 12,
+                    right: 12,
+                    child: IgnorePointer(
+                      ignoring: true,
+                      child: _buildDragBreadcrumbHintSticker(),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
@@ -7598,6 +7820,7 @@ class _HomePageState extends State<HomePage> {
             isVirtualCategoryView ? null : _requestNestingConfirmation,
         onAutoScroll: _checkAutoScroll,
         onStopAutoScroll: _stopAutoScroll,
+        onDragEnded: _endEditCardDrag,
         isDescendant: _isDescendantOf,
         contentOnly: _buildCardContentOnly(
           card,
@@ -7731,6 +7954,7 @@ class _HomePageState extends State<HomePage> {
     _gridController.dispose();
     _horizontalScrollController.removeListener(_handleHorizontalScroll);
     _horizontalScrollController.dispose();
+    _isEditCardDraggingNotifier.dispose();
     super.dispose();
   }
 }
@@ -7748,6 +7972,7 @@ class _DragAndDropCardItem extends StatefulWidget {
   final void Function(AACCard dragged, AACCard target)? onMoveInside;
   final void Function(Offset globalPosition) onAutoScroll;
   final VoidCallback onStopAutoScroll;
+  final VoidCallback? onDragEnded;
   final bool Function(AACCard potentialDescendant, AACCard ancestor) isDescendant;
   final Widget contentOnly;
   final Widget child;
@@ -7768,6 +7993,7 @@ class _DragAndDropCardItem extends StatefulWidget {
     this.onMoveInside,
     required this.onAutoScroll,
     required this.onStopAutoScroll,
+    this.onDragEnded,
     required this.isDescendant,
     required this.contentOnly,
     required this.child,
@@ -7861,15 +8087,15 @@ class _DragAndDropCardItemState extends State<_DragAndDropCardItem> {
                       widget.onAutoScroll(details.globalPosition);
                     },
                     onDragEnd: (_) {
-                      widget.onStopAutoScroll();
+                      widget.onDragEnded?.call();
                       setState(() => _isDragging = false);
                     },
                     onDraggableCanceled: (_, __) {
-                      widget.onStopAutoScroll();
+                      widget.onDragEnded?.call();
                       setState(() => _isDragging = false);
                     },
                     onDragCompleted: () {
-                      widget.onStopAutoScroll();
+                      widget.onDragEnded?.call();
                       setState(() => _isDragging = false);
                     },
                     feedback: _buildFeedback(),
@@ -8068,15 +8294,15 @@ class _DragAndDropCardItemState extends State<_DragAndDropCardItem> {
                   widget.onAutoScroll(details.globalPosition);
                 },
                 onDragEnd: (_) {
-                  widget.onStopAutoScroll();
+                  widget.onDragEnded?.call();
                   setState(() => _isDragging = false);
                 },
                 onDraggableCanceled: (_, __) {
-                  widget.onStopAutoScroll();
+                  widget.onDragEnded?.call();
                   setState(() => _isDragging = false);
                 },
                 onDragCompleted: () {
-                  widget.onStopAutoScroll();
+                  widget.onDragEnded?.call();
                   setState(() => _isDragging = false);
                 },
                 feedback: _buildFeedback(),
@@ -8232,13 +8458,14 @@ class _DragAndDropCardItemState extends State<_DragAndDropCardItem> {
   }
 }
 
-class _NestingConfirmationDialog extends StatelessWidget {
+class NestingConfirmationDialog extends StatelessWidget {
   final AACCard draggedCard;
   final AACCard targetCard;
   final bool isTargetFolder;
   final String currentLanguage;
 
-  const _NestingConfirmationDialog({
+  const NestingConfirmationDialog({
+    super.key,
     required this.draggedCard,
     required this.targetCard,
     required this.isTargetFolder,
@@ -8252,8 +8479,7 @@ class _NestingConfirmationDialog extends StatelessWidget {
     final draggedLabel = draggedCard.getLabel(currentLanguage);
     final targetLabel = targetCard.getLabel(currentLanguage);
 
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+    return ResponsiveScrollDialog(
       title: StyledDialogHeader(
         icon: Icons.create_new_folder_rounded,
         title: isTargetFolder ? 'Add as Sub-Card?' : 'Convert to Folder & Add?',
@@ -8296,7 +8522,6 @@ class _NestingConfirmationDialog extends StatelessWidget {
           ),
         ],
       ),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       actions: [
         TextButton(
           key: const ValueKey('nesting_dialog_cancel_btn'),

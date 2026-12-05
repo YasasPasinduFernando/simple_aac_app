@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simple_aac_app/models/aac_card_model.dart';
+import 'package:simple_aac_app/pages/home_page.dart';
 import 'package:simple_aac_app/services/network_policy_service.dart';
 import 'package:simple_aac_app/widgets/card_editor_dialog.dart';
 import 'package:simple_aac_app/widgets/manage_sub_cards_dialog.dart';
@@ -729,6 +730,126 @@ void main() {
       expect(restoredChild.voicePath, '/data/user/0/lk.yasas.simpleaac/files/rice_voice.m4a');
       expect(restoredChild.category, 'Food');
       expect(restoredChild.type, 'word');
+    });
+  });
+
+  group('Move Up Destination Feedback, View Action & Drag Breadcrumb Hint', () {
+    setUp(() {
+      HomePage.skipSplashForTesting = true;
+      HomePage.enablePersonalizeInit = false;
+      HomePage.enableTutorialInit = false;
+      HomePage.enableTtsInit = false;
+      HomePage.initialCardsForTesting = [
+        AACCard(
+          id: 'default_folder',
+          label: 'Default',
+          type: 'folder',
+          category: 'Core',
+          colorValue: 0xFF0284C7,
+          subCards: [
+            AACCard(
+              id: 'family_folder',
+              label: 'Family',
+              type: 'folder',
+              category: 'People',
+              colorValue: 0xFF8E24AA,
+              subCards: [
+                AACCard(
+                  id: 'father_card',
+                  label: 'Father',
+                  category: 'People',
+                  colorValue: 0xFF8E24AA,
+                ),
+              ],
+            ),
+            AACCard(
+              id: 'hello_card',
+              label: 'Hello',
+              category: 'Social',
+              colorValue: 0xFF9E9D24,
+            ),
+          ],
+        ),
+      ];
+    });
+
+    tearDown(() {
+      HomePage.skipSplashForTesting = false;
+      HomePage.initialCardsForTesting = null;
+    });
+
+    testWidgets(
+        'Moving card up from nested folder reports actual parent name, shows drag hint, and View navigates without losing edit mode',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'has_completed_personalize_setup': true,
+        'online_features_enabled': false,
+        'grid_columns': 2,
+      });
+      tester.view.physicalSize = const Size(412, 892);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        const MaterialApp(home: HomePage()),
+      );
+      await tester.pumpAndSettle();
+
+      // Navigate Default -> Family
+      await tester.tap(find.text('Default'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Family'));
+      await tester.pumpAndSettle();
+      expect(find.text('Father'), findsOneWidget);
+
+      // Enter Edit Mode via Drawer -> Enable Edit Mode
+      tester.state<ScaffoldState>(find.byType(Scaffold)).openEndDrawer();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Enable Edit Mode'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('edit_mode_bar')), findsOneWidget);
+
+      // Drag Father towards the Move Up breadcrumb bar
+      final cardFinder = find.text('Father');
+      final breadcrumbFinder =
+          find.byKey(const ValueKey('edit_mode_breadcrumb_back'));
+      final start = tester.getCenter(cardFinder);
+      final target = tester.getCenter(breadcrumbFinder);
+
+      final gesture = await tester.startGesture(start);
+      await tester.pump(const Duration(milliseconds: 400));
+      await gesture.moveTo(target + const Offset(0, 60));
+      await tester.pump(const Duration(milliseconds: 50));
+      await gesture.moveTo(target);
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // Contextual drag hint should appear while dragging near breadcrumb
+      expect(find.text('Drop here to move up'), findsOneWidget);
+      expect(find.byKey(const ValueKey('drag_breadcrumb_hint_sticker')),
+          findsOneWidget);
+
+      // Drop on Move Up area
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      // Hint disappears after drop
+      expect(find.byKey(const ValueKey('drag_breadcrumb_hint_sticker')),
+          findsNothing);
+
+      // Accurate destination feedback: Default (not Home)
+      expect(find.text('Moved Father to Default'), findsOneWidget);
+      expect(find.text('Moved Father up to Home'), findsNothing);
+      expect(find.text('UNDO'), findsOneWidget);
+
+      // Tap View -> navigates to Default while keeping Edit Mode active
+      await tester.tap(
+          find.byKey(const ValueKey('move_up_view_destination_btn')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('edit_mode_bar')), findsOneWidget);
+      expect(find.text('Father'), findsOneWidget);
+      expect(find.text('Family'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

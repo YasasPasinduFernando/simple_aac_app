@@ -6,6 +6,7 @@ import 'package:simple_aac_app/models/recycle_bin_entry.dart';
 import 'package:simple_aac_app/pages/card_search_page.dart';
 import 'package:simple_aac_app/pages/external_import_page.dart';
 import 'package:simple_aac_app/pages/google_drive_backup_page.dart';
+import 'package:simple_aac_app/pages/home_page.dart';
 import 'package:simple_aac_app/pages/recycle_bin_page.dart';
 import 'package:simple_aac_app/services/card_package_service.dart';
 import 'package:simple_aac_app/services/external_import_service.dart';
@@ -635,6 +636,76 @@ void main() {
 
       expect(applied, isTrue);
       expect(find.byType(ResponsiveScrollDialog), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'NestingConfirmationDialog (Convert to Folder & Add) scrolls cleanly on 640x360 landscape with 1.3x text scale',
+        (tester) async {
+      tester.view.physicalSize = const Size(640, 360);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      bool? confirmed;
+      final dragged = AACCard(
+        id: 'more_1',
+        label: 'More',
+        category: 'Core',
+        colorValue: Colors.indigo.value,
+      );
+      final target = AACCard(
+        id: 'angry_1',
+        label: 'Angry',
+        category: 'Feelings',
+        colorValue: Colors.redAccent.value,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(640, 360),
+              textScaler: TextScaler.linear(1.3),
+            ),
+            child: Scaffold(
+              body: Builder(
+                builder: (context) => Center(
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (_) => NestingConfirmationDialog(
+                          draggedCard: dragged,
+                          targetCard: target,
+                          isTargetFolder: false,
+                          currentLanguage: 'en',
+                        ),
+                      );
+                    },
+                    child: const Text('Open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ResponsiveScrollDialog), findsOneWidget);
+      expect(find.byType(DialogScrollbar), findsOneWidget);
+      expect(find.text('Convert to Folder & Add?'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      final confirmBtn = find.byKey(const ValueKey('nesting_dialog_confirm_btn'));
+      await tester.ensureVisible(confirmBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(confirmBtn);
+      await tester.pumpAndSettle();
+
+      expect(confirmed, isTrue);
       expect(tester.takeException(), isNull);
     });
   });
