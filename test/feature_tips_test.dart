@@ -60,6 +60,19 @@ void main() {
       final idx = await FeatureTipsService.instance.consumeNextStartupTipIndex();
       expect(idx, isNull);
     });
+
+    test('all catalogue tips have unique IDs and non-empty EN/SI/TA copy', () {
+      const tips = FeatureTipsService.catalogue;
+      expect(tips.length, greaterThanOrEqualTo(25));
+      final ids = <String>{};
+      for (final tip in tips) {
+        expect(ids.add(tip.id), isTrue, reason: 'Duplicate tip id: ${tip.id}');
+        for (final lang in ['en', 'si', 'ta']) {
+          expect(tip.title(lang).trim(), isNotEmpty);
+          expect(tip.body(lang).trim(), isNotEmpty);
+        }
+      }
+    });
   });
 
   group('FeatureTipsDialog & HomePage Integration', () {

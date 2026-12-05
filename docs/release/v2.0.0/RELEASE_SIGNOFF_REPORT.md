@@ -106,3 +106,14 @@
 | Physical Galaxy A34 Post-Fix UI & Endurance Verification | **BLOCKED** | APK installed in-place on `192.168.8.118:44447`; device on lockscreen (`NotificationShade`) |
 | Play Console `versionCode` & Play-Signed OAuth Verification | **NOT TESTED** | Requires Google Play Console / internal-track signed build |
 | Dedicated 1 GB / 2 GB Physical Low-RAM Profiling | **NOT TESTED** | Physical low-RAM device unavailable |
+
+---
+
+## K. Feature-to-Tip Coverage Report (`FeatureTipsService.catalogue`, 27 Offline Tips)
+All 27 tips are localized in EN/SI/TA, stored offline with zero extra assets/dependencies, and verified by `test/feature_tips_test.dart`.
+- **Appearance & Personalization:** `personalize_custom_colours`, `colour_vision_and_text`, `labels_below_for_dense_grids`, `picture_only_sentence_and_cards` (`HomeDrawer` / `PersonalizeSetupDialog` / `ColorVisionDialog` → Show me: Settings / Colour Vision).
+- **Display & Navigation:** `fullscreen_mode`, `landscape_panel_toggle`, `grid_columns_and_alignment`, `visible_cards_count`, `orientation_and_dpad_navigation`, `pin_mode_back_lock_and_drawer_expand` (`HomePage` / `LandscapeMenu` / `SelectGridSizeDialog` → Show me: Grid Size / Settings).
+- **Communication & Speech:** `sentence_bar_speak`, `offline_multilingual_speech`, `haptic_feedback_and_offline_test`, `animated_gif_and_voice` (`TtsBar` / `SpeechEngine` / `CardEditorDialog`).
+- **Creative, Organization & Search:** `custom_cards_camera_photo`, `online_image_search_optional`, `folders_and_drag_breadcrumbs`, `categories_filter_and_create`, `multilingual_search`, `starter_card_pack`, `recycle_bin_recovery` (`CardEditorDialog` / `SmartImageSearchDialog` / `CardSearchPage` / `RecycleBinPage` → Show me: Search / Starter Pack / Recycle Bin).
+- **Sharing, Backup & Protection:** `share_cards_and_folders`, `nearby_sharing_offline`, `import_destinations_vs_restore`, `local_backup_restore`, `google_drive_backup`, `caregiver_lock_and_pin_mode` (`SharePackageDialog` / `NearbyTransferDialog` / `ImportPackageDialog` / `BackupService` / `GoogleDriveBackupPage` / `CaregiverLockService` → Show me: Settings).
+- **Intentionally Excluded:** `Reset Settings` (destructive action; left solely in `HomeDrawer` with explicit confirmation), developer/test flags, and unimplemented standalone video-player claims.

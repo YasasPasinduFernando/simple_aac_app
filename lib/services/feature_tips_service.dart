@@ -313,6 +313,153 @@ class FeatureTipsService {
           'தவறுதலாக அட்டையை நீக்கிவிட்டீர்களா? 30 நாட்களுக்குள் Settings இல் உள்ள Recycle Bin மூலம் அதை மீண்டும் மீட்டெடுக்கலாம்.',
       actionType: FeatureTipActionType.openRecycleBin,
     ),
+    FeatureTip(
+      id: 'visible_cards_count',
+      icon: Icons.visibility_outlined,
+      accentColor: Color(0xFF0284C7),
+      titleEn: 'Limit Visible Cards for Beginners',
+      titleSi: 'ආරම්භකයින් සඳහා පෙනෙන කාඩ්පත් සීමා කරන්න',
+      titleTa: 'தொடக்கநிலையாளர்களுக்குக் காட்டும் அட்டைகளைக் குறைக்கவும்',
+      bodyEn:
+          'Use Visible Cards Count in Settings to show only a few cards at first, reducing visual clutter while keeping all other cards safely stored.',
+      bodySi:
+          'අනෙකුත් කාඩ්පත් සුරක්ෂිතව තබා ගනිමින් මුලින් කාඩ්පත් කිහිපයක් පමණක් පෙන්වීමට Settings හි Visible Cards Count භාවිතා කරන්න.',
+      bodyTa:
+          'மற்ற அட்டைகளைப் பாதுகாப்பாக வைத்துக்கொண்டே முதலில் சில அட்டைகளை மட்டும் காட்ட Settings இல் Visible Cards Count பயன்படுத்தவும்.',
+      actionType: FeatureTipActionType.openSettings,
+    ),
+    FeatureTip(
+      id: 'picture_only_sentence_and_cards',
+      icon: Icons.image_outlined,
+      accentColor: Color(0xFF0D9488),
+      titleEn: 'Picture-Only Cards & Sentence Bar',
+      titleSi: 'රූප පමණක් ඇති කාඩ්පත් සහ වාක්‍ය තීරුව',
+      titleTa: 'படம் மட்டும் அட்டைகள் & வாக்கியப் பட்டை',
+      bodyEn:
+          'Turn on Hide Text in Sentence Bar or turn off Show Card Labels in Settings for pure picture-based communication without reading pressure.',
+      bodySi:
+          'අකුරු කියවීමකින් තොරව රූප මගින් පමණක් සන්නිවේදනය කිරීමට Settings හි Hide Text in Sentence Bar හෝ Show Card Labels සකසන්න.',
+      bodyTa:
+          'எழுத்து வாசிப்பின்றி படங்களால் மட்டும் பேச Settings இல் Hide Text in Sentence Bar அல்லது Show Card Labels ஐ மாற்றலாம்.',
+      actionType: FeatureTipActionType.openSettings,
+    ),
+    FeatureTip(
+      id: 'personalize_custom_colours',
+      icon: Icons.palette_rounded,
+      accentColor: Color(0xFF7C3AED),
+      titleEn: 'Give Your Board a Personal Look',
+      titleSi: 'ඔබේ පුවරුවට පෞද්ගලික පෙනුමක් දෙන්න',
+      titleTa: 'உங்கள் பலகைக்கு விருப்பமான தோற்றம் அளியுங்கள்',
+      bodyEn:
+          'Customize Dark/Light Mode, header, board background, sentence bar, and card label colours (including HEX codes) from Settings.',
+      bodySi:
+          'Settings වෙතින් Dark/Light Mode, ශීර්ෂය, පසුබිම, වාක්‍ය තීරුව සහ කාඩ්පත් වර්ණ (HEX අගයන් ඇතුළුව) අභිරුචිකරණය කරන්න.',
+      bodyTa:
+          'Settings இல் Dark/Light Mode, தலைப்பு, பின்னணி, வாக்கியப் பட்டை மற்றும் அட்டை நிறங்களை (HEX குறியீடுகள் உட்பட) மாற்றலாம்.',
+      actionType: FeatureTipActionType.openSettings,
+    ),
+    FeatureTip(
+      id: 'haptic_feedback_and_offline_test',
+      icon: Icons.vibration_rounded,
+      accentColor: Color(0xFF2563EB),
+      titleEn: 'Tactile Haptics & Offline Speech Test',
+      titleSi: 'ස්පර්ශ ප්‍රතිචාරය සහ හඬ පරීක්ෂාව',
+      titleTa: 'அதிர்வு உணர்வு & ஆஃப்லைன் பேச்சுச் சோதனை',
+      bodyEn:
+          'Enable Haptic Feedback in Settings for a gentle vibration when tapping cards, and use Offline Speech Test to verify your device voices.',
+      bodySi:
+          'කාඩ්පත් තට්ටු කිරීමේදී මෘදු කම්පනයක් සඳහා Haptic Feedback සක්‍රිය කර, Offline Speech Test මගින් හඬ පරීක්ෂා කරන්න.',
+      bodyTa:
+          'அட்டைகளைத் தட்டும்போது மென்மையான அதிர்வுக்கு Haptic Feedback ஐ இயக்கவும்; Offline Speech Test மூலம் குரல்களைச் சோதிக்கலாம்.',
+      actionType: FeatureTipActionType.openSettings,
+    ),
+    FeatureTip(
+      id: 'categories_filter_and_create',
+      icon: Icons.category_rounded,
+      accentColor: Color(0xFF059669),
+      titleEn: 'Filter & Organize with Categories',
+      titleSi: 'ප්‍රවර්ග මගින් පෙරා සංවිධානය කරන්න',
+      titleTa: 'வகைகளால் வடிகட்டி ஒழுங்கமைக்கவும்',
+      bodyEn:
+          'Use Choose Categories in Settings to focus on one or more topics (like Food or Feelings), or Add New Category for custom routines.',
+      bodySi:
+          'විෂයන් එකක් හෝ කිහිපයක් පෙන්වීමට Choose Categories භාවිතා කරන්න, නැතහොත් Add New Category මගින් නව ප්‍රවර්ග එක් කරන්න.',
+      bodyTa:
+          'குறிப்பிட்ட தலைப்புகளைக் காட்ட Choose Categories பயன்படுத்தவும், அல்லது Add New Category மூலம் புதிய வகைகளை உருவாக்கவும்.',
+      actionType: FeatureTipActionType.openSettings,
+    ),
+    FeatureTip(
+      id: 'orientation_and_dpad_navigation',
+      icon: Icons.screen_rotation_rounded,
+      accentColor: Color(0xFF4F46E5),
+      titleEn: 'Orientation Lock & Landscape Controls',
+      titleSi: 'දිශානති අගුල සහ තිරස් පාලන',
+      titleTa: 'திரை சுழற்சி பூட்டு & கிடைமட்ட பொத்தான்கள்',
+      bodyEn:
+          'Lock Portrait or Landscape in Settings, and use the side Home, Back, and Up/Down/Left/Right buttons in landscape for steady navigation.',
+      bodySi:
+          'Settings හි Portrait හෝ Landscape අගුළු දමන්න; තිරස් ආකාරයේදී පැති Home, Back සහ දිශා බොත්තම් භාවිතා කරන්න.',
+      bodyTa:
+          'Settings இல் Portrait அல்லது Landscape ஐப் பூட்டவும்; கிடைமட்ட நிலையில் பக்கவாட்டு Home, Back மற்றும் திசைப் பொத்தான்களைப் பயன்படுத்தவும்.',
+      actionType: FeatureTipActionType.openSettings,
+    ),
+    FeatureTip(
+      id: 'online_image_search_optional',
+      icon: Icons.image_search_rounded,
+      accentColor: Color(0xFFEA580C),
+      titleEn: 'Search Online Pictures When Creating Cards',
+      titleSi: 'කාඩ්පත් සෑදීමේදී අන්තර්ජාල රූප සොයන්න',
+      titleTa: 'அட்டை உருவாக்கும்போது ஆன்லைன் படங்களைத் தேடுங்கள்',
+      bodyEn:
+          'When online, use the card editor picture search to find clear photos and symbols for new words, then save them locally for offline use.',
+      bodySi:
+          'අන්තර්ජාලය ඇති විට නව වචන සඳහා රූප සොයා ගෙන, පසුව අන්තර්ජාලය නොමැතිව භාවිතා කිරීමට උපාංගයේ සුරකින්න.',
+      bodyTa:
+          'இணையம் உள்ளபோது புதிய சொற்களுக்குப் படங்களைத் தேடி, பின்னர் ஆஃப்லைனில் பயன்படுத்தச் சாதனத்தில் சேமிக்கலாம்.',
+    ),
+    FeatureTip(
+      id: 'nearby_sharing_offline',
+      icon: Icons.wifi_tethering_rounded,
+      accentColor: Color(0xFF0891B2),
+      titleEn: 'Nearby Sharing Without Internet',
+      titleSi: 'අන්තර්ජාලය නොමැතිව Nearby බෙදාගැනීම',
+      titleTa: 'இணையம் இன்றி Nearby பகிர்வு',
+      bodyEn:
+          'Send cards or full backups directly to another nearby Android device over local Wi-Fi/Bluetooth without mobile data.',
+      bodySi:
+          'ජංගම දත්ත නොමැතිව අසල ඇති වෙනත් Android උපාංගයකට සෘජුවම කාඩ්පත් හෝ සම්පූර්ණ උපස්ථ යවන්න.',
+      bodyTa:
+          'மொபைல் டேட்டா இல்லாமல் அருகிலுள்ள மற்றொரு Android சாதனத்திற்கு அட்டைகள் அல்லது முழு காப்புப்பிரதியை அனுப்பலாம்.',
+    ),
+    FeatureTip(
+      id: 'import_destinations_vs_restore',
+      icon: Icons.drive_folder_upload_rounded,
+      accentColor: Color(0xFF2563EB),
+      titleEn: 'Import Cards vs Full Backup Restore',
+      titleSi: 'කාඩ්පත් ආනයනය සහ සම්පූර්ණ ප්‍රතිසාධනය',
+      titleTa: 'அட்டை இறக்குமதி vs முழு காப்புப்பிரதி மீட்டமைப்பு',
+      bodyEn:
+          'Import Shared Cards safely adds packages into your Imports folder or a chosen folder. Import Restore replaces the whole board after saving a snapshot.',
+      bodySi:
+          'Import Shared Cards ඔබේ පවතින කාඩ්පත්වලට පැකේජ එක් කරයි. Import Restore මගින් ආරක්ෂිත පිටපතක් තබා මුළු පුවරුවම ප්‍රතිසාධනය කරයි.',
+      bodyTa:
+          'Import Shared Cards ஏற்கனவே உள்ள பலகையில் புதிய அட்டைகளைச் சேர்க்கும். Import Restore பாதுகாப்பு நகலுக்குப் பின் முழு பலகையையும் மீட்டெடுக்கும்.',
+    ),
+    FeatureTip(
+      id: 'pin_mode_back_lock_and_drawer_expand',
+      icon: Icons.shield_outlined,
+      accentColor: Color(0xFFB45309),
+      titleEn: 'Extra Child Focus & Full-Screen Settings',
+      titleSi: 'ළමා අවධානය සහ පූර්ණ තිර සැකසුම්',
+      titleTa: 'குழந்தை கவனம் & முழுத்திரை அமைப்புகள்',
+      bodyEn:
+          'Enable Disable Back Card in Pin Mode for focused practice, and swipe left on Settings (or toggle Open Settings Full Screen) for easier caregiver editing.',
+      bodySi:
+          'අවධානය සඳහා Disable Back Card in Pin Mode සක්‍රිය කරන්න; Settings වමට ස්වයිප් කර පූර්ණ තිරයෙන් පහසුවෙන් සකසන්න.',
+      bodyTa:
+          'கவனத்தைத் தக்கவைக்க Disable Back Card in Pin Mode இயக்கவும்; Settings ஐ இடதுபுறம் இழுத்து முழுத்திரையில் எளிதாக மாற்றலாம்.',
+      actionType: FeatureTipActionType.openSettings,
+    ),
   ];
 
   Future<void> loadPreferences() async {
