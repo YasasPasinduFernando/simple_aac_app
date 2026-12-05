@@ -21,6 +21,8 @@ class LandscapeMenu extends StatelessWidget {
   final bool canScrollLeft;
   final bool canScrollRight;
   final VoidCallback? onOrientation;
+  final bool keepScreenOn;
+  final VoidCallback? onToggleKeepScreenOn;
   final VoidCallback? onHideBar;
   final String hideBarLabel;
 
@@ -46,6 +48,8 @@ class LandscapeMenu extends StatelessWidget {
     this.canScrollLeft = false,
     this.canScrollRight = false,
     this.onOrientation,
+    this.keepScreenOn = false,
+    this.onToggleKeepScreenOn,
     this.onHideBar,
     this.hideBarLabel = 'Hide Bar',
   }) : super(key: key);
@@ -202,6 +206,22 @@ class LandscapeMenu extends StatelessWidget {
                     onTap: onOrientation,
                     color: resolvedBaseColor,
                     textColor: resolvedTextColor,
+                    width: showHorizontalArrows ? 96 : 84,
+                  ),
+                if (onToggleKeepScreenOn != null)
+                  _MenuButton(
+                    key: const ValueKey('landscape_nav_keep_screen_on'),
+                    icon: keepScreenOn
+                        ? Icons.wb_sunny_rounded
+                        : Icons.wb_sunny_outlined,
+                    label: keepScreenOn ? 'Keep Awake\nON' : 'Keep Awake\nOFF',
+                    onTap: isPinned ? null : onToggleKeepScreenOn,
+                    color: isPinned
+                        ? disabledColor
+                        : (keepScreenOn
+                            ? const Color(0xFF0E7490)
+                            : resolvedBaseColor),
+                    textColor: isPinned ? disabledTextColor : resolvedTextColor,
                     width: showHorizontalArrows ? 96 : 84,
                   ),
                 if (onHideBar != null)

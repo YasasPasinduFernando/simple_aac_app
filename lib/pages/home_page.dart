@@ -242,6 +242,8 @@ class _HomePageState extends State<HomePage> {
   bool _showCardLabels = true;
   bool _useImageOverlayLabel = true;
   bool _overlaySuggestionDismissed = false;
+  static const String _prefKeepScreenOn = 'keep_screen_on';
+  bool _keepScreenOn = false;
   bool _showStartupTips = FeatureTipsService.instance.showStartupTips;
   bool _applyTextColorToCards = false;
   bool _enableHaptics = true;
@@ -621,6 +623,7 @@ class _HomePageState extends State<HomePage> {
         }
         _updateCategories();
         _migrateVisibleCountIfNeeded(prefs);
+        _keepScreenOn = prefs.getBool(_prefKeepScreenOn) ?? false;
       });
 
       // If Android recreated the process while backgrounded in a nested folder, restore the folder path
@@ -653,6 +656,7 @@ class _HomePageState extends State<HomePage> {
       }
       UiModeHelper.applyOrientation(nextOrientation);
       UiModeHelper.applySystemUi(nextFullScreen);
+      UiModeHelper.applyKeepScreenOn(_keepScreenOn);
       debugPrint(
           '[HomePage] cold loadCards completed in ${sw.elapsedMilliseconds}ms');
 
@@ -730,6 +734,20 @@ class _HomePageState extends State<HomePage> {
       _showStartupTips = value;
     });
     unawaited(FeatureTipsService.instance.setShowStartupTips(value));
+  }
+
+  void _toggleKeepScreenOn([bool? nextValue]) {
+    if (isPinned) return;
+    final updated = nextValue ?? !_keepScreenOn;
+    setState(() {
+      _keepScreenOn = updated;
+    });
+    UiModeHelper.applyKeepScreenOn(updated);
+    unawaited(
+      SharedPreferences.getInstance().then<void>(
+        (prefs) => prefs.setBool(_prefKeepScreenOn, updated),
+      ),
+    );
   }
 
   void _showFeatureTipsManual() {
@@ -5746,6 +5764,9 @@ class _HomePageState extends State<HomePage> {
                     showStartupTips: _showStartupTips,
                     onToggleShowStartupTips: _handleShowStartupTipsChanged,
                     onShowFeatureTips: _showFeatureTipsManual,
+                    keepScreenOn: _keepScreenOn,
+                    onToggleKeepScreenOn: _toggleKeepScreenOn,
+                    languageCode: currentLanguage,
                     onShowAbout: _showAbout,
                   ),
             body: SafeArea(
@@ -5881,6 +5902,9 @@ class _HomePageState extends State<HomePage> {
                                       },
                                       onSearch: _showSearchDialog,
                                       onOrientation: _showOrientationDialog,
+                                      keepScreenOn: _keepScreenOn,
+                                      onToggleKeepScreenOn: () =>
+                                          _toggleKeepScreenOn(),
                                       onHideBar: () =>
                                           _setLandscapeSidebarHidden(true),
                                       hideBarLabel: switch (currentLanguage) {

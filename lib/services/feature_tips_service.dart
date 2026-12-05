@@ -467,6 +467,21 @@ class FeatureTipsService {
           'கவனத்தைத் தக்கவைக்க Disable Back Card in Pin Mode இயக்கவும்; Settings ஐ இடதுபுறம் இழுத்து முழுத்திரையில் எளிதாக மாற்றலாம்.',
       actionType: FeatureTipActionType.openSettings,
     ),
+    FeatureTip(
+      id: 'keep_screen_on',
+      icon: Icons.wb_sunny_rounded,
+      accentColor: Color(0xFFD97706),
+      titleEn: 'Keep Your Communication Board Ready',
+      titleSi: 'සන්නිවේදන පුවරුව සූදානම්ව තබන්න',
+      titleTa: 'உங்கள் தகவல் பலகையைத் தயாராக வைத்திருங்கள்',
+      bodyEn:
+          'Enable Keep Screen On in Settings or the landscape panel to prevent the display from timing out while using Simple AAC. This optional setting may increase battery use.',
+      bodySi:
+          'Simple AAC භාවිතයේදී තිරය නිවී යාම වැළැක්වීමට Settings හෝ තිරස් පැනලයේ Keep Screen On සක්‍රිය කරන්න. මෙය විකල්ප වන අතර බැටරි භාවිතය වැඩි විය හැක.',
+      bodyTa:
+          'Simple AAC பயன்படுத்தும்போது திரை அணைவதைத் தடுக்க Settings அல்லது கிடைமட்டப் பலகையில் Keep Screen On ஐ இயக்கவும். இது பேட்டரி பயன்பாட்டை அதிகரிக்கலாம்.',
+      actionType: FeatureTipActionType.openSettings,
+    ),
   ];
 
   Future<void> loadPreferences() async {

@@ -47,4 +47,12 @@ class UiModeHelper {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
   }
+
+  static void applyKeepScreenOn(bool enabled) {
+    if (_shouldUseNativeChannel) {
+      _orientationChannel
+          .invokeMethod('setKeepScreenOn', {'enabled': enabled})
+          .catchError((_) {});
+    }
+  }
 }

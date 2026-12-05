@@ -90,6 +90,9 @@ class HomeDrawer extends StatelessWidget {
   final bool showStartupTips;
   final ValueChanged<bool>? onToggleShowStartupTips;
   final VoidCallback? onShowFeatureTips;
+  final bool keepScreenOn;
+  final ValueChanged<bool>? onToggleKeepScreenOn;
+  final String languageCode;
 
   const HomeDrawer({
     Key? key,
@@ -175,6 +178,9 @@ class HomeDrawer extends StatelessWidget {
     this.showStartupTips = true,
     this.onToggleShowStartupTips,
     this.onShowFeatureTips,
+    this.keepScreenOn = false,
+    this.onToggleKeepScreenOn,
+    this.languageCode = 'en',
   }) : super(key: key);
 
   void _handleClose(BuildContext context) {
@@ -380,6 +386,29 @@ class HomeDrawer extends StatelessWidget {
                   value: fullScreen,
                   onChanged: (_) => onToggleFullScreen(),
                 ),
+                if (onToggleKeepScreenOn != null)
+                  _buildSwitchItem(
+                    context,
+                    itemKey: const ValueKey('drawer_keep_screen_on_switch'),
+                    icon: keepScreenOn
+                        ? Icons.wb_sunny_rounded
+                        : Icons.wb_sunny_outlined,
+                    title: switch (languageCode) {
+                      'si' => 'තිරය සක්‍රියව තබන්න',
+                      'ta' => 'திரையை இயக்கத்தில் வைத்திரு',
+                      _ => 'Keep Screen On',
+                    },
+                    subtitle: switch (languageCode) {
+                      'si' =>
+                        'Simple AAC භාවිතයේදී තිරය නිවී යාම වළක්වන්න (බැටරි භාවිතය වැඩි විය හැක).',
+                      'ta' =>
+                        'Simple AAC பயன்படுத்தும்போது திரை அணைவதைத் தடுக்கவும் (பேட்டரி பயன்பாடு அதிகரிக்கலாம்).',
+                      _ =>
+                        'Prevent the screen from turning off while using Simple AAC (may use more battery).',
+                    },
+                    value: keepScreenOn,
+                    onChanged: (val) => onToggleKeepScreenOn!(val),
+                  ),
                 _buildDrawerItem(
                   context,
                   icon: Icons.format_size_rounded,

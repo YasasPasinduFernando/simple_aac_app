@@ -64,6 +64,7 @@ class MainActivity : FlutterActivity() {
     private var currentFolderStack: ArrayList<String> = ArrayList()
     private var restoredFolderStack: ArrayList<String>? = null
     private var isLandscapeMode = false
+    private var isKeepScreenOnEnabled = false
     private val REQUEST_CODE_CONFIRM_CREDENTIAL = 9482
     private val REQUEST_CODE_DRIVE_CREATE = 9485
     private val REQUEST_CODE_DRIVE_OPEN = 9486
@@ -86,6 +87,9 @@ class MainActivity : FlutterActivity() {
         if (savedInstanceState != null) {
             isSystemProcessRecreation = true
             restoredFolderStack = savedInstanceState.getStringArrayList("saved_parent_stack_ids")
+            if (savedInstanceState.getBoolean("keep_screen_on", false)) {
+                applyKeepScreenOn(true)
+            }
         }
         getOrCreateExternalImportHandler().also { handler ->
             handler.attachActivity(this)
@@ -105,6 +109,7 @@ class MainActivity : FlutterActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean("is_process_recreation", true)
+        outState.putBoolean("keep_screen_on", isKeepScreenOnEnabled)
         if (currentFolderStack.isNotEmpty()) {
             outState.putStringArrayList("saved_parent_stack_ids", currentFolderStack)
         }
@@ -495,6 +500,11 @@ class MainActivity : FlutterActivity() {
                     "getOrientation" -> {
                         val currentMode = if (isLandscapeMode) "landscape" else "portrait"
                         result.success(currentMode)
+                    }
+                    "setKeepScreenOn" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        applyKeepScreenOn(enabled)
+                        result.success(true)
                     }
                     else -> result.notImplemented()
                 }
@@ -906,6 +916,17 @@ class MainActivity : FlutterActivity() {
                 stream.write(bytes)
             }
             file.absolutePath
+        }
+    }
+
+    private fun applyKeepScreenOn(enabled: Boolean) {
+        isKeepScreenOnEnabled = enabled
+        runOnUiThread {
+            if (enabled) {
+                window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            } else {
+                window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
         }
     }
 
