@@ -1,5 +1,6 @@
 package com.example.simple_aac_app
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
@@ -15,6 +16,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
+import java.lang.ref.WeakReference
 import java.util.UUID
 import java.util.concurrent.Executors
 
@@ -31,14 +33,22 @@ class ExternalImportHandler(private val context: Context) {
         private const val STREAM_BUFFER_BYTES = 64 * 1024
         private const val MAX_STAGED_BYTES = 150L * 1024L * 1024L // 150 MB
         private const val MIN_FREE_BUFFER_BYTES = 32L * 1024L * 1024L // 32 MB
+        const val REQUEST_CODE_PICK_ARCHIVE = 9487
     }
 
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var channel: MethodChannel? = null
+    private var activityRef: WeakReference<Activity>? = null
+    private var pendingPickResult: MethodChannel.Result? = null
+    private var pendingPickMaxBytes: Long = MAX_STAGED_BYTES
 
     @Volatile
     private var pendingPayload: Map<String, Any?>? = null
+
+    fun attachActivity(activity: Activity?) {
+        activityRef = if (activity != null) WeakReference(activity) else null
+    }
 
     fun attachChannel(methodChannel: MethodChannel) {
         channel = methodChannel
@@ -59,9 +69,62 @@ class ExternalImportHandler(private val context: Context) {
                     val deleted = deleteStagedFileSafely(path)
                     result.success(deleted)
                 }
+                "pickAndStageArchiveFile" -> {
+                    val activity = activityRef?.get()
+                    if (activity == null || activity.isFinishing) {
+                        result.error("NO_ACTIVITY", "Activity unavailable", null)
+                        return@setMethodCallHandler
+                    }
+                    if (pendingPickResult != null) {
+                        result.error("PICKER_BUSY", "File picker is already open", null)
+                        return@setMethodCallHandler
+                    }
+                    val maxBytesArg = call.argument<Number>("maxBytes")?.toLong()
+                    pendingPickMaxBytes = (maxBytesArg ?: MAX_STAGED_BYTES)
+                        .coerceIn(1024L, MAX_STAGED_BYTES)
+                    pendingPickResult = result
+                    try {
+                        val pickerIntent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                        }
+                        activity.startActivityForResult(pickerIntent, REQUEST_CODE_PICK_ARCHIVE)
+                    } catch (e: Exception) {
+                        pendingPickResult = null
+                        result.error("PICKER_FAILED", e.message ?: "Unable to open file picker", null)
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
+    }
+
+    fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode != REQUEST_CODE_PICK_ARCHIVE) return false
+        val pending = pendingPickResult
+        pendingPickResult = null
+        if (pending == null) return true
+        val uri = data?.data
+        if (resultCode != Activity.RESULT_OK || uri == null) {
+            pending.success(mapOf("cancelled" to true))
+            return true
+        }
+        val maxBytes = pendingPickMaxBytes
+        val mimeType = context.contentResolver.getType(uri)
+        val opId = UUID.randomUUID().toString()
+        ioExecutor.execute {
+            val payload = stageUriToPrivateFile(
+                operationId = opId,
+                uri = uri,
+                mimeType = mimeType,
+                action = "ACTION_OPEN_DOCUMENT",
+                maxBytes = maxBytes,
+            )
+            mainHandler.post {
+                pending.success(payload)
+            }
+        }
+        return true
     }
 
     fun cleanupAllStagedFiles() {
@@ -225,6 +288,7 @@ class ExternalImportHandler(private val context: Context) {
         uri: Uri,
         mimeType: String?,
         action: String,
+        maxBytes: Long = MAX_STAGED_BYTES,
     ): Map<String, Any?> {
         var displayName = "shared_package.zip"
         var declaredSize = -1L
@@ -257,7 +321,10 @@ class ExternalImportHandler(private val context: Context) {
             // Continue with fallback filename if provider omits query metadata.
         }
 
-        if (declaredSize > MAX_STAGED_BYTES) {
+        if (declaredSize == 0L) {
+            return errorPayload(operationId, "EMPTY_FILE", displayName)
+        }
+        if (declaredSize > maxBytes) {
             return errorPayload(operationId, "FILE_TOO_LARGE", displayName)
         }
 
@@ -287,13 +354,26 @@ class ExternalImportHandler(private val context: Context) {
                 )
 
             inputStream.use { input ->
+                val buffer = ByteArray(STREAM_BUFFER_BYTES)
+                val firstRead = input.read(buffer)
+                if (firstRead <= 0) {
+                    return errorPayload(operationId, "EMPTY_FILE", displayName)
+                }
+                if (!hasZipMagicBytes(buffer, firstRead)) {
+                    return errorPayload(operationId, "UNSUPPORTED_FORMAT", displayName)
+                }
                 FileOutputStream(stagedFile).use { output ->
-                    val buffer = ByteArray(STREAM_BUFFER_BYTES)
+                    totalRead = firstRead.toLong()
+                    if (totalRead > maxBytes) {
+                        stagedFile.delete()
+                        return errorPayload(operationId, "FILE_TOO_LARGE", displayName)
+                    }
+                    output.write(buffer, 0, firstRead)
                     while (true) {
                         val read = input.read(buffer)
                         if (read == -1) break
                         totalRead += read
-                        if (totalRead > MAX_STAGED_BYTES) {
+                        if (totalRead > maxBytes) {
                             stagedFile.delete()
                             return errorPayload(operationId, "FILE_TOO_LARGE", displayName)
                         }
@@ -338,6 +418,19 @@ class ExternalImportHandler(private val context: Context) {
             "action" to action,
             "errorCode" to null,
         )
+    }
+
+    private fun hasZipMagicBytes(header: ByteArray, length: Int): Boolean {
+        if (length < 4) return false
+        val b0 = header[0].toInt() and 0xFF
+        val b1 = header[1].toInt() and 0xFF
+        val b2 = header[2].toInt() and 0xFF
+        val b3 = header[3].toInt() and 0xFF
+        return b0 == 0x50 &&
+            b1 == 0x4B &&
+            ((b2 == 0x03 && b3 == 0x04) ||
+                (b2 == 0x05 && b3 == 0x06) ||
+                (b2 == 0x07 && b3 == 0x08))
     }
 
     private fun sanitizeDisplayName(raw: String): String {

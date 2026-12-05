@@ -992,7 +992,29 @@ String? _readSmallArchiveEntryAsString(
   }
 }
 
+bool _hasZipMagicSync(String path) {
+  try {
+    final raf = File(path).openSync();
+    try {
+      final header = raf.readSync(4);
+      if (header.length < 4) return false;
+      return header[0] == 0x50 &&
+          header[1] == 0x4B &&
+          ((header[2] == 0x03 && header[3] == 0x04) ||
+              (header[2] == 0x05 && header[3] == 0x06) ||
+              (header[2] == 0x07 && header[3] == 0x08));
+    } finally {
+      raf.closeSync();
+    }
+  } catch (_) {
+    return false;
+  }
+}
+
 _InspectZipResult _inspectZipFileWorker(_InspectZipFileArgs args) {
+  if (!_hasZipMagicSync(args.zipPath)) {
+    return const _InspectZipResult(errorMessage: 'Selected file is not a valid Simple AAC backup (.simpleaac.zip or .sacc).');
+  }
   final input = InputFileStream(args.zipPath);
   try {
     final archive = ZipDecoder().decodeBuffer(input);
@@ -1075,6 +1097,9 @@ _InspectZipResult _inspectZipFileWorker(_InspectZipFileArgs args) {
 }
 
 void _extractZipFileWorker(_ExtractZipFileArgs args) {
+  if (!_hasZipMagicSync(args.zipPath)) {
+    throw const FormatException('Selected file is not a valid backup archive');
+  }
   final target = Directory(args.targetPath);
   final targetRoot = target.absolute.path.replaceAll('\\', '/');
   final input = InputFileStream(args.zipPath);

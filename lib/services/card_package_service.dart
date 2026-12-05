@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
@@ -33,9 +34,24 @@ class CardPackageCancellationToken {
   void cancel() => _isCancelled = true;
 }
 
+enum CardPackageErrorCode {
+  unsupportedFormat,
+  fullBackupWrongRoute,
+  corruptedArchive,
+  fileTooLarge,
+  emptyFile,
+  fileUnavailable,
+  cancelled,
+  invalidPackage,
+}
+
 class CardPackageException implements Exception {
   final String message;
-  const CardPackageException(this.message);
+  final CardPackageErrorCode code;
+  const CardPackageException(
+    this.message, {
+    this.code = CardPackageErrorCode.invalidPackage,
+  });
 
   @override
   String toString() => 'CardPackageException: $message';
@@ -576,15 +592,28 @@ class CardPackageService {
     CardPackageCancellationToken? cancellationToken,
   }) async {
     if (!await sourceFile.exists()) {
-      throw const CardPackageException('Selected package file does not exist.');
+      throw const CardPackageException(
+        'Selected package file does not exist.',
+        code: CardPackageErrorCode.fileUnavailable,
+      );
     }
     final compressedSize = await sourceFile.length();
     if (compressedSize <= 0) {
-      throw const CardPackageException('Selected package file is empty.');
+      throw const CardPackageException(
+        'Selected package file is empty.',
+        code: CardPackageErrorCode.emptyFile,
+      );
     }
     if (compressedSize > maxCompressedBytes) {
       throw const CardPackageException(
         'Selected package exceeds the maximum 100 MB size limit.',
+        code: CardPackageErrorCode.fileTooLarge,
+      );
+    }
+    if (!await hasValidZipHeader(sourceFile)) {
+      throw const CardPackageException(
+        'Please select a valid Simple AAC shared card package (.simpleaac.zip or .sacc).',
+        code: CardPackageErrorCode.unsupportedFormat,
       );
     }
 
@@ -605,10 +634,12 @@ class CardPackageService {
         if (hasBackupCards) {
           throw const CardPackageException(
             'This file is a full backup ZIP. Please use Import Restore instead.',
+            code: CardPackageErrorCode.fullBackupWrongRoute,
           );
         }
         throw const CardPackageException(
           'Invalid card package: manifest.json is missing.',
+          code: CardPackageErrorCode.unsupportedFormat,
         );
       }
 
@@ -1105,19 +1136,85 @@ class CardPackageService {
     }
   }
 
+  /// Returns true only when [file] starts with a standard ZIP signature
+  /// (`PK\x03\x04`, `PK\x05\x06`, or `PK\x07\x08`) without reading the whole file.
+  static Future<bool> hasValidZipHeader(File file) async {
+    try {
+      final raf = await file.open();
+      try {
+        final header = await raf.read(4);
+        return hasValidZipMagicBytes(header);
+      } finally {
+        await raf.close();
+      }
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static bool hasValidZipMagicBytes(List<int> header) {
+    if (header.length < 4) return false;
+    return header[0] == 0x50 &&
+        header[1] == 0x4B &&
+        ((header[2] == 0x03 && header[3] == 0x04) ||
+            (header[2] == 0x05 && header[3] == 0x06) ||
+            (header[2] == 0x07 && header[3] == 0x08));
+  }
+
   static Future<void> _safeExtractArchive(
     File sourceFile,
     Directory stagingDir,
     int compressedArchiveBytes,
     CardPackageCancellationToken? cancellationToken,
   ) async {
-    final stagingRoot = stagingDir.absolute.path.replaceAll('\\', '/');
-    final input = InputFileStream(sourceFile.path);
+    if (cancellationToken?.isCancelled ?? false) {
+      throw const CardPackageException(
+        'Import cancelled.',
+        code: CardPackageErrorCode.cancelled,
+      );
+    }
+    final sourcePath = sourceFile.path;
+    final stagingPath = stagingDir.path;
+    await Isolate.run(() => _extractArchiveInIsolate(
+          sourcePath: sourcePath,
+          stagingPath: stagingPath,
+          compressedArchiveBytes: compressedArchiveBytes,
+        ));
+    if (cancellationToken?.isCancelled ?? false) {
+      throw const CardPackageException(
+        'Import cancelled.',
+        code: CardPackageErrorCode.cancelled,
+      );
+    }
+  }
+
+  static void _extractArchiveInIsolate({
+    required String sourcePath,
+    required String stagingPath,
+    required int compressedArchiveBytes,
+  }) {
+    final stagingRoot = Directory(stagingPath).absolute.path.replaceAll('\\', '/');
+    final input = InputFileStream(sourcePath);
     try {
-      final archive = ZipDecoder().decodeBuffer(input);
+      final Archive archive;
+      try {
+        archive = ZipDecoder().decodeBuffer(input);
+      } catch (_) {
+        throw const CardPackageException(
+          'The selected archive is corrupted or incomplete.',
+          code: CardPackageErrorCode.corruptedArchive,
+        );
+      }
+      if (archive.isEmpty) {
+        throw const CardPackageException(
+          'The selected archive is empty or corrupted.',
+          code: CardPackageErrorCode.corruptedArchive,
+        );
+      }
       if (archive.length > maxEntryCount) {
         throw const CardPackageException(
           'Archive exceeds maximum safe entry count.',
+          code: CardPackageErrorCode.invalidPackage,
         );
       }
       final seenEntries = <String>{};
@@ -1125,12 +1222,10 @@ class CardPackageService {
       var totalUncompressed = 0;
 
       for (final entry in archive) {
-        if (cancellationToken?.isCancelled ?? false) {
-          throw const CardPackageException('Import cancelled.');
-        }
         if (entry.isSymbolicLink) {
           throw const CardPackageException(
             'Archive contains unsupported symbolic links.',
+            code: CardPackageErrorCode.invalidPackage,
           );
         }
         final rawName = entry.name.replaceAll('\\', '/');
@@ -1140,20 +1235,23 @@ class CardPackageService {
             rawName.split('/').any((seg) => seg == '..')) {
           throw const CardPackageException(
             'Archive contains unsafe path traversal entries.',
+            code: CardPackageErrorCode.invalidPackage,
           );
         }
         if (!seenEntries.add(rawName)) {
           throw const CardPackageException(
             'Archive contains duplicate entry names.',
+            code: CardPackageErrorCode.invalidPackage,
           );
         }
 
-        final outPath = '${stagingDir.path}/$rawName';
+        final outPath = '$stagingPath/$rawName';
         final resolvedOut = File(outPath).absolute.path.replaceAll('\\', '/');
         if (resolvedOut != stagingRoot &&
             !resolvedOut.startsWith('$stagingRoot/')) {
           throw const CardPackageException(
             'Archive entry escapes staging directory.',
+            code: CardPackageErrorCode.invalidPackage,
           );
         }
 
@@ -1167,6 +1265,7 @@ class CardPackageService {
           if (!isExpectedPath) {
             throw CardPackageException(
               'Archive contains unexpected file: $rawName',
+              code: CardPackageErrorCode.unsupportedFormat,
             );
           }
 
@@ -1177,6 +1276,7 @@ class CardPackageService {
               totalDeclaredBytes + declaredSize > maxUncompressedBytes) {
             throw const CardPackageException(
               'Archive entry exceeds safe size limits.',
+              code: CardPackageErrorCode.fileTooLarge,
             );
           }
           totalDeclaredBytes += declaredSize;
@@ -1184,46 +1284,50 @@ class CardPackageService {
               (totalDeclaredBytes / compressedArchiveBytes) > maxCompressionRatio) {
             throw const CardPackageException(
               'Archive compression ratio exceeds safe threshold.',
+              code: CardPackageErrorCode.invalidPackage,
             );
           }
 
           final outFile = File(outPath);
-          await outFile.parent.create(recursive: true);
+          outFile.parent.createSync(recursive: true);
           final outStream = OutputFileStream(outFile.path);
           try {
             entry.writeContent(outStream, freeMemory: true);
           } finally {
-            await outStream.close();
+            outStream.closeSync();
             entry.clear();
           }
 
-          final actualLen = await outFile.length();
+          final actualLen = outFile.lengthSync();
           if (actualLen > maxSingleEntryBytes) {
-            await outFile.delete();
+            outFile.deleteSync();
             throw const CardPackageException(
               'Archive entry exceeds 50 MB single-file limit.',
+              code: CardPackageErrorCode.fileTooLarge,
             );
           }
           totalUncompressed += actualLen;
           if (totalUncompressed > maxUncompressedBytes) {
-            await outFile.delete();
+            outFile.deleteSync();
             throw const CardPackageException(
               'Archive exceeds 250 MB total uncompressed limit.',
+              code: CardPackageErrorCode.fileTooLarge,
             );
           }
           if (compressedArchiveBytes > 0 &&
               (totalUncompressed / compressedArchiveBytes) > maxCompressionRatio) {
-            await outFile.delete();
+            outFile.deleteSync();
             throw const CardPackageException(
               'Archive compression ratio exceeds safe threshold.',
+              code: CardPackageErrorCode.invalidPackage,
             );
           }
         } else {
-          await Directory(outPath).create(recursive: true);
+          Directory(outPath).createSync(recursive: true);
         }
       }
     } finally {
-      await input.close();
+      input.closeSync();
     }
   }
 

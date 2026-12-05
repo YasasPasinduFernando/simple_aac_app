@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:archive/archive_io.dart';
 import 'package:flutter/foundation.dart';
@@ -143,6 +144,36 @@ class ExternalImportService {
     }
   }
 
+  /// Opens the native Android SAF picker (`ACTION_OPEN_DOCUMENT`), validates
+  /// size and 4-byte ZIP signature on a background thread before copying, and
+  /// streams valid archives into private cache.
+  static Future<
+      ({
+        bool cancelled,
+        String? stagedPath,
+        String displayName,
+        String? errorCode,
+      })> pickAndStageArchiveFile({required int maxBytes}) async {
+    final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+      'pickAndStageArchiveFile',
+      {'maxBytes': maxBytes},
+    );
+    if (res == null || res['cancelled'] == true) {
+      return (
+        cancelled: true,
+        stagedPath: null,
+        displayName: '',
+        errorCode: null,
+      );
+    }
+    return (
+      cancelled: false,
+      stagedPath: res['stagedPath']?.toString(),
+      displayName: (res['displayName'] ?? 'shared_package.zip').toString(),
+      errorCode: res['errorCode']?.toString(),
+    );
+  }
+
   static Future<void> cleanupStagedFile(String? stagedPath) async {
     if (stagedPath == null || stagedPath.isEmpty) return;
     try {
@@ -261,7 +292,23 @@ class ExternalImportService {
         bool hasFullBackupCardsJson,
         String? errorCode,
       })> _scanZipStructure(File stagedFile, int compressedBytes) async {
-    final input = InputFileStream(stagedFile.path);
+    if (!await CardPackageService.hasValidZipHeader(stagedFile)) {
+      return (
+        hasCardPackageManifest: false,
+        hasFullBackupCardsJson: false,
+        errorCode: 'CORRUPTED_ARCHIVE',
+      );
+    }
+    final path = stagedFile.path;
+    return Isolate.run(() => _scanZipStructureInIsolate(path, compressedBytes));
+  }
+
+  static ({
+    bool hasCardPackageManifest,
+    bool hasFullBackupCardsJson,
+    String? errorCode,
+  }) _scanZipStructureInIsolate(String path, int compressedBytes) {
+    final input = InputFileStream(path);
     try {
       final Archive archive;
       try {
@@ -353,7 +400,7 @@ class ExternalImportService {
         errorCode: null,
       );
     } finally {
-      await input.close();
+      input.closeSync();
     }
   }
 

@@ -157,6 +157,7 @@ class _HomePageState extends State<HomePage> {
   final ScrollController _horizontalScrollController = ScrollController();
   int _scrollGeneration = 0;
   bool _isAutoAligningScroll = false;
+  bool _isPickerImportInProgress = false;
   bool _hasHorizontalOverflow = false;
   bool _canScrollHorizontallyLeft = false;
   bool _canScrollHorizontallyRight = false;
@@ -3928,49 +3929,226 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _importSharedCardsWithPicker() async {
-    if (CaregiverLockService.instance.isEnabled) {
-      final allowed = await CaregiverLockService.instance.authenticate(
-        context,
-        title: 'Import Shared Cards',
-        reason: 'Confirm phone lock to import shared cards',
-      );
-      if (!allowed || !mounted) return;
-    }
+    if (_isPickerImportInProgress) return;
+    _isPickerImportInProgress = true;
+    File? tempCopy;
+    String? nativeStagedPath;
+    bool retryAnotherFile = false;
 
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.any,
-        withData: false,
-      );
-      if (result == null || !mounted) return;
-
-      final picked = result.files.single;
-      File? sourceFile;
-      File? tempCopy;
-      if (picked.path != null) {
-        sourceFile = File(picked.path!);
-      } else if (picked.bytes != null) {
-        final tempDir = await getTemporaryDirectory();
-        tempCopy = File(
-          '${tempDir.path}/picked_pkg_${DateTime.now().microsecondsSinceEpoch}.simpleaac.zip',
+      if (CaregiverLockService.instance.isEnabled) {
+        final allowed = await CaregiverLockService.instance.authenticate(
+          context,
+          title: 'Import Shared Cards',
+          reason: 'Confirm phone lock to import shared cards',
         );
-        await tempCopy.writeAsBytes(picked.bytes!, flush: true);
-        sourceFile = tempCopy;
+        if (!allowed || !mounted) return;
+      }
+
+      File? sourceFile;
+      if (Platform.isAndroid) {
+        try {
+          final picked = await ExternalImportService.pickAndStageArchiveFile(
+            maxBytes: CardPackageService.maxCompressedBytes,
+          );
+          if (picked.cancelled || !mounted) return;
+          if (picked.errorCode != null) {
+            retryAnotherFile = await _showFriendlyImportErrorDialog(
+              errorCode: _mapNativePickerErrorCode(picked.errorCode!),
+            );
+            return;
+          }
+          if (picked.stagedPath != null && picked.stagedPath!.isNotEmpty) {
+            nativeStagedPath = picked.stagedPath;
+            sourceFile = File(picked.stagedPath!);
+          }
+        } on MissingPluginException {
+          // Fall through to FilePicker in headless test or non-Android contexts.
+        }
       }
 
       if (sourceFile == null) {
-        _showMessage('Cannot read selected shared package.');
+        final result = await FilePicker.platform.pickFiles(
+          type: FileType.any,
+          withData: false,
+        );
+        if (result == null || !mounted) return;
+
+        final picked = result.files.single;
+        if (picked.path != null) {
+          sourceFile = File(picked.path!);
+        } else if (picked.bytes != null) {
+          final tempDir = await getTemporaryDirectory();
+          tempCopy = File(
+            '${tempDir.path}/picked_pkg_${DateTime.now().microsecondsSinceEpoch}.simpleaac.zip',
+          );
+          await tempCopy.writeAsBytes(picked.bytes!, flush: true);
+          sourceFile = tempCopy;
+        }
+      }
+
+      if (sourceFile == null) {
+        retryAnotherFile = await _showFriendlyImportErrorDialog(
+          errorCode: CardPackageErrorCode.fileUnavailable,
+        );
         return;
       }
 
-      await _inspectAndImportPackageFile(sourceFile, cleanupTempFile: tempCopy);
-    } catch (e) {
+      await _inspectAndImportPackageFile(
+        sourceFile,
+        cleanupTempFile: tempCopy,
+      );
+    } on CardPackageException catch (e) {
       if (!mounted) return;
-      final msg = e is CardPackageException
-          ? e.message
-          : 'Invalid or unreadable shared card package.';
-      _showMessage(msg);
+      retryAnotherFile = await _showFriendlyImportErrorDialog(
+        errorCode: e.code,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      retryAnotherFile = await _showFriendlyImportErrorDialog(
+        errorCode: CardPackageErrorCode.corruptedArchive,
+      );
+    } finally {
+      if (nativeStagedPath != null) {
+        unawaited(ExternalImportService.cleanupStagedFile(nativeStagedPath));
+      }
+      if (tempCopy != null) {
+        try {
+          if (await tempCopy.exists()) {
+            await tempCopy.delete();
+          }
+        } catch (_) {}
+      }
+      _isPickerImportInProgress = false;
     }
+
+    if (retryAnotherFile && mounted) {
+      unawaited(_importSharedCardsWithPicker());
+    }
+  }
+
+  CardPackageErrorCode _mapNativePickerErrorCode(String code) {
+    switch (code) {
+      case 'FILE_TOO_LARGE':
+        return CardPackageErrorCode.fileTooLarge;
+      case 'EMPTY_FILE':
+        return CardPackageErrorCode.emptyFile;
+      case 'UNSUPPORTED_FORMAT':
+        return CardPackageErrorCode.unsupportedFormat;
+      default:
+        return CardPackageErrorCode.fileUnavailable;
+    }
+  }
+
+  Future<bool> _showFriendlyImportErrorDialog({
+    required CardPackageErrorCode errorCode,
+  }) async {
+    if (!mounted) return false;
+    final lang = currentLanguage;
+    final String title;
+    final String message;
+
+    switch (errorCode) {
+      case CardPackageErrorCode.fullBackupWrongRoute:
+        title = switch (lang) {
+          'si' => 'සම්පූර්ණ උපස්ථ ගොනුවකි',
+          'ta' => 'முழு காப்புப்பிரதி கோப்பு',
+          _ => 'Full Backup File',
+        };
+        message = switch (lang) {
+          'si' =>
+            'මෙය සම්පූර්ණ පුවරු උපස්ථ ගොනුවකි. එය ප්‍රතිසාධනය කිරීමට Settings හි Import Restore භාවිතා කරන්න.',
+          'ta' =>
+            'இது முழு பலகை காப்புப்பிரதி கோப்பாகும். இதை மீட்டெடுக்க Settings இல் உள்ள Import Restore ஐப் பயன்படுத்தவும்.',
+          _ =>
+            'This file is a full board backup. Please use Import Restore in Settings to restore it.',
+        };
+      case CardPackageErrorCode.fileTooLarge:
+        title = switch (lang) {
+          'si' => 'ගොනුව විශාල වැඩියි',
+          'ta' => 'கோப்பு மிகவும் பெரியது',
+          _ => 'File too large',
+        };
+        message = switch (lang) {
+          'si' => 'තෝරාගත් ගොනුව 100 MB සීමාව ඉක්මවයි.',
+          'ta' => 'தேர்ந்தெடுக்கப்பட்ட கோப்பு 100 MB வரம்பை மீறுகிறது.',
+          _ => 'The selected file exceeds the 100 MB shared package limit.',
+        };
+      case CardPackageErrorCode.corruptedArchive:
+        title = switch (lang) {
+          'si' => 'ගොනුව හානි වී ඇත',
+          'ta' => 'கோப்பு சிதைந்துள்ளது',
+          _ => 'Corrupted archive',
+        };
+        message = switch (lang) {
+          'si' => 'මෙම කාඩ්පත් පැකේජ ගොනුව හානි වී හෝ අසම්පූර්ණ වී ඇත.',
+          'ta' => 'தேர்ந்தெடுக்கப்பட்ட அட்டைத் தொகுப்பு சிதைந்துள்ளது அல்லது முழுமையற்றது.',
+          _ => 'The selected card package archive is corrupted or incomplete.',
+        };
+      case CardPackageErrorCode.emptyFile:
+      case CardPackageErrorCode.fileUnavailable:
+        title = switch (lang) {
+          'si' => 'ගොනුව කියවිය නොහැක',
+          'ta' => 'கோப்பைப் படிக்க முடியவில்லை',
+          _ => 'Unreadable file',
+        };
+        message = switch (lang) {
+          'si' => 'තෝරාගත් ගොනුව හිස් හෝ කියවිය නොහැක.',
+          'ta' => 'தேர்ந்தெடுக்கப்பட்ட கோப்பு காலியாக உள்ளது அல்லது படிக்க முடியவில்லை.',
+          _ => 'The selected file is empty or cannot be read.',
+        };
+      case CardPackageErrorCode.unsupportedFormat:
+      case CardPackageErrorCode.cancelled:
+      case CardPackageErrorCode.invalidPackage:
+        title = switch (lang) {
+          'si' => 'සහාය නොදක්වන ගොනුවකි',
+          'ta' => 'ஆதரிக்கப்படாத கோப்பு',
+          _ => 'Unsupported file',
+        };
+        message = switch (lang) {
+          'si' =>
+            'කරුණාකර වලංගු Simple AAC කාඩ්පත් පැකේජයක් (.simpleaac.zip හෝ .sacc) තෝරන්න.',
+          'ta' =>
+            'செல்லுபடியாகும் Simple AAC அட்டைத் தொகுப்பை (.simpleaac.zip அல்லது .sacc) தேர்ந்தெடுக்கவும்.',
+          _ =>
+            'Please select a valid Simple AAC shared card package (.simpleaac.zip or .sacc).',
+        };
+    }
+
+    final chooseAnotherLabel = switch (lang) {
+      'si' => 'වෙනත් ගොනුවක් තෝරන්න',
+      'ta' => 'வேறு கோப்பைத் தேர்ந்தெடு',
+      _ => 'Choose another file',
+    };
+    final cancelLabel = switch (lang) {
+      'si' => 'අවලංගු කරන්න',
+      'ta' => 'ரத்து செய்',
+      _ => 'Cancel',
+    };
+
+    final retry = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: StyledDialogHeader(
+          icon: Icons.error_outline_rounded,
+          title: title,
+          accentColor: Theme.of(ctx).colorScheme.error,
+        ),
+        content: Text(message, style: const TextStyle(fontSize: 13.5)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(cancelLabel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(chooseAnotherLabel),
+          ),
+        ],
+      ),
+    );
+    return retry == true;
   }
 
   Future<void> _inspectAndImportPackageFile(
@@ -4462,25 +4640,51 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _restoreFromPickedFile() async {
+    if (_isPickerImportInProgress) return;
+    _isPickerImportInProgress = true;
     File? tempPickedFile;
+    String? nativeStagedPath;
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.any,
-        withData: false,
-      );
-      if (result == null || !mounted) return;
-
-      final picked = result.files.single;
       File? zipFile;
-      if (picked.path != null && picked.path!.isNotEmpty) {
-        zipFile = File(picked.path!);
-      } else if (picked.bytes != null) {
-        final tempDir = await getTemporaryDirectory();
-        tempPickedFile = File(
-          '${tempDir.path}/picked_backup_${DateTime.now().microsecondsSinceEpoch}.zip',
+      if (Platform.isAndroid) {
+        try {
+          final picked = await ExternalImportService.pickAndStageArchiveFile(
+            maxBytes: ExternalImportService.maxBackupCompressedBytes,
+          );
+          if (picked.cancelled || !mounted) return;
+          if (picked.errorCode != null) {
+            await _showFriendlyImportErrorDialog(
+              errorCode: _mapNativePickerErrorCode(picked.errorCode!),
+            );
+            return;
+          }
+          if (picked.stagedPath != null && picked.stagedPath!.isNotEmpty) {
+            nativeStagedPath = picked.stagedPath;
+            zipFile = File(picked.stagedPath!);
+          }
+        } on MissingPluginException {
+          // Fall through to FilePicker in headless test or non-Android contexts.
+        }
+      }
+
+      if (zipFile == null) {
+        final result = await FilePicker.platform.pickFiles(
+          type: FileType.any,
+          withData: false,
         );
-        await tempPickedFile.writeAsBytes(picked.bytes!, flush: true);
-        zipFile = tempPickedFile;
+        if (result == null || !mounted) return;
+
+        final picked = result.files.single;
+        if (picked.path != null && picked.path!.isNotEmpty) {
+          zipFile = File(picked.path!);
+        } else if (picked.bytes != null) {
+          final tempDir = await getTemporaryDirectory();
+          tempPickedFile = File(
+            '${tempDir.path}/picked_backup_${DateTime.now().microsecondsSinceEpoch}.zip',
+          );
+          await tempPickedFile.writeAsBytes(picked.bytes!, flush: true);
+          zipFile = tempPickedFile;
+        }
       }
       if (zipFile == null || !await zipFile.exists()) {
         _showMessage('Cannot read selected backup');
@@ -4491,6 +4695,10 @@ class _HomePageState extends State<HomePage> {
       debugPrint('[HomePage] Backup restore failed: $e');
       _showMessage('Invalid or unreadable backup ZIP file');
     } finally {
+      _isPickerImportInProgress = false;
+      if (nativeStagedPath != null) {
+        unawaited(ExternalImportService.cleanupStagedFile(nativeStagedPath));
+      }
       try {
         if (tempPickedFile != null && await tempPickedFile.exists()) {
           await tempPickedFile.delete();

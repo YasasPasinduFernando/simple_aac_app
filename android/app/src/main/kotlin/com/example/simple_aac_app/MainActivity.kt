@@ -88,6 +88,7 @@ class MainActivity : FlutterActivity() {
             restoredFolderStack = savedInstanceState.getStringArrayList("saved_parent_stack_ids")
         }
         getOrCreateExternalImportHandler().also { handler ->
+            handler.attachActivity(this)
             handler.cleanupAllStagedFiles()
             if (savedInstanceState == null) {
                 handler.handleIntent(intent, isWarmStart = false)
@@ -914,6 +915,9 @@ class MainActivity : FlutterActivity() {
             return
         }
         if (googleDriveManager?.onActivityResult(requestCode, resultCode, data) == true) {
+            return
+        }
+        if (externalImportHandler?.onActivityResult(requestCode, resultCode, data) == true) {
             return
         }
         if (requestCode == REQUEST_CODE_DRIVE_CREATE) {
