@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
@@ -154,6 +155,8 @@ class _HomePageState extends State<HomePage> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final ScrollController _gridController = ScrollController();
   final ScrollController _horizontalScrollController = ScrollController();
+  int _scrollGeneration = 0;
+  bool _isAutoAligningScroll = false;
   bool _hasHorizontalOverflow = false;
   bool _canScrollHorizontallyLeft = false;
   bool _canScrollHorizontallyRight = false;
@@ -6136,7 +6139,46 @@ class _HomePageState extends State<HomePage> {
                         }
                       }
 
-                      final gridView = GridView.builder(
+                      final double cardHeight = cardLogicalWidth / childAspectRatio;
+                      final gridView = NotificationListener<ScrollNotification>(
+                        onNotification: (notification) {
+                          if (notification.depth != 0 ||
+                              notification.metrics.axis != Axis.vertical) {
+                            return false;
+                          }
+                          if (notification is UserScrollNotification &&
+                              notification.direction != ScrollDirection.idle) {
+                            _scrollGeneration++;
+                            return false;
+                          }
+                          if (notification is ScrollStartNotification &&
+                              !_isAutoAligningScroll) {
+                            _scrollGeneration++;
+                            return false;
+                          }
+                          if (notification is ScrollEndNotification) {
+                            if (_isAutoAligningScroll) {
+                              _isAutoAligningScroll = false;
+                              return false;
+                            }
+                            final gen = _scrollGeneration;
+                            final reduceMotion =
+                                MediaQuery.maybeDisableAnimationsOf(context) ??
+                                    false;
+                            if (reduceMotion) return false;
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              _maybeAlignGridRow(
+                                generation: gen,
+                                cardHeight: cardHeight,
+                                spacing: spacing,
+                                padding: padding,
+                                viewportHeight: constraints.maxHeight,
+                              );
+                            });
+                          }
+                          return false;
+                        },
+                        child: GridView.builder(
                         key: viewKey,
                         controller: _gridController,
                         physics: const AlwaysScrollableScrollPhysics(),
@@ -6176,6 +6218,7 @@ class _HomePageState extends State<HomePage> {
                             ),
                           );
                         },
+                        ),
                       );
 
                       if (!needsHorizontalScroll) {
@@ -6223,6 +6266,46 @@ class _HomePageState extends State<HomePage> {
         ),
       ],
     );
+  }
+
+  void _maybeAlignGridRow({
+    required int generation,
+    required double cardHeight,
+    required double spacing,
+    required double padding,
+    required double viewportHeight,
+  }) {
+    if (!mounted ||
+        generation != _scrollGeneration ||
+        !_gridController.hasClients ||
+        isEditMode ||
+        _autoScrollVelocityY != 0.0 ||
+        _isAutoAligningScroll) {
+      return;
+    }
+    final pos = _gridController.position;
+    final target = computeGentleGridRowSnapOffset(
+      pixels: pos.pixels,
+      minScrollExtent: pos.minScrollExtent,
+      maxScrollExtent: pos.maxScrollExtent,
+      cardHeight: cardHeight,
+      spacing: spacing,
+      padding: padding,
+      viewportHeight: viewportHeight,
+    );
+    if (target == null) return;
+    _isAutoAligningScroll = true;
+    _gridController
+        .animateTo(
+          target,
+          duration: const Duration(milliseconds: 190),
+          curve: Curves.easeOutCubic,
+        )
+        .whenComplete(() {
+      if (mounted) {
+        _isAutoAligningScroll = false;
+      }
+    });
   }
 
   Widget _buildEmptyCategoryState(bool isTablet, ColorScheme colorScheme) {
@@ -7906,5 +7989,49 @@ class _NestingConfirmationDialog extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Computes a gentle snap offset to the nearest card row after scrolling settles,
+/// or returns `null` when alignment is unnecessary or unsafe.
+@visibleForTesting
+double? computeGentleGridRowSnapOffset({
+  required double pixels,
+  required double minScrollExtent,
+  required double maxScrollExtent,
+  required double cardHeight,
+  required double spacing,
+  required double padding,
+  required double viewportHeight,
+}) {
+  final rowStride = cardHeight + spacing;
+  if (rowStride <= 0 ||
+      cardHeight <= 0 ||
+      !viewportHeight.isFinite ||
+      viewportHeight <= 0 ||
+      maxScrollExtent <= minScrollExtent + 1.0) {
+    return null;
+  }
+  // Preserve unrestricted scrolling if a single card exceeds the viewport.
+  if (cardHeight > viewportHeight - padding) {
+    return null;
+  }
+  // Already at start or end of list.
+  if ((pixels - minScrollExtent).abs() <= 2.0 ||
+      (maxScrollExtent - pixels).abs() <= 2.0) {
+    return null;
+  }
+
+  final nearestRow = ((pixels - minScrollExtent) / rowStride).round();
+  final rowTarget = (minScrollExtent + nearestRow * rowStride)
+      .clamp(minScrollExtent, maxScrollExtent);
+  final target =
+      (maxScrollExtent - pixels).abs() < (rowTarget - pixels).abs()
+          ? maxScrollExtent
+          : rowTarget;
+
+  if ((target - pixels).abs() < 6.0) {
+    return null;
+  }
+  return target;
 }
 
