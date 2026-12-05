@@ -98,7 +98,8 @@ class CaregiverLockService {
     final controller = TextEditingController();
     String? errorMessage;
 
-    final result = await showDialog<bool>(
+    try {
+      final result = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) {
@@ -195,6 +196,9 @@ class CaregiverLockService {
       },
     );
 
-    return result ?? false;
+      return result ?? false;
+    } finally {
+      controller.dispose();
+    }
   }
 }

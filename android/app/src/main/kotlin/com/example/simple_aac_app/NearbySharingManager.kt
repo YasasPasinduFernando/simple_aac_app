@@ -833,7 +833,19 @@ class NearbySharingManager(
             ?: throw Exception("Missing received file descriptor and URI")
         activity.contentResolver.openInputStream(uri)?.use { input ->
             FileOutputStream(outFile).use { output ->
-                input.copyTo(output)
+                val buffer = ByteArray(64 * 1024)
+                var total = 0L
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read == -1) break
+                    total += read
+                    if (total > MAX_TRANSFER_BYTES) {
+                        outFile.delete()
+                        throw Exception("Received file exceeds 250 MB limit")
+                    }
+                    output.write(buffer, 0, read)
+                }
+                output.flush()
             }
         } ?: throw Exception("Cannot open received content URI")
         return outFile

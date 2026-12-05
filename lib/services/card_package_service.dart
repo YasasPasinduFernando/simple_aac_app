@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
 import 'package:crypto/crypto.dart';
@@ -1171,22 +1172,41 @@ class CardPackageService {
     }
   }
 
-  static void _validateMediaHeader(List<int> bytes, String ext, bool isVoice) {
-    if (bytes.isEmpty) {
+  static Future<void> _validateImageFileHeader(File file) async {
+    final fileLen = await file.length();
+    if (fileLen <= 0) {
       throw const CardPackageException('Media file is empty.');
     }
-    if (!isVoice && bytes.length >= 12) {
+    const int headerLimit = 64 * 1024;
+    final headerBuilder = BytesBuilder(copy: false);
+    await for (final chunk in file.openRead(0, fileLen < headerLimit ? fileLen : headerLimit)) {
+      headerBuilder.add(chunk);
+    }
+    final headerBytes = headerBuilder.takeBytes();
+    if (headerBytes.length >= 12) {
       try {
-        final u8 = Uint8List.fromList(bytes);
-        final decoder = img_pkg.findDecoderForData(u8);
+        final decoder = img_pkg.findDecoderForData(headerBytes);
         if (decoder != null) {
-          final info = decoder.startDecode(u8);
-          if (info != null &&
-              (info.width > maxImageDimension ||
-                  info.height > maxImageDimension)) {
-            throw const CardPackageException(
-              'Image dimensions exceed maximum supported 8192x8192 limit.',
-            );
+          final info = decoder.startDecode(headerBytes);
+          if (info != null) {
+            if (info.width > maxImageDimension || info.height > maxImageDimension) {
+              throw const CardPackageException(
+                'Image dimensions exceed maximum supported 8192x8192 limit.',
+              );
+            }
+            return;
+          }
+          // Fallback only for relatively small images whose metadata appears after 64 KB
+          if (fileLen > headerLimit && fileLen <= 4 * 1024 * 1024) {
+            final fullBytes = await file.readAsBytes();
+            final fullInfo = decoder.startDecode(fullBytes);
+            if (fullInfo != null &&
+                (fullInfo.width > maxImageDimension ||
+                    fullInfo.height > maxImageDimension)) {
+              throw const CardPackageException(
+                'Image dimensions exceed maximum supported 8192x8192 limit.',
+              );
+            }
           }
         }
       } catch (e) {
@@ -1232,8 +1252,9 @@ class CardPackageService {
           );
         }
       }
-      final bytes = await file.readAsBytes();
-      _validateMediaHeader(bytes, ext, isVoice);
+      if (!isVoice) {
+        await _validateImageFileHeader(file);
+      }
       verifiedPaths.add(normalized);
     }
 

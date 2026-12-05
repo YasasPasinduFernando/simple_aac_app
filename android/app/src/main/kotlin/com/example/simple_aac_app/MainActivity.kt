@@ -224,6 +224,9 @@ class MainActivity : FlutterActivity() {
                     }
                 } else if (call.method == "getSdkVersion") {
                     result.success(Build.VERSION.SDK_INT)
+                } else if (call.method == "getDeviceMemoryClassMb") {
+                    val am = getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+                    result.success(am?.memoryClass ?: 128)
                 } else if (call.method == "createDocumentFromFile") {
                     val filePath = call.argument<String>("filePath")
                     val suggestedName = call.argument<String>("suggestedName") ?: "SimpleAAC_Backup.zip"

@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
@@ -19,11 +22,32 @@ void main() async {
     ThemeAccessibility.initDarkMode(),
   ]);
 
-  // Bounded image cache: 96 MiB and 250 image entries.
-  // With adaptive decoding (~200-400 KB per card), this holds multiple full screens
-  // and recently visited folders without cache thrashing or excessive heap footprint.
-  PaintingBinding.instance.imageCache.maximumSizeBytes = 96 * 1024 * 1024;
-  PaintingBinding.instance.imageCache.maximumSize = 250;
+  // Adaptive bounded image cache based on Android memoryClass to protect 1-2 GB devices
+  // while keeping smooth scrolling on higher-RAM devices.
+  int imageCacheBytes = 48 * 1024 * 1024;
+  int imageCacheCount = 180;
+  if (Platform.isAndroid) {
+    try {
+      const backupChannel = MethodChannel('aac_backup');
+      final memClassMb = await backupChannel
+          .invokeMethod<int>('getDeviceMemoryClassMb')
+          .timeout(const Duration(milliseconds: 300), onTimeout: () => null);
+      if (memClassMb != null) {
+        if (memClassMb >= 256) {
+          imageCacheBytes = 96 * 1024 * 1024;
+          imageCacheCount = 250;
+        } else if (memClassMb >= 192) {
+          imageCacheBytes = 64 * 1024 * 1024;
+          imageCacheCount = 200;
+        } else {
+          imageCacheBytes = 40 * 1024 * 1024;
+          imageCacheCount = 150;
+        }
+      }
+    } catch (_) {}
+  }
+  PaintingBinding.instance.imageCache.maximumSizeBytes = imageCacheBytes;
+  PaintingBinding.instance.imageCache.maximumSize = imageCacheCount;
 
   // Android Photo Picker enablement
   final imagePickerImplementation = ImagePickerPlatform.instance;
