@@ -57,6 +57,7 @@ void main() async {
 
   HomePage.enablePersonalizeInit = true;
   HomePage.enableTutorialInit = true;
+  HomePage.enableStartupTipsInit = true;
 
   runApp(const AACApp());
 }

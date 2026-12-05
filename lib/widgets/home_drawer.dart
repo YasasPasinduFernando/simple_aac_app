@@ -87,6 +87,9 @@ class HomeDrawer extends StatelessWidget {
   final ValueChanged<bool>? onToggleOpenSettingsFullScreen;
   final bool disableBackCardInPinMode;
   final ValueChanged<bool>? onToggleDisableBackCardInPinMode;
+  final bool showStartupTips;
+  final ValueChanged<bool>? onToggleShowStartupTips;
+  final VoidCallback? onShowFeatureTips;
 
   const HomeDrawer({
     Key? key,
@@ -169,6 +172,9 @@ class HomeDrawer extends StatelessWidget {
     this.onToggleOpenSettingsFullScreen,
     this.disableBackCardInPinMode = false,
     this.onToggleDisableBackCardInPinMode,
+    this.showStartupTips = true,
+    this.onToggleShowStartupTips,
+    this.onShowFeatureTips,
   }) : super(key: key);
 
   void _handleClose(BuildContext context) {
@@ -537,6 +543,27 @@ class HomeDrawer extends StatelessWidget {
                     }
                   },
                 ),
+                if (onToggleShowStartupTips != null)
+                  _buildSwitchItem(
+                    context,
+                    icon: Icons.tips_and_updates_outlined,
+                    title: 'Show Tips on Startup',
+                    subtitle: 'Show one helpful feature tip per session',
+                    value: showStartupTips,
+                    onChanged: (val) => onToggleShowStartupTips!(val),
+                  ),
+                if (onShowFeatureTips != null)
+                  _buildDrawerItem(
+                    context,
+                    itemKey: const ValueKey('drawer_feature_tips_item'),
+                    icon: Icons.lightbulb_outline_rounded,
+                    title: 'Feature Tips',
+                    subtitle: 'Browse offline tips & shortcuts anytime',
+                    onTap: () {
+                      _handleClose(context);
+                      onShowFeatureTips!();
+                    },
+                  ),
                 const SizedBox(height: 12),
 
                 _buildSectionHeader(context, 'About', Icons.info_outline_rounded),

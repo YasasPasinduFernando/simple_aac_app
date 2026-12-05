@@ -21,6 +21,7 @@ import '../services/card_storage_service.dart';
 import '../services/caregiver_lock_service.dart';
 import '../services/google_drive_backup_service.dart';
 import '../services/external_import_service.dart';
+import '../services/feature_tips_service.dart';
 import '../utils/external_import_strings.dart';
 import 'external_import_page.dart';
 import 'card_search_page.dart';
@@ -41,6 +42,7 @@ import 'recycle_bin_page.dart';
 import '../widgets/add_category_dialog.dart';
 import '../widgets/card_editor_dialog.dart';
 import '../widgets/crop_zoom_dialog.dart';
+import '../widgets/feature_tips_dialog.dart';
 import '../widgets/personalize_setup_dialog.dart';
 import '../widgets/manage_sub_cards_dialog.dart';
 import '../widgets/select_category_dialog.dart';
@@ -93,6 +95,7 @@ class HomePage extends StatefulWidget {
   static bool enableTtsInit = true;
   static bool enableTutorialInit = false;
   static bool enablePersonalizeInit = false;
+  static bool enableStartupTipsInit = false;
   @visibleForTesting
   static bool skipSplashForTesting = false;
   @visibleForTesting
@@ -239,6 +242,7 @@ class _HomePageState extends State<HomePage> {
   bool _showCardLabels = true;
   bool _useImageOverlayLabel = true;
   bool _overlaySuggestionDismissed = false;
+  bool _showStartupTips = FeatureTipsService.instance.showStartupTips;
   bool _applyTextColorToCards = false;
   bool _enableHaptics = true;
   bool _disableBackCardInPinMode = false;
@@ -657,6 +661,7 @@ class _HomePageState extends State<HomePage> {
         unawaited(_initTts());
         unawaited(_recoverLostCameraSession());
         unawaited(_checkPendingExternalImport());
+        unawaited(_maybeShowStartupFeatureTip());
       }
       // Lightweight 30-day Recycle Bin cleanup
       unawaited(RecycleBinService.instance.purgeExpiredEntries(activeCards: loadedCards));
@@ -671,6 +676,113 @@ class _HomePageState extends State<HomePage> {
           _startupErrorMessage = e.toString();
         });
       }
+    }
+  }
+
+  Future<void> _maybeShowStartupFeatureTip() async {
+    await FeatureTipsService.instance.loadPreferences();
+    if (!mounted) return;
+    setState(() {
+      _showStartupTips = FeatureTipsService.instance.showStartupTips;
+    });
+    if (!HomePage.enableStartupTipsInit) return;
+    if (isPinned ||
+        isEditMode ||
+        _isBusyOperation ||
+        TutorialService.instance.currentStepNotifier.value != null ||
+        TutorialService.instance.isWelcomeVisibleNotifier.value ||
+        ExternalImportService.isOperationActive) {
+      FeatureTipsService.instance.suppressForSession();
+      return;
+    }
+    if (await CardEditorDraftService.hasDraft()) {
+      FeatureTipsService.instance.suppressForSession();
+      return;
+    }
+    final tipIndex =
+        await FeatureTipsService.instance.consumeNextStartupTipIndex();
+    if (tipIndex == null || !mounted) return;
+    if (isPinned ||
+        isEditMode ||
+        _isBusyOperation ||
+        TutorialService.instance.currentStepNotifier.value != null ||
+        ExternalImportService.isOperationActive) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (ModalRoute.of(context)?.isCurrent != true) return;
+      unawaited(
+        FeatureTipsDialog.show(
+          context,
+          initialIndex: tipIndex,
+          language: currentLanguage,
+          showStartupTips: _showStartupTips,
+          onShowStartupTipsChanged: _handleShowStartupTipsChanged,
+          onShowMe: _handleFeatureTipShowMe,
+        ),
+      );
+    });
+  }
+
+  void _handleShowStartupTipsChanged(bool value) {
+    setState(() {
+      _showStartupTips = value;
+    });
+    unawaited(FeatureTipsService.instance.setShowStartupTips(value));
+  }
+
+  void _showFeatureTipsManual() {
+    if (!mounted) return;
+    final startIdx = FeatureTipsService.instance.lastTipIndex >= 0
+        ? FeatureTipsService.instance.lastTipIndex
+        : 0;
+    unawaited(
+      FeatureTipsDialog.show(
+        context,
+        initialIndex: startIdx,
+        language: currentLanguage,
+        showStartupTips: _showStartupTips,
+        onShowStartupTipsChanged: _handleShowStartupTipsChanged,
+        onShowMe: _handleFeatureTipShowMe,
+      ),
+    );
+  }
+
+  Future<void> _handleFeatureTipShowMe(FeatureTipActionType action) async {
+    if (!mounted) return;
+    if (action == FeatureTipActionType.openSearch) {
+      _showSearchDialog();
+      return;
+    }
+    if (isPinned) return;
+    if (CaregiverLockService.instance.isEnabled) {
+      final allowed = await CaregiverLockService.instance.authenticate(
+        context,
+        title: 'Settings Locked',
+        reason: 'Confirm phone lock to open this feature',
+      );
+      if (!allowed || !mounted) return;
+    }
+    switch (action) {
+      case FeatureTipActionType.openSearch:
+        _showSearchDialog();
+        break;
+      case FeatureTipActionType.openGridSize:
+        _showGridOptions();
+        break;
+      case FeatureTipActionType.openColorVision:
+        _showColorVisionDialog();
+        break;
+      case FeatureTipActionType.openStarterPack:
+        _showStarterPackDialog();
+        break;
+      case FeatureTipActionType.openRecycleBin:
+        _openRecycleBin();
+        break;
+      case FeatureTipActionType.openSettings:
+        _scaffoldKey.currentState?.openEndDrawer();
+        break;
     }
   }
 
@@ -5621,6 +5733,9 @@ class _HomePageState extends State<HomePage> {
                     },
                     onShowMiniGuides: () => MiniGuidesDialog.show(context,
                         language: currentLanguage),
+                    showStartupTips: _showStartupTips,
+                    onToggleShowStartupTips: _handleShowStartupTipsChanged,
+                    onShowFeatureTips: _showFeatureTipsManual,
                     onShowAbout: _showAbout,
                   ),
             body: SafeArea(
