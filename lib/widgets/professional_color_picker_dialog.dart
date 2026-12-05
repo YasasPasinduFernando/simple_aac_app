@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
+import 'dialog_scrollbar.dart';
+
 enum ColorPickerPreviewType {
   appHeader,
   textPreview,
@@ -111,6 +113,7 @@ class _ProfessionalColorPickerDialogState
   late Color _currentColor;
   late HSVColor _currentHsv;
   late TextEditingController _hexController;
+  late final ScrollController _scrollController;
   bool _isUpdatingFromHex = false;
 
   @override
@@ -119,11 +122,13 @@ class _ProfessionalColorPickerDialogState
     _currentColor = widget.initialColor;
     _currentHsv = HSVColor.fromColor(_currentColor);
     _hexController = TextEditingController(text: _formatHex(_currentColor));
+    _scrollController = ScrollController();
   }
 
   @override
   void dispose() {
     _hexController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -188,40 +193,62 @@ class _ProfessionalColorPickerDialogState
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
 
+    final mq = MediaQuery.of(context);
+    final isTight = mq.size.height - mq.viewInsets.bottom < 480;
+
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: isTight ? 8 : 20,
+      ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       backgroundColor: colorScheme.surface,
       elevation: 6,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Header
-              _buildHeader(colorScheme, isDark),
-              const SizedBox(height: 16),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 420,
+              maxHeight: constraints.maxHeight,
+            ),
+            child: DialogScrollbar(
+              controller: _scrollController,
+              child: SingleChildScrollView(
+                controller: _scrollController,
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  isTight ? 12 : 16,
+                  20,
+                  isTight ? 12 : 16,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Header
+                    _buildHeader(colorScheme, isDark),
+                    SizedBox(height: isTight ? 10 : 16),
 
-              // Live Preview Card
-              _buildPreviewCard(colorScheme, isDark),
-              const SizedBox(height: 16),
+                    // Live Preview Card
+                    _buildPreviewCard(colorScheme, isDark),
+                    SizedBox(height: isTight ? 10 : 16),
 
-              // Quick Colors Header & Grid/Row
-              _buildQuickColorsSection(colorScheme, isDark),
-              const SizedBox(height: 16),
+                    // Quick Colors Header & Grid/Row
+                    _buildQuickColorsSection(colorScheme, isDark),
+                    SizedBox(height: isTight ? 10 : 16),
 
-              // Custom Color Section
-              _buildCustomColorSection(colorScheme, isDark),
-              const SizedBox(height: 20),
+                    // Custom Color Section
+                    _buildCustomColorSection(colorScheme, isDark),
+                    SizedBox(height: isTight ? 14 : 20),
 
-              // Actions Footer (Cancel & Apply)
-              _buildActionsFooter(context, colorScheme),
-            ],
-          ),
-        ),
+                    // Actions Footer (Cancel & Apply)
+                    _buildActionsFooter(context, colorScheme),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/aac_card_model.dart';
 import '../utils/card_image.dart';
+import 'dialog_scrollbar.dart';
 import 'preview/live_preview_panel.dart';
 import 'styled_dialog_header.dart';
 
@@ -244,6 +245,7 @@ class AddCategoryDialog extends StatefulWidget {
 class _AddCategoryDialogState extends State<AddCategoryDialog> {
   late final TextEditingController _nameController;
   late final TextEditingController _searchController;
+  late final ScrollController _scrollController;
   String _searchQuery = '';
   final Set<String> _selectedCardIds = {};
   IconData _selectedIcon = Icons.category_rounded;
@@ -254,6 +256,7 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
     super.initState();
     _nameController = TextEditingController();
     _searchController = TextEditingController();
+    _scrollController = ScrollController();
     _nameController.addListener(() {
       setState(() {});
     });
@@ -263,6 +266,7 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
   void dispose() {
     _nameController.dispose();
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -386,53 +390,88 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
         .where((c) => _selectedCardIds.contains(c.id))
         .toList();
 
-    // Dynamically scale content height to adapt to open keyboard without awkward shrinking or overflow
     final availableHeight = media.height - keyboardInset;
-    final maxContentHeight =
-        (availableHeight * (isKeyboardOpen ? 0.62 : 0.72)).clamp(180.0, 640.0);
 
-    return AlertDialog(
-      insetPadding: EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: isKeyboardOpen ? 8 : 20,
-      ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      title: StyledDialogHeader(
-        icon: Icons.create_new_folder_rounded,
-        accentColor: accentColor,
-        title: 'Add New Category',
-        subtitle: 'Create, customize & assign cards',
-        trailing: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-          decoration: BoxDecoration(
-            color: accentColor.withValues(alpha: isDark ? 0.30 : 0.15),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: accentColor.withValues(alpha: 0.40),
-              width: 0.8,
-            ),
+    final headerWidget = StyledDialogHeader(
+      icon: Icons.create_new_folder_rounded,
+      accentColor: accentColor,
+      title: 'Add New Category',
+      subtitle: 'Create, customize & assign cards',
+      trailing: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: accentColor.withValues(alpha: isDark ? 0.30 : 0.15),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: accentColor.withValues(alpha: 0.40),
+            width: 0.8,
           ),
-          child: Text(
-            '${_selectedCardIds.length} cards',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: isDark ? Colors.white : accentColor,
-            ),
+        ),
+        child: Text(
+          '${_selectedCardIds.length} cards',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: isDark ? Colors.white : accentColor,
           ),
         ),
       ),
-      content: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: (media.width - 32).clamp(280.0, 500.0),
-          maxHeight: maxContentHeight,
+    );
+
+    final actionsWidget = Row(
+      children: [
+        TextButton(
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            minimumSize: const Size(0, 40),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
         ),
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+        TextButton(
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            minimumSize: const Size(0, 40),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          onPressed: _resetForm,
+          child: const Text('Reset'),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: accentColor,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: Text(
+                  _selectedCardIds.isEmpty
+                      ? 'Add Category'
+                      : 'Add Category (${_selectedCardIds.length})',
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onPressed: _canSubmit ? _submit : null,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+
+    final formContent = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
               // 1. LIVE PREVIEW PANEL
               LivePreviewPanel(
                 title: 'LIVE CATEGORY PREVIEW',
@@ -1186,46 +1225,74 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
                 ),
               ),
             ],
+          );
+
+    if (availableHeight < 460.0) {
+      return Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        backgroundColor: theme.colorScheme.surface,
+        elevation: 6,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final maxDialogWidth = constraints.maxWidth.clamp(280.0, 520.0);
+            return ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: maxDialogWidth,
+                maxHeight: constraints.maxHeight,
+              ),
+              child: DialogScrollbar(
+                controller: _scrollController,
+                child: SingleChildScrollView(
+                  controller: _scrollController,
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 14, 20, 14),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      headerWidget,
+                      const SizedBox(height: 12),
+                      formContent,
+                      const SizedBox(height: 14),
+                      actionsWidget,
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    }
+
+    final maxContentHeight =
+        (availableHeight * (isKeyboardOpen ? 0.62 : 0.72)).clamp(180.0, 640.0);
+
+    return AlertDialog(
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: isKeyboardOpen ? 8 : 20,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      title: headerWidget,
+      content: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: (media.width - 32).clamp(280.0, 500.0),
+          maxHeight: maxContentHeight,
+        ),
+        child: DialogScrollbar(
+          controller: _scrollController,
+          child: SingleChildScrollView(
+            controller: _scrollController,
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.only(right: 8),
+            child: formContent,
           ),
         ),
       ),
       actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      actions: [
-        Row(
-          children: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            const SizedBox(width: 4),
-            TextButton(
-              onPressed: _resetForm,
-              child: const Text('Reset'),
-            ),
-            const Spacer(),
-            Flexible(
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: accentColor,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: Text(
-                  _selectedCardIds.isEmpty
-                      ? 'Add Category'
-                      : 'Add Category (${_selectedCardIds.length})',
-                  overflow: TextOverflow.ellipsis,
-                ),
-                onPressed: _canSubmit ? _submit : null,
-              ),
-            ),
-          ],
-        ),
-      ],
+      actions: [actionsWidget],
     );
   }
 }
