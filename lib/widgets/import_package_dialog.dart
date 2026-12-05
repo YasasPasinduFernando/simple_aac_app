@@ -83,17 +83,27 @@ class _ImportPackageDialogState extends State<ImportPackageDialog> {
     _availableFolders = _collectFolders(widget.currentCards);
     final isSingleRootFolder = widget.preview.rootItemCount == 1 &&
         widget.preview.rootCards.first.isFolder;
-    _destinationMode = isSingleRootFolder
-        ? ImportDestinationMode.homeRoot
-        : ImportDestinationMode.separateFolder;
+    final isSingleStandaloneCard = widget.preview.isSingleStandaloneCard;
+    _destinationMode = isSingleStandaloneCard
+        ? ImportDestinationMode.managedImports
+        : (isSingleRootFolder
+            ? ImportDestinationMode.homeRoot
+            : ImportDestinationMode.separateFolder);
     _selectedFolderId =
         _availableFolders.isNotEmpty ? _availableFolders.first.folder.id : null;
     _duplicateCount = widget.preview.duplicateCount;
     _newCount = widget.preview.newCardCount;
 
-    final defaultName = widget.preview.packageName
-        .replaceAll(CardPackageService.fileExtension, '')
-        .replaceAll('_', ' ');
+    final String defaultName;
+    if (widget.preview.rootItemCount == 1 &&
+        widget.preview.rootCards.isNotEmpty &&
+        widget.preview.rootCards.first.getLabel(widget.language).trim().isNotEmpty) {
+      defaultName = widget.preview.rootCards.first.getLabel(widget.language).trim();
+    } else {
+      defaultName = CardPackageService.sanitizeUserFacingPackageName(
+        widget.preview.packageName,
+      );
+    }
     _folderNameController = TextEditingController(
       text: defaultName.isEmpty ? 'Imported Cards' : defaultName,
     );
@@ -159,8 +169,32 @@ class _ImportPackageDialogState extends State<ImportPackageDialog> {
     return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
   }
 
+  String _importsTitle() {
+    switch (widget.language) {
+      case 'Sinhala':
+        return 'ආයාත';
+      case 'Tamil':
+        return 'இறக்குமதிகள்';
+      default:
+        return 'Imports';
+    }
+  }
+
+  String _importsSubtitle() {
+    switch (widget.language) {
+      case 'Sinhala':
+        return 'ආයාත කළ කාඩ්පත් එකට තබන්න';
+      case 'Tamil':
+        return 'இறக்குமதி செய்யப்பட்ட அட்டைகளை ஒன்றாக வைக்கவும்';
+      default:
+        return 'Keep imported cards together';
+    }
+  }
+
   String _selectedDestinationTitle() {
     switch (_destinationMode) {
+      case ImportDestinationMode.managedImports:
+        return _importsTitle();
       case ImportDestinationMode.homeRoot:
         return 'Home';
       case ImportDestinationMode.separateFolder:
@@ -405,6 +439,20 @@ class _ImportPackageDialogState extends State<ImportPackageDialog> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (widget.preview.isSingleStandaloneCard) ...[
+                      _DestinationOptionCard(
+                        icon: Icons.folder_special_rounded,
+                        title: _importsTitle(),
+                        subtitle: _importsSubtitle(),
+                        selected: _destinationMode ==
+                            ImportDestinationMode.managedImports,
+                        onTap: () => setState(() {
+                          _destinationMode =
+                              ImportDestinationMode.managedImports;
+                        }),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                     _DestinationOptionCard(
                       icon: Icons.home_rounded,
                       title: 'Home',

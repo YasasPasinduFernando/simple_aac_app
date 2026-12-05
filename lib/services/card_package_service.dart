@@ -21,6 +21,7 @@ enum DuplicatePolicy {
 }
 
 enum ImportDestinationMode {
+  managedImports,
   separateFolder,
   homeRoot,
   existingFolder,
@@ -95,6 +96,12 @@ class CardPackagePreview {
     required this.mediaChecksums,
   });
 
+  bool get isSingleStandaloneCard =>
+      rootItemCount == 1 &&
+      rootCards.isNotEmpty &&
+      !rootCards.first.isFolder &&
+      rootCards.first.subCards.isEmpty;
+
   Future<void> disposeStaging() async {
     final dir = Directory(stagingDirPath);
     if (await dir.exists()) {
@@ -131,6 +138,7 @@ class CardPackageService {
   static const int maxSupportedFormatVersion = 1;
   static const String fileExtension = '.sacc';
   static const String legacyFileExtension = '.simpleaac.zip';
+  static const String managedImportsFolderId = 'simpleaac.managed.imports.v1';
   static const String appVersion = '1.1.6+16';
   static const String _journalFileName = 'aac_import_journal.json';
 
@@ -508,6 +516,7 @@ class CardPackageService {
         'formatVersion': formatVersion,
         'minImportFormatVersion': 1,
         'packageId': packageId,
+        'packageName': baseLabel,
         'appVersion': appVersion,
         'createdAtUtc': DateTime.now().toUtc().toIso8601String(),
         'rootItemCount': exportedCards.length,
@@ -560,6 +569,7 @@ class CardPackageService {
   static Future<CardPackagePreview> stageAndInspectPackage({
     required File sourceFile,
     required List<AACCard> currentCards,
+    String? displayName,
     ImportDestinationMode destinationMode = ImportDestinationMode.homeRoot,
     String? targetFolderId,
     Future<ByteData?> Function(String assetPath)? assetLoader,
@@ -718,8 +728,14 @@ class CardPackageService {
       final estimatedBytes =
           (manifestRaw['totalUncompressedBytes'] as num?)?.toInt() ?? compressedSize;
 
+      final resolvedName = resolveUserFacingPackageName(
+        manifestPackageName: manifestRaw['packageName']?.toString(),
+        parsedCards: parsedCards,
+        rawFileName: displayName ?? _basename(sourceFile.path),
+      );
+
       return CardPackagePreview(
-        packageName: _basename(sourceFile.path),
+        packageName: resolvedName,
         packageId: pkgId,
         formatVersion: pkgFormatVersion,
         rootItemCount: parsedCards.length,
@@ -921,7 +937,45 @@ class CardPackageService {
       final addedRootIds = <String>[];
       String? createdWrapperFolderId;
 
-      if (destinationMode == ImportDestinationMode.separateFolder) {
+      if (destinationMode == ImportDestinationMode.managedImports) {
+        final existingManaged = _findCardById(managedImportsFolderId, activeCards);
+        if (existingManaged != null && existingManaged.isFolder) {
+          existingManaged.subCards.addAll(cardsToInsert);
+          _addVisibilityEntries(
+            visibleCardIdsByParent,
+            existingManaged.id,
+            cardsToInsert.map((c) => c.id),
+            pendingVisibleAdditions,
+          );
+          addedRootIds.addAll(cardsToInsert.map((c) => c.id));
+        } else {
+          final managedFolder = AACCard(
+            id: managedImportsFolderId,
+            label: 'Imports',
+            labelSinhala: 'ආයාත',
+            labelTamil: 'இறக்குமதிகள்',
+            colorValue: cardsToInsert.first.colorValue,
+            category: cardsToInsert.first.category,
+            type: 'folder',
+            subCards: cardsToInsert,
+          );
+          activeCards.add(managedFolder);
+          _addVisibilityEntries(
+            visibleCardIdsByParent,
+            '__root__',
+            [managedImportsFolderId],
+            pendingVisibleAdditions,
+          );
+          _addVisibilityEntries(
+            visibleCardIdsByParent,
+            managedImportsFolderId,
+            cardsToInsert.map((c) => c.id),
+            pendingVisibleAdditions,
+          );
+          addedRootIds.add(managedImportsFolderId);
+          createdWrapperFolderId = managedImportsFolderId;
+        }
+      } else if (destinationMode == ImportDestinationMode.separateFolder) {
         final wrapperId = _nextSafeLocalId(existingIds);
         final wrapperLabel = (separateFolderName != null &&
                 separateFolderName.trim().isNotEmpty)
@@ -1536,11 +1590,64 @@ class CardPackageService {
     return null;
   }
 
+  static String resolveUserFacingPackageName({
+    String? manifestPackageName,
+    required List<AACCard> parsedCards,
+    required String rawFileName,
+  }) {
+    final fromManifest = manifestPackageName?.trim();
+    if (fromManifest != null &&
+        fromManifest.isNotEmpty &&
+        !_isInternalStagingName(fromManifest)) {
+      return fromManifest;
+    }
+    if (parsedCards.length == 1 && parsedCards.first.label.trim().isNotEmpty) {
+      return parsedCards.first.label.trim();
+    }
+    return sanitizeUserFacingPackageName(rawFileName);
+  }
+
+  static bool _isInternalStagingName(String raw) {
+    final base = raw
+        .replaceAll('\\', '/')
+        .split('/')
+        .last
+        .replaceAll(RegExp(r'\.(sacc|simpleaac\.zip|zip)$', caseSensitive: false), '')
+        .trim()
+        .toLowerCase();
+    return RegExp(r'^nearby[_ ]pkg[_ ]\d+$').hasMatch(base) ||
+        RegExp(r'^import[_ ][0-9a-f-]{8,}$').hasMatch(base) ||
+        RegExp(r'^picked[_ ]pkg[_ ]\d+$').hasMatch(base) ||
+        RegExp(r'^doc-\d{8}-wa\d+$').hasMatch(base) ||
+        base == 'shared_package';
+  }
+
+  static String sanitizeUserFacingPackageName(String raw) {
+    if (_isInternalStagingName(raw)) {
+      return 'Imported Cards';
+    }
+    final cleaned = raw
+        .replaceAll('\\', '/')
+        .split('/')
+        .last
+        .replaceAll(RegExp(r'\.(sacc|simpleaac\.zip|zip)$', caseSensitive: false), '')
+        .replaceAll('_', ' ')
+        .trim();
+    return cleaned.isEmpty ? 'Imported Cards' : cleaned;
+  }
+
   static List<AACCard> _resolveDestinationScope(
     List<AACCard> currentCards, {
     required ImportDestinationMode destinationMode,
     String? targetFolderId,
   }) {
+    if (destinationMode == ImportDestinationMode.managedImports) {
+      final managed = _findCardById(managedImportsFolderId, currentCards);
+      if (managed != null && managed.isFolder) {
+        return managed.subCards;
+      }
+      return const [];
+    }
     if (destinationMode == ImportDestinationMode.existingFolder &&
         targetFolderId != null) {
       final folder = _findCardById(targetFolderId, currentCards);

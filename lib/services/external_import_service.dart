@@ -207,6 +207,7 @@ class ExternalImportService {
         final preview = await CardPackageService.stageAndInspectPackage(
           sourceFile: stagedFile,
           currentCards: currentCards,
+          displayName: displayName,
           cancellationToken: cancellationToken,
         );
         return ExternalImportInspection(
