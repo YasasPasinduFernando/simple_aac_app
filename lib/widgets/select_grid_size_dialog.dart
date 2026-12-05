@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/aac_card_model.dart';
+import 'dialog_scrollbar.dart';
 import 'preview/grid_density_preview.dart';
 
 /// Advanced Responsive Grid Size Dialog supporting 1–30 customizable grid columns.
@@ -34,6 +35,7 @@ class _SelectGridSizeDialogState extends State<SelectGridSizeDialog> {
   late int _tempColumns;
   late TextEditingController _textController;
   late FocusNode _focusNode;
+  late final ScrollController _scrollController;
 
   @override
   void initState() {
@@ -41,12 +43,14 @@ class _SelectGridSizeDialogState extends State<SelectGridSizeDialog> {
     _tempColumns = widget.currentColumns.clamp(1, 30);
     _textController = TextEditingController(text: _tempColumns.toString());
     _focusNode = FocusNode();
+    _scrollController = ScrollController();
   }
 
   @override
   void dispose() {
     _textController.dispose();
     _focusNode.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -122,17 +126,34 @@ class _SelectGridSizeDialogState extends State<SelectGridSizeDialog> {
     final isDark = widget.isDarkMode;
     final dialogBg = isDark ? const Color(0xFF0F172A) : Colors.white;
     const primaryBlue = Color(0xFF0284C7);
+    final mq = MediaQuery.of(context);
+    final isTight = mq.size.height - mq.viewInsets.bottom < 480;
 
     return Dialog(
       backgroundColor: dialogBg,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-          child: SingleChildScrollView(
-            child: Column(
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: 18,
+        vertical: isTight ? 8 : 24,
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 440,
+              maxHeight: constraints.maxHeight,
+            ),
+            child: DialogScrollbar(
+              controller: _scrollController,
+              child: SingleChildScrollView(
+                controller: _scrollController,
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  isTight ? 14 : 20,
+                  20,
+                  isTight ? 12 : 16,
+                ),
+                child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -228,14 +249,17 @@ class _SelectGridSizeDialogState extends State<SelectGridSizeDialog> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Columns per row',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: isDark ? Colors.white : const Color(0xFF1E293B),
+                    Expanded(
+                      child: Text(
+                        'Columns per row',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: isDark ? Colors.white : const Color(0xFF1E293B),
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Container(
                       height: 38,
                       decoration: BoxDecoration(
@@ -538,8 +562,10 @@ class _SelectGridSizeDialogState extends State<SelectGridSizeDialog> {
                 ),
               ],
             ),
-          ),
-        ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
