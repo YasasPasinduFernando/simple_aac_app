@@ -178,14 +178,15 @@ class _SharePackageDialogState extends State<SharePackageDialog> {
     if (res == null || _isActionBusy) return;
     setState(() => _isActionBusy = true);
     try {
-      final bytes = await res.packageFile.readAsBytes();
       final fileName = res.packageFile.path.split('/').last;
-      String? savedPath =
-          await BackupService.saveBytesToDownloads(fileName, bytes);
+      String? savedPath = await BackupService.saveFileToDownloads(
+        res.packageFile.path,
+        fileName,
+      );
       if (savedPath == null) {
         final docs = await getApplicationDocumentsDirectory();
         final fallback = File('${docs.path}/$fileName');
-        await fallback.writeAsBytes(bytes, flush: true);
+        await res.packageFile.copy(fallback.path);
         savedPath = fallback.path;
       }
       if (!mounted) return;

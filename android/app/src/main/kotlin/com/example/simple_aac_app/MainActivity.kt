@@ -184,7 +184,32 @@ class MainActivity : FlutterActivity() {
         getOrCreateExternalImportHandler().attachChannel(extChannel)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
-                if (call.method == "saveToDownloads") {
+                if (call.method == "saveFileToDownloads") {
+                    val filePath = call.argument<String>("filePath")
+                    val rawName = call.argument<String>("fileName") ?: "aac_backup.zip"
+                    if (filePath.isNullOrBlank()) {
+                        result.error("INVALID_PATH", "Missing source file path", null)
+                        return@setMethodCallHandler
+                    }
+                    val srcFile = File(filePath)
+                    if (!isPermittedAppOwnedFile(srcFile)) {
+                        result.error("FORBIDDEN_PATH", "Source file must be app-owned", null)
+                        return@setMethodCallHandler
+                    }
+                    if (!srcFile.exists() || !srcFile.isFile || srcFile.length() <= 0L) {
+                        result.error("FILE_MISSING", "Source file is missing or empty", null)
+                        return@setMethodCallHandler
+                    }
+                    val safeName = sanitizeDownloadFileName(rawName)
+                    driveIoExecutor.execute {
+                        try {
+                            val savedPath = saveFileToDownloads(srcFile, safeName)
+                            mainHandler.post { result.success(savedPath) }
+                        } catch (e: Exception) {
+                            mainHandler.post { result.error("SAVE_FAILED", e.message, null) }
+                        }
+                    }
+                } else if (call.method == "saveToDownloads") {
                     val fileName = call.argument<String>("fileName") ?: "aac_backup.zip"
                     val bytes = call.argument<ByteArray>("bytes")
                     if (bytes == null) {
@@ -752,6 +777,99 @@ class MainActivity : FlutterActivity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         startActivity(chooser)
+    }
+
+    private fun isPermittedAppOwnedFile(file: File): Boolean {
+        return try {
+            val target = file.canonicalPath
+            val allowedRoots = listOfNotNull(
+                applicationContext.filesDir?.canonicalPath,
+                applicationContext.cacheDir?.canonicalPath,
+                applicationContext.applicationInfo?.dataDir?.let { File(it).canonicalPath }
+            )
+            allowedRoots.any { root ->
+                target == root || target.startsWith("$root${File.separator}")
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun sanitizeDownloadFileName(raw: String): String {
+        val base = raw.replace('\\', '/').substringAfterLast('/').trim()
+        val cleaned = base.replace(Regex("[\\x00-\\x1F:*?\"<>|]"), "_")
+            .replace("..", "_")
+            .trim()
+        return if (cleaned.isEmpty()) "aac_backup.zip" else cleaned
+    }
+
+    private fun saveFileToDownloads(srcFile: File, fileName: String): String {
+        val buffer = ByteArray(64 * 1024)
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resolver = applicationContext.contentResolver
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                put(MediaStore.MediaColumns.MIME_TYPE, "application/zip")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw Exception("Failed to create MediaStore entry")
+            try {
+                resolver.openOutputStream(uri)?.use { out ->
+                    FileInputStream(srcFile).use { input ->
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            out.write(buffer, 0, read)
+                        }
+                        out.flush()
+                    }
+                } ?: throw Exception("Failed to open output stream")
+                val publishValues = ContentValues().apply {
+                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                }
+                resolver.update(uri, publishValues, null, null)
+                uri.toString()
+            } catch (e: Exception) {
+                try {
+                    resolver.delete(uri, null, null)
+                } catch (_: Exception) {}
+                throw e
+            }
+        } else {
+            val downloadsDir =
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            if (!downloadsDir.exists()) {
+                downloadsDir.mkdirs()
+            }
+            val destFile = File(downloadsDir, fileName)
+            val tmpFile = File(downloadsDir, "$fileName.tmp.${System.currentTimeMillis()}")
+            try {
+                FileOutputStream(tmpFile).use { out ->
+                    FileInputStream(srcFile).use { input ->
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            out.write(buffer, 0, read)
+                        }
+                        out.flush()
+                    }
+                }
+                if (destFile.exists()) {
+                    destFile.delete()
+                }
+                if (!tmpFile.renameTo(destFile)) {
+                    throw Exception("Failed to finalize Downloads file")
+                }
+                destFile.absolutePath
+            } catch (e: Exception) {
+                try {
+                    if (tmpFile.exists()) tmpFile.delete()
+                } catch (_: Exception) {}
+                throw e
+            }
+        }
     }
 
     private fun saveToDownloads(fileName: String, bytes: ByteArray): String {
