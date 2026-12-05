@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simple_aac_app/models/aac_card_model.dart';
+import 'package:simple_aac_app/pages/google_drive_backup_page.dart';
 import 'package:simple_aac_app/services/card_package_service.dart';
 import 'package:simple_aac_app/widgets/add_category_dialog.dart';
 import 'package:simple_aac_app/widgets/color_vision_dialog.dart';
 import 'package:simple_aac_app/widgets/dialog_scrollbar.dart';
 import 'package:simple_aac_app/widgets/import_package_dialog.dart';
+import 'package:simple_aac_app/widgets/personalize_setup_dialog.dart';
 import 'package:simple_aac_app/widgets/professional_color_picker_dialog.dart';
 import 'package:simple_aac_app/widgets/select_category_dialog.dart';
 import 'package:simple_aac_app/widgets/select_grid_size_dialog.dart';
@@ -510,6 +513,123 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(SingleChildScrollView), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('GoogleDriveBackupPage, PersonalizeSetupDialog & ResponsiveScrollDialog', () {
+    testWidgets('GoogleDriveBackupPage renders DialogScrollbar on 640x360 landscape',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(640, 360);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(useMaterial3: true),
+          home: GoogleDriveBackupPage(
+            language: 'en',
+            cardCount: 10,
+            folderCount: 2,
+            onBuildBackupZipFile: () async => null,
+            onApplyFullRestoreFile: (_) async {},
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.byType(DialogScrollbar), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('PersonalizeSetupDialog renders DialogScrollbar on 640x360 landscape',
+        (tester) async {
+      tester.view.physicalSize = const Size(640, 360);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: PersonalizeSetupDialog(
+              initialLanguage: 'en',
+              initialAppBarColor: Color(0xFF0277BD),
+              initialBoardColor: Color(0xFFFFFFFF),
+              isFirstLaunch: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DialogScrollbar), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'ResponsiveScrollDialog shows DialogScrollbar, reaches actions on 640x360 landscape, and disposes cleanly',
+        (tester) async {
+      tester.view.physicalSize = const Size(640, 360);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      var applied = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: ElevatedButton(
+                  onPressed: () {
+                    showDialog<void>(
+                      context: context,
+                      builder: (_) => ResponsiveScrollDialog(
+                        title: const Text('Export Backup'),
+                        content: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (var i = 0; i < 8; i++)
+                              ListTile(title: Text('Option $i')),
+                          ],
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(context),
+                            child: const Text('Cancel'),
+                          ),
+                          FilledButton(
+                            onPressed: () {
+                              applied = true;
+                              Navigator.pop(context);
+                            },
+                            child: const Text('Apply'),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DialogScrollbar), findsOneWidget);
+      final applyBtn = find.text('Apply');
+      await tester.ensureVisible(applyBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(applyBtn);
+      await tester.pumpAndSettle();
+
+      expect(applied, isTrue);
+      expect(find.byType(ResponsiveScrollDialog), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });

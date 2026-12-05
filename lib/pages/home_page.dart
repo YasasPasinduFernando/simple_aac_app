@@ -55,6 +55,7 @@ import '../widgets/edit_mode_bar.dart';
 import '../widgets/home_app_bar.dart';
 import '../widgets/home_drawer.dart';
 import '../widgets/landscape_menu.dart';
+import '../widgets/dialog_scrollbar.dart';
 import '../widgets/styled_dialog_header.dart';
 import '../widgets/tts_bar.dart';
 import '../widgets/visible_cards_dialog.dart';
@@ -1702,44 +1703,40 @@ class _HomePageState extends State<HomePage> {
           Navigator.pop(context);
         }
 
-        return AlertDialog(
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+        return ResponsiveScrollDialog(
           title: const StyledDialogHeader(
             icon: Icons.translate_rounded,
             title: 'Select Language',
             subtitle: 'Board & voice output language',
           ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DialogOptionTile(
-                  icon: Icons.language_rounded,
-                  badgeText: 'EN',
-                  title: 'English',
-                  subtitle: 'English labels & speech',
-                  selected: currentLanguage == 'en',
-                  onTap: () => selectLang('en'),
-                ),
-                DialogOptionTile(
-                  icon: Icons.translate_rounded,
-                  badgeText: 'සි',
-                  title: '\u0dc3\u0dd2\u0d82\u0dc4\u0dbd (Sinhala)',
-                  subtitle: 'සිංහල පුවරු සහ කථනය',
-                  selected: currentLanguage == 'si',
-                  onTap: () => selectLang('si'),
-                ),
-                DialogOptionTile(
-                  icon: Icons.g_translate_rounded,
-                  badgeText: 'த',
-                  title: '\u0ba4\u0bae\u0bbf\u0bb4\u0bcd (Tamil)',
-                  subtitle: 'தமிழ் பலகை மற்றும் பேச்சு',
-                  selected: currentLanguage == 'ta',
-                  onTap: () => selectLang('ta'),
-                ),
-              ],
-            ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DialogOptionTile(
+                icon: Icons.language_rounded,
+                badgeText: 'EN',
+                title: 'English',
+                subtitle: 'English labels & speech',
+                selected: currentLanguage == 'en',
+                onTap: () => selectLang('en'),
+              ),
+              DialogOptionTile(
+                icon: Icons.translate_rounded,
+                badgeText: 'සි',
+                title: '\u0dc3\u0dd2\u0d82\u0dc4\u0dbd (Sinhala)',
+                subtitle: 'සිංහල පුවරු සහ කථනය',
+                selected: currentLanguage == 'si',
+                onTap: () => selectLang('si'),
+              ),
+              DialogOptionTile(
+                icon: Icons.g_translate_rounded,
+                badgeText: 'த',
+                title: '\u0ba4\u0bae\u0bbf\u0bb4\u0bcd (Tamil)',
+                subtitle: 'தமிழ் பலகை மற்றும் பேச்சு',
+                selected: currentLanguage == 'ta',
+                onTap: () => selectLang('ta'),
+              ),
+            ],
           ),
           actions: [
             TextButton(
@@ -1802,70 +1799,63 @@ class _HomePageState extends State<HomePage> {
               ('ta', 'Tamil (தமிழ்)', 'ta-IN'),
             ];
 
-            return AlertDialog(
-              insetPadding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 20,
-              ),
+            return ResponsiveScrollDialog(
               title: const StyledDialogHeader(
                 icon: Icons.record_voice_over_rounded,
                 title: 'Offline Speech Test',
                 subtitle: 'Test voice output & verify offline speech engine',
               ),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (report?.defaultEngine != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Text(
-                          'Engine: ${report!.defaultEngine}',
-                          style: Theme.of(dialogContext).textTheme.bodySmall,
-                        ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (report?.defaultEngine != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        'Engine: ${report!.defaultEngine}',
+                        style: Theme.of(dialogContext).textTheme.bodySmall,
                       ),
-                    for (final (code, name, locale) in languages)
-                      Builder(
-                        builder: (_) {
-                          final status = report?.languages[code];
-                          final offlineReady = status?.hasOfflineVoice ?? false;
-                          final available =
-                              status?.isLanguageAvailable ?? false;
-                          final sub = status == null
-                              ? 'Checking device speech engine...'
-                              : (offlineReady
-                                  ? 'Offline voice ready ($locale)'
-                                  : (available
-                                      ? 'Voice ready ($locale, uses device fallback)'
-                                      : 'Language pack not installed ($locale)'));
-                          return DialogOptionTile(
-                            icon: offlineReady || available
-                                ? Icons.volume_up_rounded
-                                : Icons.download_for_offline_outlined,
-                            title: name,
-                            subtitle: sub,
-                            selected: offlineReady || available,
-                            onTap: () => unawaited(
-                              SpeechEngine.instance.speak(
-                                switch (code) {
-                                  'si' => 'ආයුබෝවන්! මට water ඕනේ.',
-                                  'ta' => 'வணக்கம்! எனக்கு water வேண்டும்.',
-                                  _ => 'Hello! Ready to speak.',
-                                },
-                                preferredLanguage: code,
-                              ),
+                    ),
+                  for (final (code, name, locale) in languages)
+                    Builder(
+                      builder: (_) {
+                        final status = report?.languages[code];
+                        final offlineReady = status?.hasOfflineVoice ?? false;
+                        final available = status?.isLanguageAvailable ?? false;
+                        final sub = status == null
+                            ? 'Checking device speech engine...'
+                            : (offlineReady
+                                ? 'Offline voice ready ($locale)'
+                                : (available
+                                    ? 'Voice ready ($locale, uses device fallback)'
+                                    : 'Language pack not installed ($locale)'));
+                        return DialogOptionTile(
+                          icon: offlineReady || available
+                              ? Icons.volume_up_rounded
+                              : Icons.download_for_offline_outlined,
+                          title: name,
+                          subtitle: sub,
+                          selected: offlineReady || available,
+                          onTap: () => unawaited(
+                            SpeechEngine.instance.speak(
+                              switch (code) {
+                                'si' => 'ආයුබෝවන්! මට water ඕනේ.',
+                                'ta' => 'வணக்கம்! எனக்கு water வேண்டும்.',
+                                _ => 'Hello! Ready to speak.',
+                              },
+                              preferredLanguage: code,
                             ),
-                          );
-                        },
-                      ),
-                    if (probing)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 8),
-                        child: LinearProgressIndicator(),
-                      ),
-                  ],
-                ),
+                          ),
+                        );
+                      },
+                    ),
+                  if (probing)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: LinearProgressIndicator(),
+                    ),
+                ],
               ),
               actions: [
                 if ((report?.missingLanguages ?? const []).isNotEmpty)
@@ -3189,34 +3179,30 @@ class _HomePageState extends State<HomePage> {
           Navigator.pop(context);
         }
 
-        return AlertDialog(
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+        return ResponsiveScrollDialog(
           title: const StyledDialogHeader(
             icon: Icons.screen_rotation_rounded,
             title: 'Screen Orientation',
             subtitle: 'Choose preferred layout direction',
           ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DialogOptionTile(
-                  icon: Icons.stay_current_portrait_rounded,
-                  title: 'Portrait',
-                  subtitle: 'Tall card grid with top toolbar',
-                  selected: orientationMode != 'landscape',
-                  onTap: () => selectOrientation('portrait'),
-                ),
-                DialogOptionTile(
-                  icon: Icons.stay_current_landscape_rounded,
-                  title: 'Landscape',
-                  subtitle: 'Wide card grid with side rail',
-                  selected: orientationMode == 'landscape',
-                  onTap: () => selectOrientation('landscape'),
-                ),
-              ],
-            ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DialogOptionTile(
+                icon: Icons.stay_current_portrait_rounded,
+                title: 'Portrait',
+                subtitle: 'Tall card grid with top toolbar',
+                selected: orientationMode != 'landscape',
+                onTap: () => selectOrientation('portrait'),
+              ),
+              DialogOptionTile(
+                icon: Icons.stay_current_landscape_rounded,
+                title: 'Landscape',
+                subtitle: 'Wide card grid with side rail',
+                selected: orientationMode == 'landscape',
+                onTap: () => selectOrientation('landscape'),
+              ),
+            ],
           ),
           actions: [
             TextButton(
@@ -3318,18 +3304,15 @@ class _HomePageState extends State<HomePage> {
       builder: (context) => StatefulBuilder(
         builder: (context, setLocalState) {
           final colorScheme = Theme.of(context).colorScheme;
-          return AlertDialog(
-            insetPadding:
-                const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+          return ResponsiveScrollDialog(
             title: const StyledDialogHeader(
               icon: Icons.text_increase_rounded,
               title: 'TTS Bar Settings',
               subtitle: 'Configure size, Delete & Clear action buttons',
             ),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
                   LivePreviewPanel(
                     title: 'LIVE PREVIEW',
                     icon: Icons.record_voice_over_rounded,
@@ -3448,7 +3431,6 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ],
               ),
-            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
@@ -3568,19 +3550,16 @@ class _HomePageState extends State<HomePage> {
               ? Color(_cardTextColor)
               : (isDark ? Colors.white : const Color(0xFF111827));
 
-          return AlertDialog(
-            insetPadding:
-                const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+          return ResponsiveScrollDialog(
             title: const StyledDialogHeader(
               icon: Icons.format_size_rounded,
               title: 'Card Text Size',
               subtitle: 'Scale card label text size',
             ),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                   Container(
                     height: 104,
                     padding: const EdgeInsets.symmetric(
@@ -3707,7 +3686,6 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ],
               ),
-            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
@@ -3821,56 +3799,53 @@ class _HomePageState extends State<HomePage> {
     }
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      builder: (context) => ResponsiveScrollDialog(
         title: const StyledDialogHeader(
           icon: Icons.backup_rounded,
           title: 'Export Backup',
           subtitle: 'Save cards, photos & voices cleanly',
         ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DialogOptionTile(
+              icon: Icons.folder_rounded,
+              title: 'App Folder',
+              subtitle: 'Save locally inside app storage',
+              onTap: () async {
+                Navigator.pop(context);
+                await _backupToAppDocsZip();
+              },
+            ),
+            DialogOptionTile(
+              icon: Icons.download_rounded,
+              title: 'Downloads',
+              subtitle: 'Save Simple AAC backup (.zip) to Downloads',
+              onTap: () async {
+                Navigator.pop(context);
+                await _backupToDownloads();
+              },
+            ),
+            DialogOptionTile(
+              icon: Icons.share_rounded,
+              title: 'Share Backup',
+              subtitle: 'Send zip via messaging or Drive',
+              onTap: () async {
+                Navigator.pop(context);
+                await _backupAndShare();
+              },
+            ),
+            if (NearbySharingService.isSupportedPlatform)
               DialogOptionTile(
-                icon: Icons.folder_rounded,
-                title: 'App Folder',
-                subtitle: 'Save locally inside app storage',
+                icon: Icons.wifi_tethering_rounded,
+                title: 'Share Nearby',
+                subtitle: 'Send directly to another phone offline',
                 onTap: () async {
                   Navigator.pop(context);
-                  await _backupToAppDocsZip();
+                  await _backupAndShareNearby();
                 },
               ),
-              DialogOptionTile(
-                icon: Icons.download_rounded,
-                title: 'Downloads',
-                subtitle: 'Save Simple AAC backup (.zip) to Downloads',
-                onTap: () async {
-                  Navigator.pop(context);
-                  await _backupToDownloads();
-                },
-              ),
-              DialogOptionTile(
-                icon: Icons.share_rounded,
-                title: 'Share Backup',
-                subtitle: 'Send zip via messaging or Drive',
-                onTap: () async {
-                  Navigator.pop(context);
-                  await _backupAndShare();
-                },
-              ),
-              if (NearbySharingService.isSupportedPlatform)
-                DialogOptionTile(
-                  icon: Icons.wifi_tethering_rounded,
-                  title: 'Share Nearby',
-                  subtitle: 'Send directly to another phone offline',
-                  onTap: () async {
-                    Navigator.pop(context);
-                    await _backupAndShareNearby();
-                  },
-                ),
-            ],
-          ),
+          ],
         ),
         actions: [
           TextButton(
@@ -3900,47 +3875,44 @@ class _HomePageState extends State<HomePage> {
     if (!mounted) return;
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      builder: (context) => ResponsiveScrollDialog(
         title: const StyledDialogHeader(
           icon: Icons.restore_page_rounded,
           title: 'Import Restore',
           subtitle: 'Restore board & media from zip',
         ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DialogOptionTile(
+              icon: Icons.folder_rounded,
+              title: 'App Folder',
+              subtitle: 'Restore from saved local zip',
+              onTap: () async {
+                Navigator.pop(context);
+                await _restoreFromAppDocsZip();
+              },
+            ),
+            DialogOptionTile(
+              icon: Icons.file_open_rounded,
+              title: 'Pick Backup File',
+              subtitle: 'Browse zip file from device',
+              onTap: () async {
+                Navigator.pop(context);
+                await _restoreFromPickedFile();
+              },
+            ),
+            if (hasSafetySnapshot)
               DialogOptionTile(
-                icon: Icons.folder_rounded,
-                title: 'App Folder',
-                subtitle: 'Restore from saved local zip',
+                icon: Icons.health_and_safety_rounded,
+                title: 'Pre-Restore Safety Snapshot',
+                subtitle: 'Recover board saved before last restore',
                 onTap: () async {
                   Navigator.pop(context);
-                  await _restoreFromAppDocsZip();
+                  await _restoreFromSafetySnapshot();
                 },
               ),
-              DialogOptionTile(
-                icon: Icons.file_open_rounded,
-                title: 'Pick Backup File',
-                subtitle: 'Browse zip file from device',
-                onTap: () async {
-                  Navigator.pop(context);
-                  await _restoreFromPickedFile();
-                },
-              ),
-              if (hasSafetySnapshot)
-                DialogOptionTile(
-                  icon: Icons.health_and_safety_rounded,
-                  title: 'Pre-Restore Safety Snapshot',
-                  subtitle: 'Recover board saved before last restore',
-                  onTap: () async {
-                    Navigator.pop(context);
-                    await _restoreFromSafetySnapshot();
-                  },
-                ),
-            ],
-          ),
+          ],
         ),
         actions: [
           TextButton(

@@ -423,10 +423,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify Live Preview is present inside open dialog
-      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.byType(Dialog), findsOneWidget);
       expect(
         find.descendant(
-          of: find.byType(AlertDialog),
+          of: find.byType(Dialog),
           matching: find.text('TTS Bar Settings'),
         ),
         findsOneWidget,
@@ -452,7 +452,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.descendant(
-          of: find.byType(AlertDialog),
+          of: find.byType(Dialog),
           matching: find.text('TTS Bar Settings'),
         ),
         findsOneWidget,
@@ -462,7 +462,7 @@ void main() {
       // Apply button persists and dismisses dialog (drawer remains open underneath)
       await tester.tap(find.text('Apply'));
       await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(Dialog), findsNothing);
       expect(find.byType(HomeDrawer), findsOneWidget);
     });
 

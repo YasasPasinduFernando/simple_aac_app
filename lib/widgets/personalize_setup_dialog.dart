@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'dialog_scrollbar.dart';
 
 /// Result returned from the PersonalizeSetupDialog.
 class PersonalizeSetupResult {
@@ -95,10 +96,12 @@ class _PersonalizeSetupDialogState extends State<PersonalizeSetupDialog> {
   late String _selectedLanguage;
   late Color _selectedAppBarColor;
   late Color _selectedBoardColor;
+  late final ScrollController _scrollController;
 
   @override
   void initState() {
     super.initState();
+    _scrollController = ScrollController();
     _selectedLanguage = ['en', 'si', 'ta'].contains(widget.initialLanguage)
         ? widget.initialLanguage
         : 'en';
@@ -116,6 +119,12 @@ class _PersonalizeSetupDialogState extends State<PersonalizeSetupDialog> {
           orElse: () => PersonalizeSetupDialog.boardBackgroundOptions.first,
         )
         .color;
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   void _handleUseDefaults() {
@@ -163,28 +172,32 @@ class _PersonalizeSetupDialogState extends State<PersonalizeSetupDialog> {
           ),
           child: SafeArea(
             top: false,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildDragHandle(),
-                  const SizedBox(height: 10),
-                  _buildHeader(),
-                  const SizedBox(height: 18),
-                  _buildLanguageSection(),
-                  const SizedBox(height: 20),
-                  _buildAppBarColorSection(),
-                  const SizedBox(height: 20),
-                  _buildBoardBackgroundSection(),
-                  const SizedBox(height: 20),
-                  _buildLivePreviewSection(),
-                  const SizedBox(height: 22),
-                  _buildFooterActions(),
-                  const SizedBox(height: 10),
-                  _buildSettingsHint(),
-                ],
+            child: DialogScrollbar(
+              controller: _scrollController,
+              child: SingleChildScrollView(
+                controller: _scrollController,
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildDragHandle(),
+                    const SizedBox(height: 10),
+                    _buildHeader(),
+                    const SizedBox(height: 18),
+                    _buildLanguageSection(),
+                    const SizedBox(height: 20),
+                    _buildAppBarColorSection(),
+                    const SizedBox(height: 20),
+                    _buildBoardBackgroundSection(),
+                    const SizedBox(height: 20),
+                    _buildLivePreviewSection(),
+                    const SizedBox(height: 22),
+                    _buildFooterActions(),
+                    const SizedBox(height: 10),
+                    _buildSettingsHint(),
+                  ],
+                ),
               ),
             ),
           ),

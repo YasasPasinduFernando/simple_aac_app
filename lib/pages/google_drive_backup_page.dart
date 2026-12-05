@@ -8,6 +8,7 @@ import '../services/backup_service.dart';
 import '../services/caregiver_lock_service.dart';
 import '../services/google_drive_backup_service.dart';
 import '../utils/drive_backup_strings.dart';
+import '../widgets/dialog_scrollbar.dart';
 import '../widgets/styled_dialog_header.dart';
 
 /// Dedicated Google Drive Backup settings page using `drive.appdata` (`appDataFolder`).
@@ -48,9 +49,12 @@ class _GoogleDriveBackupPageState extends State<GoogleDriveBackupPage> {
 
   DriveBackupStrings get _s => DriveBackupStrings(widget.language);
 
+  late final ScrollController _scrollController;
+
   @override
   void initState() {
     super.initState();
+    _scrollController = ScrollController();
     _progressSub = GoogleDriveBackupService.progressEvents.listen((event) {
       if (!mounted || !_isBusy) return;
       setState(() {
@@ -63,6 +67,7 @@ class _GoogleDriveBackupPageState extends State<GoogleDriveBackupPage> {
   @override
   void dispose() {
     _progressSub?.cancel();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -462,41 +467,36 @@ class _GoogleDriveBackupPageState extends State<GoogleDriveBackupPage> {
       List<CloudBackupMetadata> backups) {
     return showDialog<CloudBackupMetadata>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      builder: (ctx) => ResponsiveScrollDialog(
+        borderRadius: 20,
+        maxWidth: 420,
         title: StyledDialogHeader(
           icon: Icons.cloud_download_outlined,
           title: _s.chooseBackupTitle,
           subtitle: _connectedEmail,
         ),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420, maxHeight: 340),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: backups.asMap().entries.map((entry) {
-                final idx = entry.key;
-                final b = entry.value;
-                final dateStr = b.modifiedTime != null
-                    ? _formatTimestamp(b.modifiedTime!.toLocal())
-                    : b.name;
-                final details = [
-                  _formatBytes(b.sizeBytes),
-                  if (b.cardCount > 0) '${b.cardCount} cards',
-                  if (idx == 0) 'Latest',
-                ].join(' • ');
-                return DialogOptionTile(
-                  icon: idx == 0
-                      ? Icons.cloud_done_rounded
-                      : Icons.history_rounded,
-                  title: dateStr,
-                  subtitle: details,
-                  onTap: () => Navigator.of(ctx).pop(b),
-                );
-              }).toList(),
-            ),
-          ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: backups.asMap().entries.map((entry) {
+            final idx = entry.key;
+            final b = entry.value;
+            final dateStr = b.modifiedTime != null
+                ? _formatTimestamp(b.modifiedTime!.toLocal())
+                : b.name;
+            final details = [
+              _formatBytes(b.sizeBytes),
+              if (b.cardCount > 0) '${b.cardCount} cards',
+              if (idx == 0) 'Latest',
+            ].join(' • ');
+            return DialogOptionTile(
+              icon: idx == 0
+                  ? Icons.cloud_done_rounded
+                  : Icons.history_rounded,
+              title: dateStr,
+              subtitle: details,
+              onTap: () => Navigator.of(ctx).pop(b),
+            );
+          }).toList(),
         ),
         actions: [
           TextButton(
@@ -575,19 +575,23 @@ class _GoogleDriveBackupPageState extends State<GoogleDriveBackupPage> {
           : Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 580),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _buildStatusCard(colorScheme),
-                      const SizedBox(height: 14),
-                      _buildAccountCard(colorScheme),
-                      const SizedBox(height: 14),
-                      _buildActionsCard(colorScheme),
-                      const SizedBox(height: 14),
-                      _buildPrivacyCard(colorScheme),
-                    ],
+                child: DialogScrollbar(
+                  controller: _scrollController,
+                  child: SingleChildScrollView(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildStatusCard(colorScheme),
+                        const SizedBox(height: 14),
+                        _buildAccountCard(colorScheme),
+                        const SizedBox(height: 14),
+                        _buildActionsCard(colorScheme),
+                        const SizedBox(height: 14),
+                        _buildPrivacyCard(colorScheme),
+                      ],
+                    ),
                   ),
                 ),
               ),
