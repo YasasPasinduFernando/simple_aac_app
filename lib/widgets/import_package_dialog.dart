@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/aac_card_model.dart';
 import '../services/card_package_service.dart';
 import '../utils/nearby_sharing_strings.dart';
+import 'dialog_scrollbar.dart';
 import 'styled_dialog_header.dart';
 
 class ImportPackageDecision {
@@ -73,6 +74,8 @@ class _ImportPackageDialogState extends State<ImportPackageDialog> {
   String _searchQuery = '';
   late final TextEditingController _folderNameController;
   late final TextEditingController _searchController;
+  late final ScrollController _mainScrollController;
+  late final ScrollController _destScrollController;
   late final List<_FolderEntry> _availableFolders;
 
   NearbySharingStrings get _s => NearbySharingStrings(widget.language);
@@ -108,6 +111,8 @@ class _ImportPackageDialogState extends State<ImportPackageDialog> {
       text: defaultName.isEmpty ? 'Imported Cards' : defaultName,
     );
     _searchController = TextEditingController();
+    _mainScrollController = ScrollController();
+    _destScrollController = ScrollController();
 
     if (_destinationMode != ImportDestinationMode.homeRoot) {
       _recalculateDuplicates();
@@ -118,6 +123,8 @@ class _ImportPackageDialogState extends State<ImportPackageDialog> {
   void dispose() {
     _folderNameController.dispose();
     _searchController.dispose();
+    _mainScrollController.dispose();
+    _destScrollController.dispose();
     super.dispose();
   }
 
@@ -211,8 +218,12 @@ class _ImportPackageDialogState extends State<ImportPackageDialog> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final mq = MediaQuery.of(context);
+    final hasKnownHeight = mq.size.height > 0;
+    final isTight =
+        hasKnownHeight && (mq.size.height - mq.viewInsets.bottom < 480);
     if (_isChoosingDestination) {
-      return _buildDestinationPickerDialog(colorScheme);
+      return _buildDestinationPickerDialog(colorScheme, isTight: isTight);
     }
 
     final p = widget.preview;
@@ -220,21 +231,39 @@ class _ImportPackageDialogState extends State<ImportPackageDialog> {
         ? p.rootItemCount
         : _newCount;
 
-    return AlertDialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: StyledDialogHeader(
-        icon: Icons.download_for_offline_rounded,
-        title: 'Import Shared Cards',
-        subtitle: p.packageName,
+    return Dialog(
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: isTight ? 8 : 20,
       ),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 440,
+              maxHeight: constraints.maxHeight,
+            ),
+            child: DialogScrollbar(
+              controller: _mainScrollController,
+              child: SingleChildScrollView(
+                controller: _mainScrollController,
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  isTight ? 14 : 20,
+                  20,
+                  isTight ? 12 : 16,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    StyledDialogHeader(
+                      icon: Icons.download_for_offline_rounded,
+                      title: 'Import Shared Cards',
+                      subtitle: p.packageName,
+                    ),
+                    SizedBox(height: isTight ? 12 : 16),
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -366,35 +395,48 @@ class _ImportPackageDialogState extends State<ImportPackageDialog> {
                   ),
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(null),
-          child: const Text('Cancel'),
-        ),
-        FilledButton.icon(
-          key: const ValueKey('import_pkg_confirm_btn'),
-          icon: const Icon(Icons.check_rounded, size: 18),
-          label: const Text('Import Now'),
-          onPressed: _isRecalculating
-              ? null
-              : () => Navigator.of(context).pop(
-                    ImportPackageDecision(
-                      destinationMode: _destinationMode,
-                      targetFolderId: _selectedFolderId,
-                      separateFolderName: _folderNameController.text.trim(),
-                      duplicatePolicy: _duplicatePolicy,
+                    SizedBox(height: isTight ? 12 : 16),
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.of(context).pop(null),
+                          child: const Text('Cancel'),
+                        ),
+                        FilledButton.icon(
+                          key: const ValueKey('import_pkg_confirm_btn'),
+                          icon: const Icon(Icons.check_rounded, size: 18),
+                          label: const Text('Import Now'),
+                          onPressed: _isRecalculating
+                              ? null
+                              : () => Navigator.of(context).pop(
+                                    ImportPackageDecision(
+                                      destinationMode: _destinationMode,
+                                      targetFolderId: _selectedFolderId,
+                                      separateFolderName:
+                                          _folderNameController.text.trim(),
+                                      duplicatePolicy: _duplicatePolicy,
+                                    ),
+                                  ),
+                        ),
+                      ],
                     ),
-                  ),
-        ),
-      ],
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
-  Widget _buildDestinationPickerDialog(ColorScheme colorScheme) {
+  Widget _buildDestinationPickerDialog(
+    ColorScheme colorScheme, {
+    required bool isTight,
+  }) {
     final query = _searchQuery.trim().toLowerCase();
     final filteredFolders = query.isEmpty
         ? _availableFolders
@@ -404,120 +446,100 @@ class _ImportPackageDialogState extends State<ImportPackageDialog> {
                 f.breadcrumb.toLowerCase().contains(query))
             .toList();
 
-    return AlertDialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: StyledDialogHeader(
-        icon: Icons.folder_open_rounded,
-        title: _s.chooseDestinationTitle,
-        subtitle: _s.chooseDestinationSubtitle,
-      ),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440, maxHeight: 460),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_availableFolders.isNotEmpty) ...[
-              TextField(
-                key: const ValueKey('import_pkg_folder_search'),
-                controller: _searchController,
-                decoration: InputDecoration(
-                  isDense: true,
-                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                  hintText: _s.searchFoldersHint,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                onChanged: (v) => setState(() => _searchQuery = v),
-              ),
-              const SizedBox(height: 10),
-            ],
-            Flexible(
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (widget.preview.isSingleStandaloneCard) ...[
-                      _DestinationOptionCard(
-                        icon: Icons.folder_special_rounded,
-                        title: _importsTitle(),
-                        subtitle: _importsSubtitle(),
-                        selected: _destinationMode ==
-                            ImportDestinationMode.managedImports,
-                        onTap: () => setState(() {
-                          _destinationMode =
-                              ImportDestinationMode.managedImports;
-                        }),
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                    _DestinationOptionCard(
-                      icon: Icons.home_rounded,
-                      title: 'Home',
-                      subtitle: 'Main communication board',
-                      selected:
-                          _destinationMode == ImportDestinationMode.homeRoot,
-                      onTap: () => setState(() {
-                        _destinationMode = ImportDestinationMode.homeRoot;
-                      }),
-                    ),
-                    const SizedBox(height: 8),
-                    _DestinationOptionCard(
-                      icon: Icons.create_new_folder_rounded,
-                      title: 'Separate Imported Folder',
-                      subtitle: 'Create a new folder on Home',
-                      selected: _destinationMode ==
-                          ImportDestinationMode.separateFolder,
-                      onTap: () => setState(() {
-                        _destinationMode =
-                            ImportDestinationMode.separateFolder;
-                      }),
-                    ),
-                    if (_destinationMode ==
-                        ImportDestinationMode.separateFolder) ...[
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _folderNameController,
-                        decoration: InputDecoration(
-                          isDense: true,
-                          labelText: 'New folder name',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (filteredFolders.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      ...filteredFolders.map(
-                        (entry) => Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: _DestinationOptionCard(
-                            icon: Icons.folder_rounded,
-                            title: entry.folder.getLabel(widget.language),
-                            subtitle: entry.breadcrumb,
-                            selected: _destinationMode ==
-                                    ImportDestinationMode.existingFolder &&
-                                _selectedFolderId == entry.folder.id,
-                            onTap: () => setState(() {
-                              _destinationMode =
-                                  ImportDestinationMode.existingFolder;
-                              _selectedFolderId = entry.folder.id;
-                            }),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+    final headerWidget = StyledDialogHeader(
+      icon: Icons.folder_open_rounded,
+      title: _s.chooseDestinationTitle,
+      subtitle: _s.chooseDestinationSubtitle,
+    );
+
+    final searchWidget = _availableFolders.isNotEmpty
+        ? TextField(
+            key: const ValueKey('import_pkg_folder_search'),
+            controller: _searchController,
+            decoration: InputDecoration(
+              isDense: true,
+              prefixIcon: const Icon(Icons.search_rounded, size: 20),
+              hintText: _s.searchFoldersHint,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
               ),
             ),
-          ],
+            onChanged: (v) => setState(() => _searchQuery = v),
+          )
+        : null;
+
+    final optionsWidgets = <Widget>[
+      if (widget.preview.isSingleStandaloneCard) ...[
+        _DestinationOptionCard(
+          icon: Icons.folder_special_rounded,
+          title: _importsTitle(),
+          subtitle: _importsSubtitle(),
+          selected: _destinationMode == ImportDestinationMode.managedImports,
+          onTap: () => setState(() {
+            _destinationMode = ImportDestinationMode.managedImports;
+          }),
         ),
+        const SizedBox(height: 8),
+      ],
+      _DestinationOptionCard(
+        icon: Icons.home_rounded,
+        title: 'Home',
+        subtitle: 'Main communication board',
+        selected: _destinationMode == ImportDestinationMode.homeRoot,
+        onTap: () => setState(() {
+          _destinationMode = ImportDestinationMode.homeRoot;
+        }),
       ),
-      actions: [
+      const SizedBox(height: 8),
+      _DestinationOptionCard(
+        icon: Icons.create_new_folder_rounded,
+        title: 'Separate Imported Folder',
+        subtitle: 'Create a new folder on Home',
+        selected: _destinationMode == ImportDestinationMode.separateFolder,
+        onTap: () => setState(() {
+          _destinationMode = ImportDestinationMode.separateFolder;
+        }),
+      ),
+      if (_destinationMode == ImportDestinationMode.separateFolder) ...[
+        const SizedBox(height: 8),
+        TextField(
+          controller: _folderNameController,
+          decoration: InputDecoration(
+            isDense: true,
+            labelText: 'New folder name',
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        ),
+      ],
+      if (filteredFolders.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        ...filteredFolders.map(
+          (entry) => Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _DestinationOptionCard(
+              icon: Icons.folder_rounded,
+              title: entry.folder.getLabel(widget.language),
+              subtitle: entry.breadcrumb,
+              selected:
+                  _destinationMode == ImportDestinationMode.existingFolder &&
+                      _selectedFolderId == entry.folder.id,
+              onTap: () => setState(() {
+                _destinationMode = ImportDestinationMode.existingFolder;
+                _selectedFolderId = entry.folder.id;
+              }),
+            ),
+          ),
+        ),
+      ],
+    ];
+
+    final actionsWidget = Wrap(
+      alignment: WrapAlignment.end,
+      spacing: 8,
+      runSpacing: 8,
+      children: [
         TextButton(
           onPressed: () => setState(() => _isChoosingDestination = false),
           child: Text(_s.back),
@@ -531,6 +553,77 @@ class _ImportPackageDialogState extends State<ImportPackageDialog> {
           child: Text(_s.useSelectedDestination),
         ),
       ],
+    );
+
+    return Dialog(
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: isTight ? 8 : 20,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 440,
+              maxHeight: constraints.maxHeight,
+            ),
+            child: isTight
+                ? DialogScrollbar(
+                    controller: _destScrollController,
+                    child: SingleChildScrollView(
+                      controller: _destScrollController,
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          headerWidget,
+                          const SizedBox(height: 10),
+                          if (searchWidget != null) ...[
+                            searchWidget,
+                            const SizedBox(height: 10),
+                          ],
+                          ...optionsWidgets,
+                          const SizedBox(height: 10),
+                          actionsWidget,
+                        ],
+                      ),
+                    ),
+                  )
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        headerWidget,
+                        const SizedBox(height: 14),
+                        if (searchWidget != null) ...[
+                          searchWidget,
+                          const SizedBox(height: 10),
+                        ],
+                        Flexible(
+                          child: DialogScrollbar(
+                            controller: _destScrollController,
+                            child: SingleChildScrollView(
+                              controller: _destScrollController,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: optionsWidgets,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        actionsWidget,
+                      ],
+                    ),
+                  ),
+          );
+        },
+      ),
     );
   }
 }

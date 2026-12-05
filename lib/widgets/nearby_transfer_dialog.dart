@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../services/nearby_sharing_service.dart';
 import '../utils/nearby_sharing_strings.dart';
+import 'dialog_scrollbar.dart';
 
 enum _NearbyUiPhase {
   checking,
@@ -99,6 +100,7 @@ class _NearbyTransferDialogState extends State<NearbyTransferDialog>
   StreamSubscription<NearbyEvent>? _sub;
   Timer? _scanTimer;
   late final AnimationController _radarController;
+  late final ScrollController _scrollController;
 
   final List<NearbyEndpoint> _discovered = [];
   String? _pendingEndpointId;
@@ -123,6 +125,7 @@ class _NearbyTransferDialogState extends State<NearbyTransferDialog>
       vsync: this,
       duration: const Duration(milliseconds: 2200),
     );
+    _scrollController = ScrollController();
     _initAndStart();
   }
 
@@ -138,6 +141,7 @@ class _NearbyTransferDialogState extends State<NearbyTransferDialog>
     WidgetsBinding.instance.removeObserver(this);
     _scanTimer?.cancel();
     _radarController.dispose();
+    _scrollController.dispose();
     _sub?.cancel();
     unawaited(NearbySharingService.stopAll());
     super.dispose();
@@ -533,8 +537,12 @@ class _NearbyTransferDialogState extends State<NearbyTransferDialog>
               _buildTopHeader(colorScheme),
               const SizedBox(height: 12),
               Flexible(
-                child: SingleChildScrollView(
-                  child: _buildPhaseBody(colorScheme),
+                child: DialogScrollbar(
+                  controller: _scrollController,
+                  child: SingleChildScrollView(
+                    controller: _scrollController,
+                    child: _buildPhaseBody(colorScheme),
+                  ),
                 ),
               ),
               const SizedBox(height: 16),

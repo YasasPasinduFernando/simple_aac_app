@@ -4,6 +4,7 @@ import '../models/aac_card_model.dart';
 import '../models/category_metadata.dart';
 import '../utils/card_image.dart';
 import '../utils/category_helper.dart';
+import 'dialog_scrollbar.dart';
 import 'styled_dialog_header.dart';
 
 /// Redesigned, modern Multi-Category Selection Dialog ("Choose Categories")
@@ -49,10 +50,12 @@ typedef ChooseCategoriesDialog = SelectCategoryDialog;
 
 class _SelectCategoryDialogState extends State<SelectCategoryDialog> {
   late Set<String> _pendingCategories;
+  late final ScrollController _scrollController;
 
   @override
   void initState() {
     super.initState();
+    _scrollController = ScrollController();
     if (widget.selectedCategories.isNotEmpty) {
       _pendingCategories = Set.from(widget.selectedCategories);
     } else if (widget.selectedCategory != null &&
@@ -61,6 +64,12 @@ class _SelectCategoryDialogState extends State<SelectCategoryDialog> {
     } else {
       _pendingCategories = {'All'};
     }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   bool get _isAllCardsSelected =>
@@ -256,27 +265,44 @@ class _SelectCategoryDialogState extends State<SelectCategoryDialog> {
       applyLabel = 'Apply (${_pendingCategories.length})';
     }
 
-    return AlertDialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      titlePadding: const EdgeInsets.fromLTRB(20, 20, 16, 8),
-      title: StyledDialogHeader(
-        iconWidget: _build4ColorGridIcon(),
-        title: 'Choose Categories',
-        subtitle: 'Select the categories to show on your board',
+    return Dialog(
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: (media.height - MediaQuery.of(context).viewInsets.bottom < 480)
+            ? 8
+            : 20,
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-      content: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: (media.width - 32).clamp(280.0, 500.0),
-          maxHeight: (media.height * 0.70).clamp(300.0, 620.0),
-        ),
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isTight =
+              media.height - MediaQuery.of(context).viewInsets.bottom < 480;
+          return ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: (media.width - 32).clamp(280.0, 500.0),
+              maxHeight: constraints.maxHeight,
+            ),
+            child: DialogScrollbar(
+              controller: _scrollController,
+              child: SingleChildScrollView(
+                controller: _scrollController,
+                physics: const BouncingScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(
+                  18,
+                  isTight ? 14 : 20,
+                  18,
+                  isTight ? 12 : 16,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    StyledDialogHeader(
+                      iconWidget: _build4ColorGridIcon(),
+                      title: 'Choose Categories',
+                      subtitle: 'Select the categories to show on your board',
+                    ),
+                    SizedBox(height: isTight ? 10 : 14),
               // ==========================================
               // 1. BOARD PREVIEW PANEL (Matching Mockup)
               // ==========================================
@@ -751,49 +777,50 @@ class _SelectCategoryDialogState extends State<SelectCategoryDialog> {
                     },
                   ),
                 ),
-            ],
-          ),
-        ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text(
+                            'Cancel',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF0066FF), // Bright Blue
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 22,
+                              vertical: 12,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          onPressed: _commitSelection,
+                          child: Text(
+                            applyLabel,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      actions: [
-        Row(
-          children: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text(
-                'Cancel',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            const Spacer(),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF0066FF), // Bright Blue
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 22,
-                  vertical: 12,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              onPressed: _commitSelection,
-              child: Text(
-                applyLabel,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
     );
   }
 }

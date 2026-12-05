@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/aac_card_model.dart';
 import '../utils/card_image.dart';
+import 'dialog_scrollbar.dart';
 import 'preview/live_preview_panel.dart';
 import 'preview/visible_cards_preview.dart';
 import 'styled_dialog_header.dart';
@@ -539,7 +540,9 @@ class _VisibleCardsDialogState extends State<VisibleCardsDialog> {
                               .withValues(alpha: 0.5),
                         ),
                       ),
-                      child: ListView.separated(
+                      child: DialogScrollbar(
+                        controller: _scrollController,
+                        child: ListView.separated(
                         key: const PageStorageKey<String>(
                             'visible_cards_list_storage_key'),
                         controller: _scrollController,
@@ -703,6 +706,7 @@ class _VisibleCardsDialogState extends State<VisibleCardsDialog> {
                             onChanged: (value) => _toggleCard(card.id, value),
                           );
                         },
+                        ),
                       ),
                     ),
                   ),

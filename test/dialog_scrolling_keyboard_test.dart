@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:simple_aac_app/models/aac_card_model.dart';
+import 'package:simple_aac_app/services/card_package_service.dart';
 import 'package:simple_aac_app/widgets/add_category_dialog.dart';
+import 'package:simple_aac_app/widgets/color_vision_dialog.dart';
 import 'package:simple_aac_app/widgets/dialog_scrollbar.dart';
+import 'package:simple_aac_app/widgets/import_package_dialog.dart';
 import 'package:simple_aac_app/widgets/professional_color_picker_dialog.dart';
+import 'package:simple_aac_app/widgets/select_category_dialog.dart';
 import 'package:simple_aac_app/widgets/select_grid_size_dialog.dart';
+import 'package:simple_aac_app/widgets/tutorial/welcome_tour_dialog.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -269,6 +274,242 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(SelectGridSizeDialog), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('ImportPackageDialog — Responsive Scrolling, Destination Picker & Keyboard', () {
+    CardPackagePreview singleCardPreview() => CardPackagePreview(
+          packageName: 'Hello',
+          packageId: 'pkg_hello',
+          formatVersion: 1,
+          rootItemCount: 1,
+          totalCardCount: 1,
+          totalFolderCount: 0,
+          mediaCount: 1,
+          estimatedBytes: 24576,
+          duplicateCount: 0,
+          newCardCount: 1,
+          rootCards: [
+            AACCard(
+              id: 'hello_1',
+              label: 'Hello',
+              category: 'Social',
+              colorValue: Colors.amber.value,
+            ),
+          ],
+          stagingDirPath: '/tmp/noop',
+          assetFallbacks: const {},
+          assetHashes: const {},
+          mediaChecksums: const {},
+        );
+
+    List<AACCard> folderTree() => [
+          for (var i = 0; i < 6; i++)
+            AACCard(
+              id: 'folder_$i',
+              label: 'Folder $i',
+              category: 'General',
+              colorValue: Colors.teal.value,
+              type: 'folder',
+              subCards: [
+                AACCard(
+                  id: 'nested_$i',
+                  label: 'Nested $i',
+                  category: 'General',
+                  colorValue: Colors.indigo.value,
+                  type: 'folder',
+                ),
+              ],
+            ),
+        ];
+
+    testWidgets(
+        'destination picker reaches Imports, Home, Separate Folder, nested folders, Search, Back & Use selected destination on landscape (640x360) with keyboard open',
+        (tester) async {
+      tester.view.physicalSize = const Size(640, 360);
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 160);
+      addTearDown(tester.view.reset);
+
+      ImportPackageDecision? decision;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(useMaterial3: true),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: ElevatedButton(
+                  onPressed: () async {
+                    decision = await ImportPackageDialog.show(
+                      context,
+                      preview: singleCardPreview(),
+                      currentCards: folderTree(),
+                      language: 'en',
+                    );
+                  },
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DialogScrollbar), findsOneWidget);
+      final destBtn = find.byKey(const ValueKey('import_pkg_choose_dest_btn'));
+      await tester.ensureVisible(destBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(destBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DialogScrollbar), findsOneWidget);
+      expect(find.text('Imports'), findsOneWidget);
+      expect(find.text('Home'), findsOneWidget);
+
+      // Search nested folder while keyboard inset is active
+      final searchField = find.byKey(const ValueKey('import_pkg_folder_search'));
+      await tester.ensureVisible(searchField);
+      await tester.pumpAndSettle();
+      await tester.enterText(searchField, 'Nested 4');
+      await tester.pumpAndSettle();
+
+      final nestedItem = find.text('Nested 4').first;
+      await tester.ensureVisible(nestedItem);
+      await tester.pumpAndSettle();
+      await tester.tap(nestedItem);
+      await tester.pumpAndSettle();
+
+      // Verify Separate Imported Folder + New folder name input also work without resetting
+      await tester.enterText(searchField, '');
+      await tester.pumpAndSettle();
+      final separateOption = find.text('Separate Imported Folder');
+      await tester.ensureVisible(separateOption);
+      await tester.pumpAndSettle();
+      await tester.tap(separateOption);
+      await tester.pumpAndSettle();
+
+      final newFolderField = find.widgetWithText(TextField, 'New folder name');
+      await tester.ensureVisible(newFolderField);
+      await tester.pumpAndSettle();
+      await tester.enterText(newFolderField, 'My Custom Folder');
+      await tester.pumpAndSettle();
+
+      final useDestBtn = find.byKey(const ValueKey('import_pkg_use_dest_btn'));
+      await tester.ensureVisible(useDestBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(useDestBtn);
+      await tester.pumpAndSettle();
+
+      final confirmBtn = find.byKey(const ValueKey('import_pkg_confirm_btn'));
+      await tester.ensureVisible(confirmBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(confirmBtn);
+      await tester.pumpAndSettle();
+
+      expect(decision?.destinationMode, ImportDestinationMode.separateFolder);
+      expect(decision?.separateFolderName, 'My Custom Folder');
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('SelectCategoryDialog, ColorVisionDialog & WelcomeTourDialog — Landscape Scrolling', () {
+    testWidgets('SelectCategoryDialog scrolls cleanly on 640x360 landscape with DialogScrollbar',
+        (tester) async {
+      tester.view.physicalSize = const Size(640, 360);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      Set<String>? applied;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SelectCategoryDialog(
+              categories: const [
+                'All',
+                'Food',
+                'Feelings',
+                'Actions',
+                'People',
+                'Places',
+                'School',
+                'Home',
+              ],
+              availableCards: sampleCards(),
+              customMetadata: const {},
+              currentLanguage: 'en',
+              onApply: (cats) => applied = cats,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DialogScrollbar), findsOneWidget);
+      final applyBtn = find.text('Apply (All)');
+      await tester.ensureVisible(applyBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(applyBtn);
+      await tester.pumpAndSettle();
+
+      expect(applied, isNotNull);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('ColorVisionDialog scrolls cleanly on 640x360 landscape with DialogScrollbar',
+        (tester) async {
+      tester.view.physicalSize = const Size(640, 360);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      bool applied = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ColorVisionDialog(
+              initialColorBlind: false,
+              initialType: 'universal',
+              initialBorderWidth: 2.5,
+              initialBorderColor: 'auto',
+              initialBoldText: true,
+              isDarkMode: false,
+              onApply: (_, __, ___, ____, _____, ______) => applied = true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DialogScrollbar), findsOneWidget);
+      final applyBtn = find.text('Apply');
+      await tester.ensureVisible(applyBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(applyBtn);
+      await tester.pumpAndSettle();
+
+      expect(applied, isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('WelcomeTourDialog bottom sheet scrolls cleanly on 640x360 landscape',
+        (tester) async {
+      tester.view.physicalSize = const Size(640, 360);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: WelcomeTourDialog(language: 'en'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SingleChildScrollView), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

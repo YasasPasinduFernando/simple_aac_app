@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../utils/theme_accessibility.dart';
+import 'dialog_scrollbar.dart';
 import 'preview/live_preview_panel.dart';
 import 'styled_dialog_header.dart';
 
@@ -47,16 +48,24 @@ class _ColorVisionDialogState extends State<ColorVisionDialog> {
   late String _borderColor;
   late bool _boldText;
   late bool _filterImages;
+  late final ScrollController _scrollController;
 
   @override
   void initState() {
     super.initState();
+    _scrollController = ScrollController();
     _enabled = widget.initialColorBlind;
     _type = widget.initialType;
     _borderWidth = widget.initialBorderWidth.clamp(1.0, 5.0);
     _borderColor = widget.initialBorderColor;
     _boldText = widget.initialBoldText;
     _filterImages = widget.initialFilterImages;
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   static const List<_ColorBlindPreset> _presets = [
@@ -104,21 +113,42 @@ class _ColorVisionDialogState extends State<ColorVisionDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final mq = MediaQuery.of(context);
+    final isTight = mq.size.height - mq.viewInsets.bottom < 480;
 
-    return AlertDialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
-      title: const StyledDialogHeader(
-        icon: Icons.visibility_rounded,
-        title: 'Colour Vision Support',
-        subtitle: 'Accessibility palettes & high-contrast card borders',
+    return Dialog(
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: 18,
+        vertical: isTight ? 8 : 20,
       ),
-      content: SizedBox(
-        width: double.maxFinite,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 460,
+              maxHeight: constraints.maxHeight,
+            ),
+            child: DialogScrollbar(
+              controller: _scrollController,
+              child: SingleChildScrollView(
+                controller: _scrollController,
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  isTight ? 14 : 20,
+                  20,
+                  isTight ? 12 : 16,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const StyledDialogHeader(
+                      icon: Icons.visibility_rounded,
+                      title: 'Colour Vision Support',
+                      subtitle: 'Accessibility palettes & high-contrast card borders',
+                    ),
+                    SizedBox(height: isTight ? 10 : 14),
               // 1. Live Preview Panel showing 3 sample AAC cards
               LivePreviewPanel(
                 title: 'LIVE CARD PREVIEW',
@@ -181,14 +211,17 @@ class _ColorVisionDialogState extends State<ColorVisionDialog> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Card Border Ring Thickness',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: colorScheme.primary,
+                  Expanded(
+                    child: Text(
+                      'Card Border Ring Thickness',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: colorScheme.primary,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                     decoration: BoxDecoration(
@@ -298,43 +331,52 @@ class _ColorVisionDialogState extends State<ColorVisionDialog> {
                     ? (val) => setState(() => _filterImages = val)
                     : null,
               ),
-            ],
-          ),
-        ),
+                    const SizedBox(height: 14),
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('Cancel'),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _enabled = false;
+                              _type = 'universal';
+                              _borderWidth = 2.5;
+                              _borderColor = 'auto';
+                              _boldText = true;
+                              _filterImages = true;
+                            });
+                          },
+                          child: const Text('Reset'),
+                        ),
+                        FilledButton(
+                          onPressed: () {
+                            widget.onApply(
+                              _enabled,
+                              _type,
+                              _borderWidth,
+                              _borderColor,
+                              _boldText,
+                              _filterImages,
+                            );
+                            Navigator.pop(context);
+                          },
+                          child: const Text('Apply'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          onPressed: () {
-            setState(() {
-              _enabled = false;
-              _type = 'universal';
-              _borderWidth = 2.5;
-              _borderColor = 'auto';
-              _boldText = true;
-              _filterImages = true;
-            });
-          },
-          child: const Text('Reset'),
-        ),
-        FilledButton(
-          onPressed: () {
-            widget.onApply(
-              _enabled,
-              _type,
-              _borderWidth,
-              _borderColor,
-              _boldText,
-              _filterImages,
-            );
-            Navigator.pop(context);
-          },
-          child: const Text('Apply'),
-        ),
-      ],
     );
   }
 

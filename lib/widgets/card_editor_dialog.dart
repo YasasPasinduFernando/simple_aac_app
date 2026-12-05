@@ -18,6 +18,7 @@ import '../utils/app_permissions_helper.dart';
 import '../utils/camera_object_helper.dart';
 import '../utils/card_image.dart';
 import 'crop_zoom_dialog.dart';
+import 'dialog_scrollbar.dart';
 import 'smart_image_search_dialog.dart';
 import 'styled_dialog_header.dart';
 import 'tutorial/tutorial_overlay.dart';
@@ -89,10 +90,12 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
   final GlobalKey _cardSaveKey = GlobalKey();
 
   void Function(TutorialStepType)? _previousTutorialAction;
+  late final ScrollController _scrollController;
 
   @override
   void initState() {
     super.initState();
+    _scrollController = ScrollController();
     TutorialService.instance.registerKey('card_editor_media_section', _cardMediaKey);
     TutorialService.instance.registerKey('card_editor_labels_section', _cardLabelsKey);
     TutorialService.instance.registerKey('card_editor_voice_section', _cardVoiceKey);
@@ -160,6 +163,7 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
     _controllerEn.dispose();
     _controllerSi.dispose();
     _controllerTa.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -1159,9 +1163,9 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
     final isLandscape = media.width > media.height;
     final maxWidth =
         (isLandscape ? media.width * 0.72 : media.width - 32).clamp(280.0, 520.0);
-    final availableHeight = (media.height - viewInsetsBottom).clamp(240.0, media.height);
+    final availableHeight = (media.height - viewInsetsBottom).clamp(140.0, media.height);
     final maxHeight =
-        (availableHeight * (isLandscape ? 0.68 : 0.72)).clamp(220.0, 660.0);
+        (availableHeight * (isLandscape ? 0.68 : 0.72)).clamp(100.0, 660.0);
 
     return PopScope(
       canPop: false,
@@ -1208,8 +1212,11 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
           width: maxWidth,
           child: ConstrainedBox(
             constraints: BoxConstraints(maxHeight: maxHeight),
-            child: SingleChildScrollView(
-              child: Column(
+            child: DialogScrollbar(
+              controller: _scrollController,
+              child: SingleChildScrollView(
+                controller: _scrollController,
+                child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -1353,6 +1360,7 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
                     ),
                   ],
                 ],
+              ),
               ),
             ),
           ),
