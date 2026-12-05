@@ -15,16 +15,20 @@ class GoogleDriveBackupPage extends StatefulWidget {
   final String language;
   final int cardCount;
   final int folderCount;
-  final Future<List<int>?> Function() onBuildBackupZip;
-  final Future<void> Function(List<int> zipBytes) onApplyFullRestore;
+  final Future<List<int>?> Function()? onBuildBackupZip;
+  final Future<void> Function(List<int> zipBytes)? onApplyFullRestore;
+  final Future<File?> Function()? onBuildBackupZipFile;
+  final Future<void> Function(File zipFile)? onApplyFullRestoreFile;
 
   const GoogleDriveBackupPage({
     Key? key,
     required this.language,
     required this.cardCount,
     required this.folderCount,
-    required this.onBuildBackupZip,
-    required this.onApplyFullRestore,
+    this.onBuildBackupZip,
+    this.onApplyFullRestore,
+    this.onBuildBackupZipFile,
+    this.onApplyFullRestoreFile,
   }) : super(key: key);
 
   @override
@@ -220,16 +224,27 @@ class _GoogleDriveBackupPageState extends State<GoogleDriveBackupPage> {
 
     File? tempZip;
     try {
-      final zipBytes = await widget.onBuildBackupZip();
+      if (widget.onBuildBackupZipFile != null) {
+        tempZip = await widget.onBuildBackupZipFile!();
+      } else if (widget.onBuildBackupZip != null) {
+        final zipBytes = await widget.onBuildBackupZip!();
+        if (zipBytes != null && zipBytes.isNotEmpty) {
+          final tempDir = await getTemporaryDirectory();
+          tempZip = File(
+            '${tempDir.path}/gdrive_upload_${DateTime.now().microsecondsSinceEpoch}.zip',
+          );
+          await tempZip.writeAsBytes(zipBytes, flush: true);
+        }
+      }
       if (!mounted) return;
-      if (zipBytes == null || zipBytes.isEmpty) {
+      if (tempZip == null || !await tempZip.exists() || await tempZip.length() <= 0) {
         await _showError(
           GoogleDriveErrorMapper.fromCode('INVALID_OR_INCOMPATIBLE'),
           onRetry: _backUpNow,
         );
         return;
       }
-      final info = await BackupService.inspectBackupZipBytes(zipBytes);
+      final info = await BackupService.inspectBackupZipFile(tempZip);
       if (!mounted) return;
       if (!info.isValid) {
         await _showError(
@@ -237,12 +252,6 @@ class _GoogleDriveBackupPageState extends State<GoogleDriveBackupPage> {
         );
         return;
       }
-
-      final tempDir = await getTemporaryDirectory();
-      tempZip = File(
-        '${tempDir.path}/gdrive_upload_${DateTime.now().microsecondsSinceEpoch}.zip',
-      );
-      await tempZip.writeAsBytes(zipBytes, flush: true);
 
       if (!mounted) return;
       setState(() {
@@ -408,8 +417,7 @@ class _GoogleDriveBackupPageState extends State<GoogleDriveBackupPage> {
         return;
       }
       stagedFile = dl.file!;
-      final bytes = await stagedFile.readAsBytes();
-      final info = await BackupService.inspectBackupZipBytes(bytes);
+      final info = await BackupService.inspectBackupZipFile(stagedFile);
       if (!mounted) return;
 
       if (info.isCardPackage) {
@@ -428,7 +436,12 @@ class _GoogleDriveBackupPageState extends State<GoogleDriveBackupPage> {
         _transferProgress = null;
       });
 
-      await widget.onApplyFullRestore(bytes);
+      if (widget.onApplyFullRestoreFile != null) {
+        await widget.onApplyFullRestoreFile!(stagedFile);
+      } else if (widget.onApplyFullRestore != null) {
+        final bytes = await stagedFile.readAsBytes();
+        await widget.onApplyFullRestore!(bytes);
+      }
     } finally {
       try {
         if (stagedFile != null && await stagedFile.exists()) {

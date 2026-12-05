@@ -51,7 +51,6 @@ class ExternalImportInspection {
   final ExternalArchiveKind kind;
   final CardPackagePreview? cardPreview;
   final BackupPreviewInfo? backupPreview;
-  final List<int>? backupZipBytes;
   final DateTime? backupCreatedAt;
   final String? errorCode;
 
@@ -59,7 +58,6 @@ class ExternalImportInspection {
     required this.kind,
     this.cardPreview,
     this.backupPreview,
-    this.backupZipBytes,
     this.backupCreatedAt,
     this.errorCode,
   });
@@ -219,8 +217,7 @@ class ExternalImportService {
 
     if (scan.hasFullBackupCardsJson) {
       try {
-        final bytes = await stagedFile.readAsBytes();
-        final backupInfo = await BackupService.inspectBackupZipBytes(bytes);
+        final backupInfo = await BackupService.inspectBackupZipFile(stagedFile);
         if (!backupInfo.isValid) {
           return ExternalImportInspection(
             kind: ExternalArchiveKind.invalid,
@@ -230,7 +227,6 @@ class ExternalImportService {
         return ExternalImportInspection(
           kind: ExternalArchiveKind.fullBackup,
           backupPreview: backupInfo,
-          backupZipBytes: bytes,
           backupCreatedAt: _parseBackupTimestamp(displayName),
         );
       } catch (_) {

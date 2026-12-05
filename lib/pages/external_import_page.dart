@@ -189,9 +189,9 @@ class _ExternalImportPageState extends State<ExternalImportPage> {
   }
 
   Future<void> _startFullRestore() async {
-    final bytes = _inspection?.backupZipBytes;
+    final path = widget.request.stagedPath;
     final info = _inspection?.backupPreview;
-    if (bytes == null || info == null || !_restoreConfirmed) return;
+    if (path == null || path.isEmpty || info == null || !_restoreConfirmed) return;
 
     setState(() {
       _stage = _ExternalImportStage.progress;
@@ -213,7 +213,7 @@ class _ExternalImportPageState extends State<ExternalImportPage> {
     }
 
     try {
-      final payload = await BackupService.restoreFromZipBytes(bytes);
+      final payload = await BackupService.restoreFromZipFile(File(path));
       if (payload.cards.isEmpty) {
         if (!mounted) return;
         setState(() {

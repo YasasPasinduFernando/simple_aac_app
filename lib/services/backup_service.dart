@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:archive/archive.dart';
+import 'package:archive/archive_io.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -48,6 +48,13 @@ class BackupPreviewInfo {
 
 class BackupService {
   static const MethodChannel _channel = MethodChannel('aac_backup');
+  static const int maxBackupCompressedBytes = 250 * 1024 * 1024; // 250 MB
+  static const int maxBackupUncompressedBytes = 512 * 1024 * 1024; // 512 MB
+  static const int maxSingleEntryBytes = 50 * 1024 * 1024; // 50 MB
+  static const int maxCardsJsonBytes = 10 * 1024 * 1024; // 10 MB
+  static const int maxSettingsJsonBytes = 1024 * 1024; // 1 MB
+  static const int maxEntryCount = 5000;
+  static const double maxCompressionRatio = 100.0;
 
   static String _basename(String path) {
     final normalized = path.replaceAll('\\', '/');
@@ -140,21 +147,100 @@ class BackupService {
     }
   }
 
-  static Future<List<int>?> buildBackupZip(
+  static Future<File?> buildBackupZipFile(
     List<AACCard> cards, {
+    required File outputFile,
     Map<String, dynamic>? settings,
   }) async {
     final tempDir = await Directory.systemTemp.createTemp('aac_backup_');
     final backupRoot = Directory('${tempDir.path}/AAC_Backup');
+    final tmpZip = File('${outputFile.path}.tmp.${DateTime.now().microsecondsSinceEpoch}');
     try {
       debugPrint('[BackupService] building backup zip in ${backupRoot.path}');
       await _writeBackupToDirectory(cards, backupRoot, settings);
-      return await compute(_encodeZipDirectoryWorker, backupRoot.path);
+      await outputFile.parent.create(recursive: true);
+      final ok = await compute(
+        _encodeZipDirectoryToFileWorker,
+        _EncodeZipFileArgs(
+          sourceDirPath: backupRoot.path,
+          targetZipPath: tmpZip.path,
+        ),
+      );
+      if (!ok || !await tmpZip.exists() || await tmpZip.length() <= 0) {
+        return null;
+      }
+      if (Platform.isWindows && await outputFile.exists()) {
+        await outputFile.delete();
+      }
+      await tmpZip.rename(outputFile.path);
+      return outputFile;
+    } catch (e) {
+      debugPrint('[BackupService] buildBackupZipFile failed: $e');
+      return null;
     } finally {
-      await tempDir.delete(recursive: true);
+      try {
+        if (await tmpZip.exists()) {
+          await tmpZip.delete();
+        }
+      } catch (_) {}
+      try {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      } catch (_) {}
     }
   }
 
+  static Future<File?> buildBackupZipToTempFile(
+    List<AACCard> cards, {
+    Map<String, dynamic>? settings,
+  }) async {
+    final tempDir = await getTemporaryDirectory();
+    final outFile = File(
+      '${tempDir.path}/aac_backup_${DateTime.now().microsecondsSinceEpoch}.zip',
+    );
+    return buildBackupZipFile(cards, outputFile: outFile, settings: settings);
+  }
+
+  static Future<String?> buildBackupZipToAppDocs(
+    List<AACCard> cards, {
+    Map<String, dynamic>? settings,
+  }) async {
+    final docsDir = await getApplicationDocumentsDirectory();
+    final outFile = File('${docsDir.path}/aac_backup.zip');
+    final built = await buildBackupZipFile(
+      cards,
+      outputFile: outFile,
+      settings: settings,
+    );
+    if (built == null) return null;
+    debugPrint('[BackupService] saved backup zip to app documents: ${built.path}');
+    return built.path;
+  }
+
+  @visibleForTesting
+  static Future<List<int>?> buildBackupZip(
+    List<AACCard> cards, {
+    Map<String, dynamic>? settings,
+  }) async {
+    final tempDir = await Directory.systemTemp.createTemp('aac_backup_bytes_');
+    try {
+      final outFile = File('${tempDir.path}/backup.zip');
+      final built = await buildBackupZipFile(
+        cards,
+        outputFile: outFile,
+        settings: settings,
+      );
+      if (built == null || !await built.exists()) return null;
+      return await built.readAsBytes();
+    } finally {
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
+    }
+  }
+
+  @visibleForTesting
   static Future<String> saveZipToAppDocs(List<int> zipBytes) async {
     final docsDir = await getApplicationDocumentsDirectory();
     final path = '${docsDir.path}/aac_backup.zip';
@@ -183,21 +269,23 @@ class BackupService {
     Map<String, dynamic>? settings,
     Directory? overrideDir,
   }) async {
-    final zipBytes = await buildBackupZip(cards, settings: settings);
-    if (zipBytes == null || zipBytes.isEmpty) return null;
     final dir = overrideDir ?? await getApplicationDocumentsDirectory();
-    final tmpPath = '${dir.path}/aac_pre_restore_backup.zip.tmp';
     final finalPath = '${dir.path}/aac_pre_restore_backup.zip';
-    final tmpFile = File(tmpPath);
-    await tmpFile.writeAsBytes(zipBytes, flush: true);
-    if (!await tmpFile.exists() || await tmpFile.length() <= 0) {
+    final built = await buildBackupZipFile(
+      cards,
+      outputFile: File(finalPath),
+      settings: settings,
+    );
+    if (built == null || !await built.exists() || await built.length() <= 0) {
       return null;
     }
-    final finalFile = File(finalPath);
-    if (Platform.isWindows && await finalFile.exists()) {
-      await finalFile.delete();
+    final verified = await inspectBackupZipFile(built);
+    if (!verified.isValid) {
+      try {
+        await built.delete();
+      } catch (_) {}
+      return null;
     }
-    await tmpFile.rename(finalPath);
     return finalPath;
   }
 
@@ -223,8 +311,8 @@ class BackupService {
     return count;
   }
 
-  static Future<BackupPreviewInfo> inspectBackupZipBytes(List<int> bytes) async {
-    if (bytes.isEmpty) {
+  static Future<BackupPreviewInfo> inspectBackupZipFile(File zipFile) async {
+    if (!await zipFile.exists()) {
       return const BackupPreviewInfo(
         topLevelCardCount: 0,
         totalCardCount: 0,
@@ -234,42 +322,55 @@ class BackupService {
         errorMessage: 'Selected backup file is empty.',
       );
     }
-    final tempDir = await Directory.systemTemp.createTemp('aac_backup_inspect_');
+    final fileLen = await zipFile.length();
+    if (fileLen <= 0) {
+      return const BackupPreviewInfo(
+        topLevelCardCount: 0,
+        totalCardCount: 0,
+        folderCount: 0,
+        hasSettings: false,
+        mediaFileCount: 0,
+        errorMessage: 'Selected backup file is empty.',
+      );
+    }
+    if (fileLen > maxBackupCompressedBytes) {
+      return const BackupPreviewInfo(
+        topLevelCardCount: 0,
+        totalCardCount: 0,
+        folderCount: 0,
+        hasSettings: false,
+        mediaFileCount: 0,
+        errorMessage: 'Selected backup exceeds the 250 MB size limit.',
+      );
+    }
+
     try {
-      try {
-        await _extractZipBytesToDirectory(bytes, tempDir);
-      } catch (e) {
-        return const BackupPreviewInfo(
+      final scan = await compute(
+        _inspectZipFileWorker,
+        _InspectZipFileArgs(
+          zipPath: zipFile.path,
+          compressedBytes: fileLen,
+          maxUncompressedBytes: maxBackupUncompressedBytes,
+          maxSingleEntryBytes: maxSingleEntryBytes,
+          maxCardsJsonBytes: maxCardsJsonBytes,
+          maxSettingsJsonBytes: maxSettingsJsonBytes,
+          maxEntryCount: maxEntryCount,
+          maxCompressionRatio: maxCompressionRatio,
+        ),
+      );
+      if (scan.errorMessage != null) {
+        return BackupPreviewInfo(
           topLevelCardCount: 0,
           totalCardCount: 0,
           folderCount: 0,
           hasSettings: false,
           mediaFileCount: 0,
-          errorMessage: 'Invalid or corrupted backup ZIP file.',
+          isCardPackage: scan.isCardPackage,
+          errorMessage: scan.errorMessage,
         );
       }
 
-      if (await _isCardPackageDir(tempDir)) {
-        return const BackupPreviewInfo(
-          topLevelCardCount: 0,
-          totalCardCount: 0,
-          folderCount: 0,
-          hasSettings: false,
-          mediaFileCount: 0,
-          isCardPackage: true,
-          errorMessage:
-              'This file is a shared card package (.simpleaac.zip). Use Import Shared Cards instead.',
-        );
-      }
-
-      Directory? backupRoot;
-      if (await File('${tempDir.path}/cards.json').exists()) {
-        backupRoot = tempDir;
-      } else if (await File('${tempDir.path}/AAC_Backup/cards.json').exists()) {
-        backupRoot = Directory('${tempDir.path}/AAC_Backup');
-      }
-
-      if (backupRoot == null) {
+      if (scan.cardsJsonRaw == null || scan.cardsJsonRaw!.trim().isEmpty) {
         return const BackupPreviewInfo(
           topLevelCardCount: 0,
           totalCardCount: 0,
@@ -280,8 +381,7 @@ class BackupService {
         );
       }
 
-      final raw = await File('${backupRoot.path}/cards.json').readAsString();
-      final decoded = jsonDecode(raw);
+      final decoded = jsonDecode(scan.cardsJsonRaw!);
       final List<dynamic> cardList = decoded is List
           ? decoded
           : (decoded is Map && decoded['cards'] is List
@@ -306,21 +406,20 @@ class BackupService {
         );
       }
 
-      final settings = await _readSettings(backupRoot);
-      var mediaCount = 0;
-      final filesDir = Directory('${backupRoot.path}/files');
-      if (await filesDir.exists()) {
-        await for (final e in filesDir.list(recursive: true)) {
-          if (e is File) mediaCount++;
-        }
+      var hasSettings = false;
+      if (scan.settingsJsonRaw != null && scan.settingsJsonRaw!.trim().isNotEmpty) {
+        try {
+          final decodedSettings = jsonDecode(scan.settingsJsonRaw!);
+          hasSettings = decodedSettings is Map && decodedSettings.isNotEmpty;
+        } catch (_) {}
       }
 
       return BackupPreviewInfo(
         topLevelCardCount: parsed.length,
         totalCardCount: CardStorageService.countCards(parsed),
         folderCount: _countFolders(parsed),
-        hasSettings: settings.isNotEmpty,
-        mediaFileCount: mediaCount,
+        hasSettings: hasSettings,
+        mediaFileCount: scan.mediaFileCount,
       );
     } catch (_) {
       return const BackupPreviewInfo(
@@ -329,8 +428,28 @@ class BackupService {
         folderCount: 0,
         hasSettings: false,
         mediaFileCount: 0,
-        errorMessage: 'Unable to read backup archive.',
+        errorMessage: 'Invalid or corrupted backup ZIP file.',
       );
+    }
+  }
+
+  @visibleForTesting
+  static Future<BackupPreviewInfo> inspectBackupZipBytes(List<int> bytes) async {
+    if (bytes.isEmpty) {
+      return const BackupPreviewInfo(
+        topLevelCardCount: 0,
+        totalCardCount: 0,
+        folderCount: 0,
+        hasSettings: false,
+        mediaFileCount: 0,
+        errorMessage: 'Selected backup file is empty.',
+      );
+    }
+    final tempDir = await Directory.systemTemp.createTemp('aac_backup_inspect_');
+    try {
+      final tmpFile = File('${tempDir.path}/inspect.zip');
+      await tmpFile.writeAsBytes(bytes, flush: true);
+      return await inspectBackupZipFile(tmpFile);
     } finally {
       if (await tempDir.exists()) {
         await tempDir.delete(recursive: true);
@@ -338,6 +457,24 @@ class BackupService {
     }
   }
 
+  static Future<String?> saveFileToDownloads(
+    String filePath,
+    String fileName,
+  ) async {
+    try {
+      return await _channel.invokeMethod<String>(
+        'saveFileToDownloads',
+        {
+          'filePath': filePath,
+          'fileName': fileName,
+        },
+      );
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  @visibleForTesting
   static Future<String?> saveBytesToDownloads(
     String fileName,
     List<int> bytes,
@@ -375,6 +512,7 @@ class BackupService {
     await Share.shareXFiles([XFile(filePath, mimeType: mimeType)]);
   }
 
+  @visibleForTesting
   static Future<String?> saveZipToDownloads(List<int> zipBytes) =>
       saveBytesToDownloads('aac_backup.zip', zipBytes);
 
@@ -549,23 +687,41 @@ class BackupService {
     return {};
   }
 
-  static Future<void> _extractZipBytesToDirectory(
-    List<int> bytes,
-    Directory target,
-  ) =>
-      compute(
-        _extractZipBytesWorker,
-        _ExtractZipArgs(bytes: bytes, targetPath: target.path),
+  static Future<BackupPayload> restoreFromZipFile(File zipFile) async {
+    if (!await zipFile.exists()) {
+      return const BackupPayload(
+        cards: [],
+        settings: {},
+        errorMessage: 'Backup file does not exist.',
       );
+    }
+    final fileLen = await zipFile.length();
+    if (fileLen <= 0) return const BackupPayload(cards: [], settings: {});
+    if (fileLen > maxBackupCompressedBytes) {
+      return const BackupPayload(
+        cards: [],
+        settings: {},
+        errorMessage: 'Backup exceeds the 250 MB size limit.',
+      );
+    }
 
-  static Future<BackupPayload> restoreFromZipBytes(List<int> bytes) async {
-    if (bytes.isEmpty) return const BackupPayload(cards: [], settings: {});
     final tempDir = await Directory.systemTemp.createTemp('aac_restore_');
     try {
       try {
-        await _extractZipBytesToDirectory(bytes, tempDir);
+        await compute(
+          _extractZipFileWorker,
+          _ExtractZipFileArgs(
+            zipPath: zipFile.path,
+            targetPath: tempDir.path,
+            compressedBytes: fileLen,
+            maxUncompressedBytes: maxBackupUncompressedBytes,
+            maxSingleEntryBytes: maxSingleEntryBytes,
+            maxEntryCount: maxEntryCount,
+            maxCompressionRatio: maxCompressionRatio,
+          ),
+        );
       } catch (e) {
-        debugPrint('[BackupService] failed to unpack zip bytes: $e');
+        debugPrint('[BackupService] failed to unpack zip file: $e');
         return const BackupPayload(
           cards: [],
           settings: {},
@@ -616,6 +772,21 @@ class BackupService {
       }
 
       return const BackupPayload(cards: [], settings: {});
+    } finally {
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
+    }
+  }
+
+  @visibleForTesting
+  static Future<BackupPayload> restoreFromZipBytes(List<int> bytes) async {
+    if (bytes.isEmpty) return const BackupPayload(cards: [], settings: {});
+    final tempDir = await Directory.systemTemp.createTemp('aac_restore_bytes_');
+    try {
+      final tmpZip = File('${tempDir.path}/restore.zip');
+      await tmpZip.writeAsBytes(bytes, flush: true);
+      return await restoreFromZipFile(tmpZip);
     } finally {
       if (await tempDir.exists()) {
         await tempDir.delete(recursive: true);
@@ -677,66 +848,297 @@ class BackupService {
   }
 }
 
-class _ExtractZipArgs {
-  final List<int> bytes;
+class _EncodeZipFileArgs {
+  final String sourceDirPath;
+  final String targetZipPath;
+
+  const _EncodeZipFileArgs({
+    required this.sourceDirPath,
+    required this.targetZipPath,
+  });
+}
+
+class _InspectZipFileArgs {
+  final String zipPath;
+  final int compressedBytes;
+  final int maxUncompressedBytes;
+  final int maxSingleEntryBytes;
+  final int maxCardsJsonBytes;
+  final int maxSettingsJsonBytes;
+  final int maxEntryCount;
+  final double maxCompressionRatio;
+
+  const _InspectZipFileArgs({
+    required this.zipPath,
+    required this.compressedBytes,
+    required this.maxUncompressedBytes,
+    required this.maxSingleEntryBytes,
+    required this.maxCardsJsonBytes,
+    required this.maxSettingsJsonBytes,
+    required this.maxEntryCount,
+    required this.maxCompressionRatio,
+  });
+}
+
+class _InspectZipResult {
+  final bool isCardPackage;
+  final int mediaFileCount;
+  final String? cardsJsonRaw;
+  final String? settingsJsonRaw;
+  final String? errorMessage;
+
+  const _InspectZipResult({
+    this.isCardPackage = false,
+    this.mediaFileCount = 0,
+    this.cardsJsonRaw,
+    this.settingsJsonRaw,
+    this.errorMessage,
+  });
+}
+
+class _ExtractZipFileArgs {
+  final String zipPath;
   final String targetPath;
+  final int compressedBytes;
+  final int maxUncompressedBytes;
+  final int maxSingleEntryBytes;
+  final int maxEntryCount;
+  final double maxCompressionRatio;
 
-  const _ExtractZipArgs({required this.bytes, required this.targetPath});
+  const _ExtractZipFileArgs({
+    required this.zipPath,
+    required this.targetPath,
+    required this.compressedBytes,
+    required this.maxUncompressedBytes,
+    required this.maxSingleEntryBytes,
+    required this.maxEntryCount,
+    required this.maxCompressionRatio,
+  });
 }
 
-List<int> _encodeZipDirectoryWorker(String dirPath) {
-  final dir = Directory(dirPath);
-  final archive = Archive();
-  final rootPath = dir.path.replaceAll('\\', '/');
-  for (final entity in dir.listSync(recursive: true)) {
-    if (entity is File) {
-      final filePath = entity.path.replaceAll('\\', '/');
-      final relPath = filePath.startsWith(rootPath)
-          ? filePath.substring(rootPath.length + 1)
-          : filePath;
-      final data = entity.readAsBytesSync();
-      archive.addFile(ArchiveFile(relPath, data.length, data));
-    }
+int _compressionLevelFor(String relPath) {
+  final lower = relPath.toLowerCase();
+  if (lower.endsWith('.webp') ||
+      lower.endsWith('.png') ||
+      lower.endsWith('.jpg') ||
+      lower.endsWith('.jpeg') ||
+      lower.endsWith('.gif') ||
+      lower.endsWith('.m4a') ||
+      lower.endsWith('.mp3') ||
+      lower.endsWith('.aac') ||
+      lower.endsWith('.ogg')) {
+    return ZipFileEncoder.STORE;
   }
-  return ZipEncoder().encode(archive) ?? <int>[];
+  return ZipFileEncoder.GZIP;
 }
 
-void _extractZipBytesWorker(_ExtractZipArgs args) {
-  const int maxBackupUncompressedBytes = 1024 * 1024 * 1024; // 1 GB safety cap
+Future<bool> _encodeZipDirectoryToFileWorker(_EncodeZipFileArgs args) async {
+  final dir = Directory(args.sourceDirPath);
+  final rootPath = dir.path.replaceAll('\\', '/');
+  final encoder = ZipFileEncoder();
+  encoder.create(args.targetZipPath);
+  try {
+    final entities = dir.listSync(recursive: true)
+      ..sort((a, b) => a.path.compareTo(b.path));
+    for (final entity in entities) {
+      if (entity is File) {
+        final filePath = entity.path.replaceAll('\\', '/');
+        final relPath = filePath.startsWith('$rootPath/')
+            ? filePath.substring(rootPath.length + 1)
+            : (filePath.startsWith(rootPath)
+                ? filePath.substring(rootPath.length)
+                : filePath);
+        await encoder.addFile(entity, relPath, _compressionLevelFor(relPath));
+      }
+    }
+  } finally {
+    encoder.closeSync();
+  }
+  return true;
+}
+
+bool _isUnsafeEntryName(String rawName) {
+  return rawName.isEmpty ||
+      rawName.startsWith('/') ||
+      rawName.contains(':') ||
+      rawName.split('/').any((seg) => seg == '..');
+}
+
+String? _readSmallArchiveEntryAsString(
+  ArchiveFile entry, {
+  required int maxBytes,
+}) {
+  if (entry.size < 0 || entry.size > maxBytes) {
+    throw const FormatException('Metadata entry exceeds safe size limit');
+  }
+  final out = OutputStream();
+  try {
+    entry.writeContent(out, freeMemory: true);
+    final bytes = out.getBytes();
+    if (bytes.length > maxBytes) {
+      throw const FormatException('Metadata entry exceeds safe size limit');
+    }
+    return utf8.decode(bytes);
+  } finally {
+    out.clear();
+    entry.clear();
+  }
+}
+
+_InspectZipResult _inspectZipFileWorker(_InspectZipFileArgs args) {
+  final input = InputFileStream(args.zipPath);
+  try {
+    final archive = ZipDecoder().decodeBuffer(input);
+    if (archive.isEmpty) {
+      return const _InspectZipResult(errorMessage: 'Invalid or corrupted backup ZIP file.');
+    }
+    if (archive.length > args.maxEntryCount) {
+      return const _InspectZipResult(errorMessage: 'Backup archive exceeds maximum entry limit.');
+    }
+
+    final seenEntries = <String>{};
+    var totalDeclared = 0;
+    var mediaCount = 0;
+    String? cardsJsonRaw;
+    String? settingsJsonRaw;
+
+    for (final entry in archive) {
+      if (entry.isSymbolicLink) {
+        return const _InspectZipResult(errorMessage: 'Invalid or corrupted backup ZIP file.');
+      }
+      final rawName = entry.name.replaceAll('\\', '/');
+      if (_isUnsafeEntryName(rawName) || !seenEntries.add(rawName)) {
+        return const _InspectZipResult(errorMessage: 'Invalid or corrupted backup ZIP file.');
+      }
+      if (!entry.isFile) continue;
+
+      if (entry.size < 0 ||
+          entry.size > args.maxSingleEntryBytes ||
+          totalDeclared + entry.size > args.maxUncompressedBytes) {
+        return const _InspectZipResult(errorMessage: 'Backup archive exceeds safe size limit.');
+      }
+      totalDeclared += entry.size;
+      if (args.compressedBytes > 0 &&
+          (totalDeclared / args.compressedBytes) > args.maxCompressionRatio) {
+        return const _InspectZipResult(errorMessage: 'Backup compression ratio exceeds safe threshold.');
+      }
+
+      if (rawName == 'manifest.json') {
+        try {
+          final manifestText = _readSmallArchiveEntryAsString(
+            entry,
+            maxBytes: args.maxSettingsJsonBytes,
+          );
+          if (manifestText != null) {
+            final decoded = jsonDecode(manifestText);
+            if (decoded is Map && decoded['packageType'] == 'aac_card_package') {
+              return const _InspectZipResult(
+                isCardPackage: true,
+                errorMessage:
+                    'This file is a shared card package (.simpleaac.zip). Use Import Shared Cards instead.',
+              );
+            }
+          }
+        } catch (_) {}
+      } else if (rawName == 'cards.json' || rawName == 'AAC_Backup/cards.json') {
+        cardsJsonRaw = _readSmallArchiveEntryAsString(
+          entry,
+          maxBytes: args.maxCardsJsonBytes,
+        );
+      } else if (rawName == 'settings.json' || rawName == 'AAC_Backup/settings.json') {
+        try {
+          settingsJsonRaw = _readSmallArchiveEntryAsString(
+            entry,
+            maxBytes: args.maxSettingsJsonBytes,
+          );
+        } catch (_) {}
+      } else if (rawName.startsWith('files/') || rawName.startsWith('AAC_Backup/files/')) {
+        mediaCount++;
+      }
+    }
+
+    return _InspectZipResult(
+      mediaFileCount: mediaCount,
+      cardsJsonRaw: cardsJsonRaw,
+      settingsJsonRaw: settingsJsonRaw,
+    );
+  } finally {
+    input.closeSync();
+  }
+}
+
+void _extractZipFileWorker(_ExtractZipFileArgs args) {
   final target = Directory(args.targetPath);
   final targetRoot = target.absolute.path.replaceAll('\\', '/');
-  final archive = ZipDecoder().decodeBytes(args.bytes);
-  var totalUncompressed = 0;
-  for (final file in archive) {
-    if (file.isSymbolicLink) {
-      continue;
+  final input = InputFileStream(args.zipPath);
+  try {
+    final archive = ZipDecoder().decodeBuffer(input);
+    if (archive.isEmpty) {
+      throw const FormatException('Backup archive is empty');
     }
-    final rawName = file.name.replaceAll('\\', '/');
-    if (rawName.startsWith('/') ||
-        rawName.split('/').any((seg) => seg == '..')) {
-      continue;
+    if (archive.length > args.maxEntryCount) {
+      throw const FormatException('Backup archive exceeds maximum entry limit');
     }
-    final outPath = '${target.path}/$rawName';
-    final resolvedOut = File(outPath).absolute.path.replaceAll('\\', '/');
-    if (resolvedOut != targetRoot &&
-        !resolvedOut.startsWith('$targetRoot/')) {
-      continue;
-    }
-    if (file.isFile) {
-      if (file.size > maxBackupUncompressedBytes ||
-          totalUncompressed + file.size > maxBackupUncompressedBytes) {
-        throw const FormatException('Backup archive exceeds safe uncompressed limit');
+    final seenEntries = <String>{};
+    var totalDeclared = 0;
+    var totalExtracted = 0;
+
+    for (final file in archive) {
+      if (file.isSymbolicLink) {
+        throw const FormatException('Unsupported archive entry');
       }
-      final content = file.content as List<int>;
-      totalUncompressed += content.length;
-      if (totalUncompressed > maxBackupUncompressedBytes) {
-        throw const FormatException('Backup archive exceeds safe uncompressed limit');
+      final rawName = file.name.replaceAll('\\', '/');
+      if (_isUnsafeEntryName(rawName)) {
+        continue;
       }
-      final outFile = File(outPath);
-      outFile.parent.createSync(recursive: true);
-      outFile.writeAsBytesSync(content, flush: true);
-    } else {
-      Directory(outPath).createSync(recursive: true);
+      if (!seenEntries.add(rawName)) {
+        throw const FormatException('Duplicate archive entry');
+      }
+      final outPath = '${target.path}/$rawName';
+      final resolvedOut = File(outPath).absolute.path.replaceAll('\\', '/');
+      if (resolvedOut != targetRoot && !resolvedOut.startsWith('$targetRoot/')) {
+        continue;
+      }
+      if (file.isFile) {
+        if (file.size < 0 ||
+            file.size > args.maxSingleEntryBytes ||
+            totalDeclared + file.size > args.maxUncompressedBytes) {
+          throw const FormatException('Backup archive exceeds safe uncompressed limit');
+        }
+        totalDeclared += file.size;
+        if (args.compressedBytes > 0 &&
+            (totalDeclared / args.compressedBytes) > args.maxCompressionRatio) {
+          throw const FormatException('Backup compression ratio exceeds safe threshold');
+        }
+        final outFile = File(outPath);
+        outFile.parent.createSync(recursive: true);
+        final outStream = OutputFileStream(outFile.path);
+        try {
+          file.writeContent(outStream, freeMemory: true);
+        } finally {
+          outStream.closeSync();
+          file.clear();
+        }
+        final actualLen = outFile.lengthSync();
+        if (actualLen > args.maxSingleEntryBytes) {
+          outFile.deleteSync();
+          throw const FormatException('Extracted entry exceeds single-file limit');
+        }
+        totalExtracted += actualLen;
+        if (totalExtracted > args.maxUncompressedBytes) {
+          outFile.deleteSync();
+          throw const FormatException('Backup archive exceeds safe uncompressed limit');
+        }
+        if (args.compressedBytes > 0 &&
+            (totalExtracted / args.compressedBytes) > args.maxCompressionRatio) {
+          outFile.deleteSync();
+          throw const FormatException('Backup compression ratio exceeds safe threshold');
+        }
+      } else {
+        Directory(outPath).createSync(recursive: true);
+      }
     }
+  } finally {
+    input.closeSync();
   }
 }

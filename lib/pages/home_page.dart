@@ -4177,19 +4177,16 @@ class _HomePageState extends State<HomePage> {
       title: 'Preparing Backup...',
       subtitle: 'Packaging cards, GIFs & voice clips',
       task: () async {
-        final zipBytes = await BackupService.buildBackupZip(
+        final path = await BackupService.buildBackupZipToAppDocs(
           cards,
           settings: _buildBackupSettings(),
         );
-        if (zipBytes == null) {
+        if (path == null) {
           _showMessage('Backup failed to create zip');
           return;
         }
-        final docsDir = await getApplicationDocumentsDirectory();
-        final path = '${docsDir.path}/aac_backup.zip';
-        await File(path).writeAsBytes(zipBytes, flush: true);
         sharePath = path;
-        shareSize = zipBytes.length;
+        shareSize = await File(path).length();
       },
     );
     if (sharePath != null && mounted) {
@@ -4234,8 +4231,7 @@ class _HomePageState extends State<HomePage> {
     if (receivedFile == null || !mounted) return;
 
     try {
-      final bytes = await receivedFile.readAsBytes();
-      final backupInfo = await BackupService.inspectBackupZipBytes(bytes);
+      final backupInfo = await BackupService.inspectBackupZipFile(receivedFile);
       if (!mounted) return;
 
       if (backupInfo.isCardPackage) {
@@ -4244,7 +4240,7 @@ class _HomePageState extends State<HomePage> {
           cleanupTempFile: receivedFile,
         );
       } else if (backupInfo.isValid) {
-        await _confirmAndApplyFullRestore(bytes);
+        await _confirmAndApplyFullRestore(receivedFile);
       } else {
         _showMessage(
           backupInfo.errorMessage ?? 'Received file is not a valid Simple AAC package.',
@@ -4331,14 +4327,14 @@ class _HomePageState extends State<HomePage> {
           language: currentLanguage,
           cardCount: CardStorageService.countCards(cards),
           folderCount: cards.where((c) => c.isFolder || c.subCards.isNotEmpty).length,
-          onBuildBackupZip: () => BackupService.buildBackupZip(
+          onBuildBackupZipFile: () => BackupService.buildBackupZipToTempFile(
             cards,
             settings: _buildBackupSettings(),
           ),
-          onApplyFullRestore: (zipBytes) async {
+          onApplyFullRestoreFile: (zipFile) async {
             if (!mounted) return;
             Navigator.of(context).pop();
-            await _confirmAndApplyFullRestore(zipBytes);
+            await _confirmAndApplyFullRestore(zipFile);
           },
         ),
       ),
@@ -4416,17 +4412,14 @@ class _HomePageState extends State<HomePage> {
       title: 'Preparing Backup...',
       subtitle: 'Packaging cards, GIFs & voice clips',
       task: () async {
-        final zipBytes = await BackupService.buildBackupZip(
+        final path = await BackupService.buildBackupZipToAppDocs(
           cards,
           settings: _buildBackupSettings(),
         );
-        if (zipBytes == null) {
+        if (path == null) {
           _showMessage('Backup failed to create zip');
           return;
         }
-        final docsDir = await getApplicationDocumentsDirectory();
-        final path = '${docsDir.path}/aac_backup.zip';
-        await File(path).writeAsBytes(zipBytes, flush: true);
         sharePath = path;
       },
     );
@@ -4447,29 +4440,46 @@ class _HomePageState extends State<HomePage> {
       title: 'Saving Backup...',
       subtitle: 'Writing compressed archive in background',
       task: () async {
-        final zipBytes = await BackupService.buildBackupZip(
-          cards,
-          settings: _buildBackupSettings(),
-        );
-        if (zipBytes == null) {
-          _showMessage('Backup failed to create zip');
-          return;
-        }
+        File? tempZip;
         try {
-          final savedPath = await BackupService.saveZipToDownloads(zipBytes);
-          if (savedPath == null) {
-            throw Exception('Downloads save failed');
+          tempZip = await BackupService.buildBackupZipToTempFile(
+            cards,
+            settings: _buildBackupSettings(),
+          );
+          if (tempZip == null || !await tempZip.exists()) {
+            _showMessage('Backup failed to create zip');
+            return;
           }
-          _showMessage('Backup saved to $savedPath');
-        } catch (_) {
-          final fallback = await BackupService.saveZipToAppDocs(zipBytes);
-          _showMessage('Cannot save to Downloads. Backup saved to $fallback');
+          final savedPath = await BackupService.saveFileToDownloads(
+            tempZip.path,
+            'aac_backup.zip',
+          );
+          if (savedPath != null && savedPath.isNotEmpty) {
+            _showMessage('Backup saved to $savedPath');
+            return;
+          }
+          final fallback = await BackupService.buildBackupZipToAppDocs(
+            cards,
+            settings: _buildBackupSettings(),
+          );
+          if (fallback != null) {
+            _showMessage('Cannot save to Downloads. Backup saved to $fallback');
+          } else {
+            _showMessage('Backup failed to create zip');
+          }
+        } finally {
+          try {
+            if (tempZip != null && await tempZip.exists()) {
+              await tempZip.delete();
+            }
+          } catch (_) {}
         }
       },
     );
   }
 
   Future<void> _restoreFromPickedFile() async {
+    File? tempPickedFile;
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
@@ -4479,23 +4489,36 @@ class _HomePageState extends State<HomePage> {
       if (result == null || !mounted) return;
 
       final picked = result.files.single;
-      List<int>? zipBytes = picked.bytes;
-      if (zipBytes == null && picked.path != null) {
-        zipBytes = await File(picked.path!).readAsBytes();
+      File? zipFile;
+      if (picked.path != null && picked.path!.isNotEmpty) {
+        zipFile = File(picked.path!);
+      } else if (picked.bytes != null) {
+        final tempDir = await getTemporaryDirectory();
+        tempPickedFile = File(
+          '${tempDir.path}/picked_backup_${DateTime.now().microsecondsSinceEpoch}.zip',
+        );
+        await tempPickedFile.writeAsBytes(picked.bytes!, flush: true);
+        zipFile = tempPickedFile;
       }
-      if (zipBytes == null) {
+      if (zipFile == null || !await zipFile.exists()) {
         _showMessage('Cannot read selected backup');
         return;
       }
-      await _confirmAndApplyFullRestore(zipBytes);
+      await _confirmAndApplyFullRestore(zipFile);
     } catch (e) {
       debugPrint('[HomePage] Backup restore failed: $e');
       _showMessage('Invalid or unreadable backup ZIP file');
+    } finally {
+      try {
+        if (tempPickedFile != null && await tempPickedFile.exists()) {
+          await tempPickedFile.delete();
+        }
+      } catch (_) {}
     }
   }
 
   Future<void> _confirmAndApplyFullRestore(
-    List<int> zipBytes, {
+    File zipFile, {
     bool createSafetySnapshot = true,
   }) async {
     BackupPreviewInfo? info;
@@ -4503,7 +4526,7 @@ class _HomePageState extends State<HomePage> {
       title: 'Inspecting Backup...',
       subtitle: 'Validating archive without modifying your board',
       task: () async {
-        info = await BackupService.inspectBackupZipBytes(zipBytes);
+        info = await BackupService.inspectBackupZipFile(zipFile);
       },
     );
     if (!mounted || info == null) return;
@@ -4567,7 +4590,7 @@ class _HomePageState extends State<HomePage> {
             return;
           }
         }
-        final payload = await BackupService.restoreFromZipBytes(zipBytes);
+        final payload = await BackupService.restoreFromZipFile(zipFile);
         if (!mounted) return;
         if (payload.cards.isEmpty) {
           _showMessage(
@@ -4770,16 +4793,15 @@ class _HomePageState extends State<HomePage> {
       subtitle: 'Creating local backup ZIP in background',
       task: () async {
         try {
-          final zipBytes = await BackupService.buildBackupZip(
+          final path = await BackupService.buildBackupZipToAppDocs(
             cards,
             settings: _buildBackupSettings(),
           );
           if (!mounted) return;
-          if (zipBytes == null) {
+          if (path == null) {
             _showMessage('Backup failed to create zip');
             return;
           }
-          final path = await BackupService.saveZipToAppDocs(zipBytes);
           _showMessage('Backup saved to $path');
         } catch (e) {
           debugPrint('[HomePage] AppDocs backup failed: $e');
@@ -4797,7 +4819,7 @@ class _HomePageState extends State<HomePage> {
         _showMessage('No backup found in app folder');
         return;
       }
-      await _confirmAndApplyFullRestore(await zipFile.readAsBytes());
+      await _confirmAndApplyFullRestore(zipFile);
     } catch (e) {
       debugPrint('[HomePage] AppDocs restore failed: $e');
       _showMessage('Backup file could not be restored');
@@ -4813,7 +4835,7 @@ class _HomePageState extends State<HomePage> {
         return;
       }
       await _confirmAndApplyFullRestore(
-        await zipFile.readAsBytes(),
+        zipFile,
         createSafetySnapshot: false,
       );
     } catch (e) {
