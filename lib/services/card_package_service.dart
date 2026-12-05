@@ -136,8 +136,8 @@ class CardPackageService {
   static const String packageType = 'aac_card_package';
   static const int formatVersion = 1;
   static const int maxSupportedFormatVersion = 1;
-  static const String fileExtension = '.sacc';
-  static const String legacyFileExtension = '.simpleaac.zip';
+  static const String fileExtension = '.simpleaac.zip';
+  static const String saccFileExtension = '.sacc';
   static const String managedImportsFolderId = 'simpleaac.managed.imports.v1';
   static const String appVersion = '1.1.6+16';
   static const String _journalFileName = 'aac_import_journal.json';

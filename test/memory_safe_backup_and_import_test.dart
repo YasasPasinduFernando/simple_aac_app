@@ -172,20 +172,20 @@ void main() {
     expect(CardStorageService.countCards([card]), 1);
   });
 
-  test('.sacc extension produces identical archive bytes/size and validates via internal schema', () async {
+  test('.sacc and .zip exports produce identical archive bytes/size and validate via internal schema', () async {
     final card = AACCard(
       id: 'sacc_1',
       label: 'Hello',
       category: 'Social',
       colorValue: 0xFF4CAF50,
     );
-    final zipFile = File('${tempRoot.path}/export.zip');
-    final saccFile = File('${tempRoot.path}/${BackupService.formatManualBackupFilename()}');
-    expect(saccFile.path.endsWith('.sacc'), isTrue);
+    final defaultZipFile = File('${tempRoot.path}/${BackupService.formatManualBackupFilename()}');
+    final saccFile = File('${tempRoot.path}/legacy_export.sacc');
+    expect(defaultZipFile.path.endsWith('.zip'), isTrue);
 
-    await BackupService.buildBackupZipFile([card], outputFile: zipFile);
+    await BackupService.buildBackupZipFile([card], outputFile: defaultZipFile);
     await BackupService.buildBackupZipFile([card], outputFile: saccFile);
-    expect(await saccFile.length(), await zipFile.length());
+    expect(await saccFile.length(), await defaultZipFile.length());
 
     final inspection = await ExternalImportService.inspectStagedFile(
       stagedFile: saccFile,

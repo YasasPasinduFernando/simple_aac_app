@@ -3844,7 +3844,7 @@ class _HomePageState extends State<HomePage> {
               DialogOptionTile(
                 icon: Icons.download_rounded,
                 title: 'Downloads',
-                subtitle: 'Save Simple AAC backup (.sacc) to Downloads',
+                subtitle: 'Save Simple AAC backup (.zip) to Downloads',
                 onTap: () async {
                   Navigator.pop(context);
                   await _backupToDownloads();
@@ -4433,7 +4433,7 @@ class _HomePageState extends State<HomePage> {
     if (sharePath != null && mounted) {
       await BackupService.shareZipFile(
         sharePath!,
-        mimeType: 'application/vnd.lk.yasas.simpleaac.package',
+        mimeType: 'application/zip',
         chooserTitle: 'Share AAC Backup',
       );
     }

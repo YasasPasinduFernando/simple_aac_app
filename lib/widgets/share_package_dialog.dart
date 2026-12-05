@@ -154,7 +154,7 @@ class _SharePackageDialogState extends State<SharePackageDialog> {
     try {
       await BackupService.shareZipFile(
         res.packageFile.path,
-        mimeType: 'application/vnd.lk.yasas.simpleaac.package',
+        mimeType: 'application/zip',
         chooserTitle:
             'Share ${widget.card.isFolder ? "Folder" : "Card"} Package',
       );

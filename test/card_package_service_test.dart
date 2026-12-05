@@ -73,7 +73,7 @@ void main() {
       packageName: 'CatCard',
     );
 
-    expect(exportRes.packageFile.path.endsWith('.sacc'), isTrue);
+    expect(exportRes.packageFile.path.endsWith('.simpleaac.zip'), isTrue);
     expect(exportRes.totalCardCount, 1);
     expect(exportRes.mediaCount, 2);
 

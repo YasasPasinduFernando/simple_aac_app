@@ -48,7 +48,7 @@ class BackupPreviewInfo {
 
 class BackupService {
   static const MethodChannel _channel = MethodChannel('aac_backup');
-  static const String fileExtension = '.sacc';
+  static const String fileExtension = '.zip';
   static const int maxBackupCompressedBytes = 250 * 1024 * 1024; // 250 MB
 
   static String formatManualBackupFilename([DateTime? when]) {
