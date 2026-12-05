@@ -235,6 +235,7 @@ class _HomePageState extends State<HomePage> {
   bool _hideTtsText = false;
   bool _showCardLabels = true;
   bool _useImageOverlayLabel = true;
+  bool _overlaySuggestionDismissed = false;
   bool _applyTextColorToCards = false;
   bool _enableHaptics = true;
   bool _disableBackCardInPinMode = false;
@@ -503,6 +504,8 @@ class _HomePageState extends State<HomePage> {
       final nextHideTts = prefs.getBool('hideTtsText') ?? false;
       final nextShowCardLabels = prefs.getBool('showCardLabels') ?? true;
       final nextOverlay = prefs.getBool('useImageOverlayLabel') ?? true;
+      final nextOverlaySuggestionDismissed =
+          prefs.getBool('dense_grid_overlay_suggestion_dismissed') ?? false;
       final nextApplyText = prefs.getBool('applyTextColorToCards') ?? false;
       final nextHaptics = prefs.getBool('enableHaptics') ?? true;
       final nextDisableBackCard =
@@ -572,6 +575,7 @@ class _HomePageState extends State<HomePage> {
         _hideTtsText = nextHideTts;
         _showCardLabels = nextShowCardLabels;
         _useImageOverlayLabel = nextOverlay;
+        _overlaySuggestionDismissed = nextOverlaySuggestionDismissed;
         _applyTextColorToCards = nextApplyText;
         _enableHaptics = nextHaptics;
         _disableBackCardInPinMode = nextDisableBackCard;
@@ -1980,7 +1984,18 @@ class _HomePageState extends State<HomePage> {
         cardTextColor: _cardTextColor,
         isDarkMode: _isDarkMode,
         onApply: (newCols) {
-          setState(() => gridColumns = newCols);
+          final changed = newCols != gridColumns;
+          setState(() {
+            gridColumns = newCols;
+            if (changed) {
+              _overlaySuggestionDismissed = false;
+            }
+          });
+          if (changed) {
+            SharedPreferences.getInstance().then(
+              (p) => p.setBool('dense_grid_overlay_suggestion_dismissed', false),
+            );
+          }
           _saveCards();
         },
       ),
@@ -6472,7 +6487,180 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
         ),
+        _buildDenseGridOverlaySuggestionBanner(themePrimary, displayedCards.isEmpty),
       ],
+    );
+  }
+
+  Widget _buildDenseGridOverlaySuggestionBanner(
+    Color themePrimary,
+    bool isBoardEmpty,
+  ) {
+    final screenHeight = MediaQuery.of(context).size.height;
+    final shouldShow = gridColumns >= 4 &&
+        _useImageOverlayLabel &&
+        !_overlaySuggestionDismissed &&
+        !isPinned &&
+        !isEditMode &&
+        _autoScrollVelocityY == 0.0 &&
+        !isBoardEmpty &&
+        screenHeight >= 260;
+    if (!shouldShow) {
+      return const SizedBox.shrink();
+    }
+
+    final title = switch (currentLanguage) {
+      'si' => 'කුඩා කාඩ්පත් කියවීම පහසු කරන්න',
+      'ta' => 'சிறிய அட்டைகளைப் படிக்க எளிதாக்குங்கள்',
+      _ => 'Make small cards easier to read',
+    };
+    final description = switch (currentLanguage) {
+      'si' => 'වඩා හොඳ පැහැදිලි බවක් සඳහා කාඩ්පත් නාම රූපයට පහළින් පෙන්වන්න.',
+      'ta' => 'சிறந்த தெளிவுக்காக அட்டைப் பெயர்களை படங்களுக்குக் கீழே காட்டுங்கள்.',
+      _ => 'Show card labels below images for better visibility.',
+    };
+    final actionLabel = switch (currentLanguage) {
+      'si' => 'ආවරණය අක්‍රිය කරන්න',
+      'ta' => 'மேலடுக்கை அணைக்கவும்',
+      _ => 'Turn off overlay',
+    };
+
+    final bgColor = _isDarkMode
+        ? const Color(0xFF0F1E2E)
+        : themePrimary.withValues(alpha: 0.08);
+    final borderColor = themePrimary.withValues(alpha: _isDarkMode ? 0.35 : 0.28);
+    final titleColor = _isDarkMode ? Colors.white : const Color(0xFF0F172A);
+    final descColor = _isDarkMode ? Colors.white70 : const Color(0xFF475569);
+
+    return SafeArea(
+      top: false,
+      left: false,
+      right: false,
+      child: Container(
+        key: const ValueKey('dense_grid_overlay_suggestion_banner'),
+        margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: borderColor),
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isCompactWidth = constraints.maxWidth < 460;
+            final closeBtn = IconButton(
+              key: const ValueKey('dense_grid_overlay_dismiss_btn'),
+              icon: const Icon(Icons.close_rounded, size: 18),
+              tooltip: 'Close',
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              color: descColor,
+              onPressed: () {
+                setState(() => _overlaySuggestionDismissed = true);
+                SharedPreferences.getInstance().then(
+                  (p) => p.setBool(
+                    'dense_grid_overlay_suggestion_dismissed',
+                    true,
+                  ),
+                );
+              },
+            );
+            final actionBtn = OutlinedButton(
+              key: const ValueKey('dense_grid_overlay_turn_off_btn'),
+              style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                side: BorderSide(color: borderColor),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                ),
+              ),
+              onPressed: () async {
+                if (CaregiverLockService.instance.isEnabled) {
+                  final allowed =
+                      await CaregiverLockService.instance.authenticate(
+                    context,
+                    title: 'Overlay Card Labels',
+                    reason: 'Confirm phone lock to change card label layout',
+                  );
+                  if (!allowed || !mounted) return;
+                }
+                setState(() {
+                  _useImageOverlayLabel = false;
+                });
+                _saveCards();
+              },
+              child: Text(
+                actionLabel,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: _isDarkMode ? Colors.white : themePrimary,
+                ),
+              ),
+            );
+
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.lightbulb_outline_rounded,
+                      size: 20,
+                      color: themePrimary,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: titleColor,
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            description,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: descColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (!isCompactWidth) ...[
+                      const SizedBox(width: 8),
+                      actionBtn,
+                    ],
+                    const SizedBox(width: 4),
+                    closeBtn,
+                  ],
+                ),
+                if (isCompactWidth) ...[
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: actionBtn,
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
+      ),
     );
   }
 
