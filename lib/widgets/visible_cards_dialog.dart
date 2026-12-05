@@ -660,7 +660,7 @@ class _VisibleCardsDialogState extends State<VisibleCardsDialog> {
                               headerWidget,
                               const SizedBox(height: 8),
                               _buildBreadcrumbBar(theme, isDark),
-                              previewWidget,
+                              IgnorePointer(child: previewWidget),
                               const SizedBox(height: 8),
                               if (currentCards.isEmpty)
                                 emptyStateWidget

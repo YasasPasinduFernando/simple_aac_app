@@ -292,7 +292,7 @@ void main() {
       final scrollableFinder = find.descendant(of: listFinder, matching: find.byType(Scrollable));
       const finalCardKey = ValueKey('visible_card_tile_card_14');
 
-      await tester.scrollUntilVisible(find.byKey(finalCardKey), 150, scrollable: scrollableFinder);
+      await tester.scrollUntilVisible(find.byKey(finalCardKey), 150, scrollable: scrollableFinder.first);
       await tester.pumpAndSettle();
 
       expect(find.byKey(finalCardKey), findsOneWidget);
