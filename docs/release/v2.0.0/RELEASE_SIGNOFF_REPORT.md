@@ -5,7 +5,7 @@
 - **Branch:** `feature/native-external-file-import`
 - **Frozen Production Branch:** `release/play-store-rc-20261121-v1.1.6` at `f40a6c6700754d13969f21d322e037dcc0c84680` (untouched)
 - **Overall Release Verdict:** **CONDITIONAL GO**
-  - All automated static analysis (`dart analyze lib test`), full Flutter regression tests (`858 passed, 6 skipped, 0 failed`), R8 release APK compilation, and release AAB compilation succeeded cleanly.
+  - All automated static analysis (`dart analyze lib test`), full Flutter regression tests (`862 passed, 6 skipped, 0 failed`), R8 release APK compilation, and release AAB compilation succeeded cleanly.
   - Remaining pre-publication gates requiring an unlocked physical device / Play Console access are explicitly documented in Section J (`Manual File Picker` on-device interaction after the `9489` fix, Play-signed Google Drive OAuth, Play Console `versionCode` verification, and low-RAM physical device profiling).
 
 ---
@@ -26,19 +26,20 @@
 | **Gentle Card Row Alignment & Dense Grid Label Suggestion** | `home_page.dart` | `test/gentle_row_alignment_test.dart`, `test/dense_grid_overlay_suggestion_test.dart` | Verified in automated suite | **PASS (Automated)** |
 | **Multilingual Search (EN/SI/TA), TTS & Smart Object Detection** | `CardSearchPage`, `SpeechEngine`, `CameraObjectHelper` | `test/card_search_test.dart`, `test/multilingual_concept_service_test.dart` | Verified in automated suite | **PASS (Automated)** |
 | **Caregiver Lock, Pinned Child Mode & 30-Day Recycle Bin** | `CaregiverLockService`, `RecycleBinService`, `RecycleBinPage` | `test/caregiver_lock_test.dart`, `test/pinned_child_mode_navigation_test.dart`, `test/recycle_bin_audit_test.dart` | Verified in automated suite | **PASS (Automated)** |
+| **Keep Screen On (Native Window Flag)** | `MainActivity.kt` (`FLAG_KEEP_SCREEN_ON`), `UiModeHelper`, `HomeDrawer`, `LandscapeMenu` | `test/keep_screen_on_test.dart` (2/2 passed: default OFF, Settings/Sidebar sync, persistence, Pinned Mode lock, EN/SI/TA tip) | Installed in `SimpleAAC-v2.0.0-Final-DEV.apk`; timeout test pending device unlock | **PASS (Automated)** |
 
 ---
 
 ## C. Automated Test & Static Analysis Report
 - **Static Analysis:** `dart analyze lib test` → **No issues found** (0 errors, 0 warnings, 0 lints).
 - **Complete Flutter Regression Suite (`NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test --no-pub -j 2`):**
-  - **Passed:** `858`
+  - **Passed:** `862`
   - **Failed:** `0`
   - **Skipped:** `6` (2 skipped `group(...)` blocks containing 6 tests in `test/daily_actions_safe_integration_test.dart` lines 120 and 285, marked `skip: 'Pending post-1.1.5 daily actions manifest expansion'`; low release risk as daily actions manifest expansion is not part of v2.0.0).
-  - **Duration:** `4m 21s`
+  - **Duration:** `4m 27s`
 - **Android Release Compilation:**
-  - `flutter build apk --release --no-pub` (R8 minification & resource shrinking enabled): **Succeeded** (`122.1s`).
-  - `flutter build appbundle --release --no-pub`: **Succeeded** (`20.6s`).
+  - `flutter build apk --release --no-pub` (R8 minification & resource shrinking enabled): **Succeeded** (`118.3s`).
+  - `flutter build appbundle --release --no-pub`: **Succeeded** (`14.9s`).
 
 ---
 
@@ -86,9 +87,9 @@
 ## I. Artifact & Git Report
 | Artifact | Package ID | Size (Bytes / Human) | SHA-256 |
 |---|---|---|---|
-| `/home/yasas/Desktop/SimpleAAC-v2.0.0-Final-DEV.apk` (`profile` release-mode Dart) | `lk.yasas.simpleaac.dev` | `138,083,049` bytes (`131.7 MiB`) | `bcece064a72933051005544be8f97ed88918a9b531ce821d37ebbb199bc95b8c` |
-| `build/app/outputs/flutter-apk/app-release.apk` (`release` R8 universal) | `lk.yasas.simpleaac` | `114,629,028` bytes (`109.3 MiB`) | `49fc0fbabfb792c5787ec1a8c4eff2316443bfe26f547c624bdca3a3b95c9605` |
-| `/home/yasas/Desktop/SimpleAAC-v2.0.0-RC.aab` (`release` R8 App Bundle) | `lk.yasas.simpleaac` | `94,546,557` bytes (`90.2 MiB`) | `c312c24031a8f1c709b02bffb14c0fb24d373312f53466e69622399288086493` |
+| `/home/yasas/Desktop/SimpleAAC-v2.0.0-Final-DEV.apk` (`profile` release-mode Dart) | `lk.yasas.simpleaac.dev` | `165,298,744` bytes (`157.6 MiB`) | `77aa3da11495848e46e5493c318eebe8cf1c2dd623e1be9a90f4a451ff9b4cbd` |
+| `build/app/outputs/flutter-apk/app-release.apk` (`release` R8 universal) | `lk.yasas.simpleaac` | `114,645,860` bytes (`109.3 MiB`) | `aba0d765411005342cb03cabbb27cad94a3ba0b1685fdfbb08697b6bfa513e71` |
+| `/home/yasas/Desktop/SimpleAAC-v2.0.0-RC.aab` (`release` R8 App Bundle) | `lk.yasas.simpleaac` | `94,582,271` bytes (`90.2 MiB`) | `9c5efacc0dd70540f235c4131678a72d34a1902d3c8d6102afef4a59155cb23a` |
 
 - **Frozen Production Branch:** `release/play-store-rc-20261121-v1.1.6` remains at `f40a6c6700754d13969f21d322e037dcc0c84680` (unchanged).
 - **Uncommitted QA PNGs:** Existing modified QA screenshots under `docs/qa/` preserved uncommitted as requested.
@@ -99,7 +100,7 @@
 | Quality Gate | Classification | Evidence / Notes |
 |---|---|---|
 | Static Analysis (`dart analyze lib test`) | **PASS** | 0 issues found |
-| Automated Regression Suite (`858` tests) | **PASS** | 858 passed, 0 failed, 6 skipped (pre-existing daily actions manifest) |
+| Automated Regression Suite (`862` tests) | **PASS** | 862 passed, 0 failed, 6 skipped (pre-existing daily actions manifest) |
 | Feature Tips Enhancement & Freeze | **PASS** | Offline catalogue, 1/session, persistent checkbox, Settings toggle & manual browser, EN/SI/TA, tests passed |
 | R8 Release APK & AAB Compilation | **PASS** | Both built and hashed cleanly (`2.0.0+17`) |
 | Security, Permissions & Manifest Audit | **PASS** | 0 new permissions, 0 new dependencies, `largeHeap` disabled |
