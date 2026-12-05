@@ -4283,7 +4283,6 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _handleExternalImportRequest(ExternalImportRequest request) async {
     if (!mounted || _isInitialLoading) return;
-    await ExternalImportService.acknowledgeImport(request.operationId);
 
     if (!ExternalImportService.tryBeginOperation(request.operationId)) {
       if (ExternalImportService.isOperationActive) {
@@ -4292,10 +4291,14 @@ class _HomePageState extends State<HomePage> {
               .errorCopy('CONCURRENT_OPERATION')
               .heading,
         );
+        return;
       }
+      await ExternalImportService.acknowledgeImport(request.operationId);
       await ExternalImportService.cleanupStagedFile(request.stagedPath);
       return;
     }
+
+    await ExternalImportService.acknowledgeImport(request.operationId);
 
     await Navigator.of(context).push(
       MaterialPageRoute<void>(

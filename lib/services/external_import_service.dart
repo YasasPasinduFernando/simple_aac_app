@@ -118,7 +118,14 @@ class ExternalImportService {
       final raw = await _channel.invokeMapMethod<dynamic, dynamic>('getPendingImport');
       if (raw == null) return null;
       return ExternalImportRequest.fromMap(raw);
-    } catch (_) {
+    } on MissingPluginException catch (e) {
+      debugPrint('[ExternalImportService] getPendingImport missing plugin: ${e.message}');
+      return null;
+    } on PlatformException catch (e) {
+      debugPrint('[ExternalImportService] getPendingImport platform error: ${e.code}');
+      return null;
+    } catch (e) {
+      debugPrint('[ExternalImportService] getPendingImport unexpected error: $e');
       return null;
     }
   }
@@ -129,7 +136,11 @@ class ExternalImportService {
       await _channel.invokeMethod<bool>('acknowledgeImport', {
         'operationId': operationId,
       });
-    } catch (_) {}
+    } on PlatformException catch (e) {
+      debugPrint('[ExternalImportService] acknowledgeImport platform error: ${e.code}');
+    } catch (e) {
+      debugPrint('[ExternalImportService] acknowledgeImport error: $e');
+    }
   }
 
   static Future<void> cleanupStagedFile(String? stagedPath) async {

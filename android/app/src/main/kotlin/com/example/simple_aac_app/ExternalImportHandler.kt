@@ -67,9 +67,16 @@ class ExternalImportHandler(private val context: Context) {
     fun cleanupAllStagedFiles() {
         ioExecutor.execute {
             try {
+                val activePath = (pendingPayload?.get("stagedPath") as? String)?.let {
+                    File(it).canonicalPath
+                }
                 val dir = File(context.cacheDir, STAGING_DIR_NAME)
                 if (dir.exists()) {
-                    dir.listFiles()?.forEach { it.deleteRecursively() }
+                    dir.listFiles()?.forEach { file ->
+                        if (activePath == null || file.canonicalPath != activePath) {
+                            file.deleteRecursively()
+                        }
+                    }
                 }
             } catch (_: Exception) {}
         }
