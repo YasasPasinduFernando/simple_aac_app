@@ -95,110 +95,125 @@ class CaregiverLockService {
     final expectedPin = await getFallbackPin();
     if (!context.mounted) return false;
 
-    final controller = TextEditingController();
-    String? errorMessage;
-
-    try {
-      final result = await showDialog<bool>(
+    final result = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (dialogCtx, setDialogState) {
-            return AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-              title: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE0F2FE),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.lock_rounded,
-                      color: Color(0xFF0369A1),
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ],
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    reason,
-                    style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: controller,
-                    autofocus: true,
-                    keyboardType: TextInputType.number,
-                    obscureText: true,
-                    maxLength: 4,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      letterSpacing: 10,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: '••••',
-                      errorText: errorMessage,
-                      counterText: '',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                    onSubmitted: (val) {
-                      if (val == expectedPin) {
-                        Navigator.of(dialogCtx).pop(true);
-                      } else {
-                        setDialogState(() {
-                          errorMessage = 'Incorrect PIN. Try again.';
-                          controller.clear();
-                        });
-                      }
-                    },
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogCtx).pop(false),
-                  child: const Text('Cancel'),
-                ),
-                FilledButton(
-                  onPressed: () {
-                    if (controller.text == expectedPin) {
-                      Navigator.of(dialogCtx).pop(true);
-                    } else {
-                      setDialogState(() {
-                        errorMessage = 'Incorrect PIN. Try again.';
-                        controller.clear();
-                      });
-                    }
-                  },
-                  child: const Text('Unlock'),
-                ),
-              ],
-            );
-          },
-        );
-      },
+      builder: (ctx) => _FallbackPinDialog(
+        title: title,
+        reason: reason,
+        expectedPin: expectedPin,
+      ),
     );
 
-      return result ?? false;
-    } finally {
-      controller.dispose();
+    return result ?? false;
+  }
+}
+
+class _FallbackPinDialog extends StatefulWidget {
+  final String title;
+  final String reason;
+  final String expectedPin;
+
+  const _FallbackPinDialog({
+    required this.title,
+    required this.reason,
+    required this.expectedPin,
+  });
+
+  @override
+  State<_FallbackPinDialog> createState() => _FallbackPinDialogState();
+}
+
+class _FallbackPinDialogState extends State<_FallbackPinDialog> {
+  final TextEditingController _controller = TextEditingController();
+  String? _errorMessage;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_controller.text == widget.expectedPin) {
+      Navigator.of(context).pop(true);
+    } else {
+      setState(() {
+        _errorMessage = 'Incorrect PIN. Try again.';
+        _controller.clear();
+      });
     }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      title: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFE0F2FE),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(
+              Icons.lock_rounded,
+              color: Color(0xFF0369A1),
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              widget.title,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            widget.reason,
+            style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            obscureText: true,
+            maxLength: 4,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 22,
+              letterSpacing: 10,
+              fontWeight: FontWeight.bold,
+            ),
+            decoration: InputDecoration(
+              hintText: '••••',
+              errorText: _errorMessage,
+              counterText: '',
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            ),
+            onSubmitted: (_) => _submit(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: const Text('Unlock'),
+        ),
+      ],
+    );
   }
 }
