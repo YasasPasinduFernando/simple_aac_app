@@ -3844,7 +3844,7 @@ class _HomePageState extends State<HomePage> {
               DialogOptionTile(
                 icon: Icons.download_rounded,
                 title: 'Downloads',
-                subtitle: 'Save aac_backup.zip to Downloads',
+                subtitle: 'Save Simple AAC backup (.sacc) to Downloads',
                 onTap: () async {
                   Navigator.pop(context);
                   await _backupToDownloads();
@@ -3964,8 +3964,7 @@ class _HomePageState extends State<HomePage> {
 
     try {
       final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['zip'],
+        type: FileType.any,
         withData: false,
       );
       if (result == null || !mounted) return;
@@ -4415,20 +4414,26 @@ class _HomePageState extends State<HomePage> {
       title: 'Preparing Backup...',
       subtitle: 'Packaging cards, GIFs & voice clips',
       task: () async {
-        final path = await BackupService.buildBackupZipToAppDocs(
+        final tempDir = await getTemporaryDirectory();
+        final outFile = File(
+          '${tempDir.path}/${BackupService.formatManualBackupFilename()}',
+        );
+        final built = await BackupService.buildBackupZipFile(
           cards,
+          outputFile: outFile,
           settings: _buildBackupSettings(),
         );
-        if (path == null) {
+        if (built == null) {
           _showMessage('Backup failed to create zip');
           return;
         }
-        sharePath = path;
+        sharePath = built.path;
       },
     );
     if (sharePath != null && mounted) {
       await BackupService.shareZipFile(
         sharePath!,
+        mimeType: 'application/vnd.lk.yasas.simpleaac.package',
         chooserTitle: 'Share AAC Backup',
       );
     }
@@ -4455,7 +4460,7 @@ class _HomePageState extends State<HomePage> {
           }
           final savedPath = await BackupService.saveFileToDownloads(
             tempZip.path,
-            'aac_backup.zip',
+            BackupService.formatManualBackupFilename(),
           );
           if (savedPath != null && savedPath.isNotEmpty) {
             _showMessage('Backup saved to $savedPath');
@@ -4485,8 +4490,7 @@ class _HomePageState extends State<HomePage> {
     File? tempPickedFile;
     try {
       final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['zip'],
+        type: FileType.any,
         withData: false,
       );
       if (result == null || !mounted) return;

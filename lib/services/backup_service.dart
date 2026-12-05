@@ -48,7 +48,14 @@ class BackupPreviewInfo {
 
 class BackupService {
   static const MethodChannel _channel = MethodChannel('aac_backup');
+  static const String fileExtension = '.sacc';
   static const int maxBackupCompressedBytes = 250 * 1024 * 1024; // 250 MB
+
+  static String formatManualBackupFilename([DateTime? when]) {
+    final dt = when ?? DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return 'SimpleAAC_Backup_${dt.year}-${two(dt.month)}-${two(dt.day)}_${two(dt.hour)}${two(dt.minute)}${two(dt.second)}$fileExtension';
+  }
   static const int maxBackupUncompressedBytes = 512 * 1024 * 1024; // 512 MB
   static const int maxSingleEntryBytes = 50 * 1024 * 1024; // 50 MB
   static const int maxCardsJsonBytes = 10 * 1024 * 1024; // 10 MB
@@ -734,7 +741,7 @@ class BackupService {
           cards: [],
           settings: {},
           errorMessage:
-              'This file is a shared card package (.simpleaac.zip). Please use Import Shared Cards instead.',
+              'This file is a shared card package (.sacc / .simpleaac.zip). Please use Import Shared Cards instead.',
         );
       }
       final directManifest = File('${tempDir.path}/cards.json');

@@ -808,11 +808,16 @@ class MainActivity : FlutterActivity() {
 
     private fun saveFileToDownloads(srcFile: File, fileName: String): String {
         val buffer = ByteArray(64 * 1024)
+        val downloadMimeType = if (fileName.endsWith(".sacc", ignoreCase = true)) {
+            "application/vnd.lk.yasas.simpleaac.package"
+        } else {
+            "application/zip"
+        }
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val resolver = applicationContext.contentResolver
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
-                put(MediaStore.MediaColumns.MIME_TYPE, "application/zip")
+                put(MediaStore.MediaColumns.MIME_TYPE, downloadMimeType)
                 put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }

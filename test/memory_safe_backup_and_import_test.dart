@@ -171,4 +171,38 @@ void main() {
     expect(inspection.backupPreview?.isValid, isTrue);
     expect(CardStorageService.countCards([card]), 1);
   });
+
+  test('.sacc extension produces identical archive bytes/size and validates via internal schema', () async {
+    final card = AACCard(
+      id: 'sacc_1',
+      label: 'Hello',
+      category: 'Social',
+      colorValue: 0xFF4CAF50,
+    );
+    final zipFile = File('${tempRoot.path}/export.zip');
+    final saccFile = File('${tempRoot.path}/${BackupService.formatManualBackupFilename()}');
+    expect(saccFile.path.endsWith('.sacc'), isTrue);
+
+    await BackupService.buildBackupZipFile([card], outputFile: zipFile);
+    await BackupService.buildBackupZipFile([card], outputFile: saccFile);
+    expect(await saccFile.length(), await zipFile.length());
+
+    final inspection = await ExternalImportService.inspectStagedFile(
+      stagedFile: saccFile,
+      displayName: saccFile.path.split('/').last,
+      currentCards: const [],
+    );
+    expect(inspection.kind, ExternalArchiveKind.fullBackup);
+    expect(inspection.backupPreview?.isValid, isTrue);
+
+    // Malicious non-ZIP renamed to .sacc is rejected
+    final fakeSacc = File('${tempRoot.path}/malicious.sacc');
+    await fakeSacc.writeAsString('not a zip archive');
+    final fakeInspection = await ExternalImportService.inspectStagedFile(
+      stagedFile: fakeSacc,
+      displayName: 'malicious.sacc',
+      currentCards: const [],
+    );
+    expect(fakeInspection.kind, ExternalArchiveKind.invalid);
+  });
 }
