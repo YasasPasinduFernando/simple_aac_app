@@ -8,6 +8,7 @@ import '../services/card_package_service.dart';
 import '../services/caregiver_lock_service.dart';
 import '../services/external_import_service.dart';
 import '../utils/external_import_strings.dart';
+import '../widgets/dialog_scrollbar.dart';
 import '../widgets/import_package_dialog.dart';
 
 enum _ExternalImportStage {
@@ -59,10 +60,12 @@ class _ExternalImportPageState extends State<ExternalImportPage> {
   bool _cleanedUp = false;
 
   ExternalImportStrings get _s => ExternalImportStrings(widget.language);
+  late final ScrollController _scrollController;
 
   @override
   void initState() {
     super.initState();
+    _scrollController = ScrollController();
     _caregiverUnlocked = !CaregiverLockService.instance.isEnabled;
     if (widget.request.errorCode != null) {
       _stage = _ExternalImportStage.error;
@@ -78,6 +81,7 @@ class _ExternalImportPageState extends State<ExternalImportPage> {
   @override
   void dispose() {
     _cancelToken.cancel();
+    _scrollController.dispose();
     _cleanupResources();
     super.dispose();
   }
@@ -291,14 +295,28 @@ class _ExternalImportPageState extends State<ExternalImportPage> {
               : null,
         ),
         body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: _buildStageBody(theme, cs),
-              ),
-            ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return DialogScrollbar(
+                controller: _scrollController,
+                child: SingleChildScrollView(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.all(20),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: (constraints.maxHeight - 40)
+                          .clamp(0.0, double.infinity),
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 560),
+                        child: _buildStageBody(theme, cs),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ),

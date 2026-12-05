@@ -4,6 +4,7 @@ import '../models/aac_card_model.dart';
 import '../models/recycle_bin_entry.dart';
 import '../services/recycle_bin_service.dart';
 import '../utils/card_image.dart';
+import '../widgets/dialog_scrollbar.dart';
 
 /// Screen displaying deleted cards and folders for up to 30 days.
 /// Provides safe restore, permanent deletion, and empty recycle bin actions.
@@ -34,16 +35,24 @@ class RecycleBinPage extends StatefulWidget {
 class _RecycleBinPageState extends State<RecycleBinPage> {
   List<RecycleBinEntry> _entries = [];
   bool _isLoading = true;
+  late final ScrollController _scrollController;
 
   @override
   void initState() {
     super.initState();
+    _scrollController = ScrollController();
     if (widget.initialEntriesForTesting != null) {
       _entries = List.from(widget.initialEntriesForTesting!);
       _isLoading = false;
     } else {
       _loadEntries();
     }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadEntries() async {
@@ -206,8 +215,11 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
             Expanded(
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator())
-                  : ListView(
-                      padding: const EdgeInsets.only(bottom: 24),
+                  : DialogScrollbar(
+                      controller: _scrollController,
+                      child: ListView(
+                        controller: _scrollController,
+                        padding: const EdgeInsets.only(bottom: 24),
                       children: [
                         const SizedBox(height: 12),
                         // 30-Day Info Callout
@@ -227,6 +239,7 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
                         ],
                       ],
                     ),
+                  ),
             ),
           ],
         ),

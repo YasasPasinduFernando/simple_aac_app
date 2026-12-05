@@ -2,8 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simple_aac_app/models/aac_card_model.dart';
+import 'package:simple_aac_app/models/recycle_bin_entry.dart';
+import 'package:simple_aac_app/pages/card_search_page.dart';
+import 'package:simple_aac_app/pages/external_import_page.dart';
 import 'package:simple_aac_app/pages/google_drive_backup_page.dart';
+import 'package:simple_aac_app/pages/recycle_bin_page.dart';
 import 'package:simple_aac_app/services/card_package_service.dart';
+import 'package:simple_aac_app/services/external_import_service.dart';
 import 'package:simple_aac_app/widgets/add_category_dialog.dart';
 import 'package:simple_aac_app/widgets/color_vision_dialog.dart';
 import 'package:simple_aac_app/widgets/dialog_scrollbar.dart';
@@ -630,6 +635,125 @@ void main() {
 
       expect(applied, isTrue);
       expect(find.byType(ResponsiveScrollDialog), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('ExternalImportPage, RecycleBinPage & CardSearchPage — DialogScrollbar', () {
+    testWidgets('ExternalImportPage renders DialogScrollbar on 640x360 landscape',
+        (tester) async {
+      tester.view.physicalSize = const Size(640, 360);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(useMaterial3: true),
+          home: ExternalImportPage(
+            request: const ExternalImportRequest(
+              operationId: 'op_scroll_test',
+              stagedPath: null,
+              displayName: 'invalid.mp4',
+              sizeBytes: 0,
+              errorCode: 'UNSUPPORTED_FORMAT',
+            ),
+            currentCards: const [],
+            visibleCardIdsByParent: const {},
+            language: 'en',
+            buildBackupSettings: () => const {},
+            onCardsChanged: () {},
+            onApplyFullRestore: (_) async {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DialogScrollbar), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('RecycleBinPage renders DialogScrollbar in empty & populated states on 640x360 landscape',
+        (tester) async {
+      tester.view.physicalSize = const Size(640, 360);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: RecycleBinPage(
+            activeCards: [],
+            initialEntriesForTesting: [],
+            isDarkMode: true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DialogScrollbar), findsOneWidget);
+      expect(find.text('Your Recycle Bin is empty'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      final entries = [
+        for (var i = 0; i < 4; i++)
+          RecycleBinEntry(
+            entryId: 'entry_$i',
+            deletedAtUtc: DateTime.now().toUtc(),
+            parentId: null,
+            originalIndex: i,
+            card: AACCard(
+              id: 'del_$i',
+              label: 'Deleted $i',
+              category: 'General',
+              colorValue: Colors.blue.value,
+            ),
+          ),
+      ];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RecycleBinPage(
+            key: UniqueKey(),
+            activeCards: const [],
+            initialEntriesForTesting: entries,
+            isDarkMode: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DialogScrollbar), findsOneWidget);
+      final emptyBinBtn = find.text('Empty Recycle Bin');
+      await tester.scrollUntilVisible(
+        emptyBinBtn,
+        150,
+        scrollable: find.descendant(
+          of: find.byType(RecycleBinPage),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(emptyBinBtn, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('CardSearchPage renders DialogScrollbar on 640x360 landscape',
+        (tester) async {
+      tester.view.physicalSize = const Size(640, 360);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CardSearchPage(
+            allCards: sampleCards(),
+            boardLanguage: 'en',
+            gridColumns: 2,
+            onSpeakCard: (_) async {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DialogScrollbar), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

@@ -5,6 +5,7 @@ import '../services/card_search_service.dart';
 import '../services/starter_pack_service.dart';
 import '../utils/card_image.dart';
 import '../utils/card_search_strings.dart';
+import '../widgets/dialog_scrollbar.dart';
 
 /// Adaptive, keyboard-aware, offline multilingual Card Search route.
 class CardSearchPage extends StatefulWidget {
@@ -229,7 +230,9 @@ class _CardSearchPageState extends State<CardSearchPage> {
   }
 
   Widget _buildCompactList(ThemeData theme, ColorScheme cs) {
-    return ListView.separated(
+    return DialogScrollbar(
+      controller: _scrollController,
+      child: ListView.separated(
       controller: _scrollController,
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       itemCount: _results.length,
@@ -316,6 +319,7 @@ class _CardSearchPageState extends State<CardSearchPage> {
           ),
         );
       },
+      ),
     );
   }
 
@@ -330,7 +334,9 @@ class _CardSearchPageState extends State<CardSearchPage> {
             ? 3
             : widget.gridColumns.clamp(2, 3);
 
-    return GridView.builder(
+    return DialogScrollbar(
+      controller: _scrollController,
+      child: GridView.builder(
       controller: _scrollController,
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -419,6 +425,7 @@ class _CardSearchPageState extends State<CardSearchPage> {
           ),
         );
       },
+      ),
     );
   }
 }
