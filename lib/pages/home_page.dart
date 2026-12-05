@@ -6133,11 +6133,11 @@ class _HomePageState extends State<HomePage> {
                         }
                       });
 
-                      final double childAspectRatio;
+                      final double baseAspectRatio;
                       if (effectiveCols == 1) {
-                        childAspectRatio = isEditMode ? 1.8 : 2.2;
+                        baseAspectRatio = isEditMode ? 1.8 : 2.2;
                       } else {
-                        childAspectRatio = isEditMode
+                        baseAspectRatio = isEditMode
                             ? (isTablet ? 0.84 : 0.78)
                             : (isTablet ? 1.05 : 0.98);
                       }
@@ -6146,6 +6146,23 @@ class _HomePageState extends State<HomePage> {
                           ((contentWidth - (padding * 2) - ((effectiveCols - 1) * spacing)) /
                                   effectiveCols)
                               .clamp(40.0, 1200.0);
+
+                      final bool isLandscapeViewport =
+                          MediaQuery.of(context).orientation == Orientation.landscape;
+                      double childAspectRatio = baseAspectRatio;
+                      if (isLandscapeViewport &&
+                          constraints.maxHeight.isFinite &&
+                          constraints.maxHeight > 0) {
+                        final double naturalCardHeight = cardLogicalWidth / baseAspectRatio;
+                        final double minFirstRowHeight = isEditMode ? 120.0 : 96.0;
+                        final double maxFirstRowHeight =
+                            (constraints.maxHeight - (padding * 2))
+                                .clamp(minFirstRowHeight, double.infinity);
+                        if (naturalCardHeight > maxFirstRowHeight) {
+                          childAspectRatio =
+                              (cardLogicalWidth / maxFirstRowHeight).clamp(0.4, 6.0);
+                        }
+                      }
 
                       final gridView = GridView.builder(
                         key: viewKey,
