@@ -75,13 +75,19 @@ class MainActivity : FlutterActivity() {
     private val visionExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    private fun getOrCreateExternalImportHandler(): ExternalImportHandler {
+        return externalImportHandler ?: ExternalImportHandler(applicationContext).also {
+            externalImportHandler = it
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) {
             isSystemProcessRecreation = true
             restoredFolderStack = savedInstanceState.getStringArrayList("saved_parent_stack_ids")
         }
-        externalImportHandler = ExternalImportHandler(applicationContext).also { handler ->
+        getOrCreateExternalImportHandler().also { handler ->
             handler.cleanupAllStagedFiles()
             if (savedInstanceState == null) {
                 handler.handleIntent(intent, isWarmStart = false)
@@ -175,7 +181,7 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             ExternalImportHandler.CHANNEL_NAME
         )
-        externalImportHandler?.attachChannel(extChannel)
+        getOrCreateExternalImportHandler().attachChannel(extChannel)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 if (call.method == "saveToDownloads") {

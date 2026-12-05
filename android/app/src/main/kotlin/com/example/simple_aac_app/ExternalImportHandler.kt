@@ -377,7 +377,7 @@ class ExternalImportHandler(private val context: Context) {
 
     private fun deliverPayload(payload: Map<String, Any?>, isWarmStart: Boolean) {
         pendingPayload = payload
-        if (isWarmStart) {
+        if (isWarmStart || channel != null) {
             mainHandler.post {
                 try {
                     channel?.invokeMethod("onExternalImport", payload)

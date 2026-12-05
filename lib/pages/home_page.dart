@@ -4286,8 +4286,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _handleExternalImportRequest(ExternalImportRequest request) async {
-    await ExternalImportService.acknowledgeImport(request.operationId);
     if (!mounted || _isInitialLoading) return;
+    await ExternalImportService.acknowledgeImport(request.operationId);
 
     if (!ExternalImportService.tryBeginOperation(request.operationId)) {
       if (ExternalImportService.isOperationActive) {
