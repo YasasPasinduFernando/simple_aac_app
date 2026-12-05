@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simple_aac_app/models/aac_card_model.dart';
 import 'package:simple_aac_app/pages/home_page.dart';
+import 'package:simple_aac_app/services/feature_tips_service.dart';
 import 'package:simple_aac_app/services/network_policy_service.dart';
 import 'package:simple_aac_app/widgets/card_editor_dialog.dart';
 import 'package:simple_aac_app/widgets/manage_sub_cards_dialog.dart';
@@ -735,6 +736,7 @@ void main() {
 
   group('Move Up Destination Feedback, View Action & Drag Breadcrumb Hint', () {
     setUp(() {
+      FeatureTipsService.resetForTesting();
       HomePage.skipSplashForTesting = true;
       HomePage.enablePersonalizeInit = false;
       HomePage.enableTutorialInit = false;
@@ -823,16 +825,23 @@ void main() {
       await gesture.moveTo(target);
       await tester.pump(const Duration(milliseconds: 50));
 
-      // Contextual drag hint should appear while dragging near breadcrumb
+      // Contextual drag hint should appear once near breadcrumb with Close (X)
       expect(find.text('Drop here to move up'), findsOneWidget);
       expect(find.byKey(const ValueKey('drag_breadcrumb_hint_sticker')),
           findsOneWidget);
+      expect(find.byKey(const ValueKey('drag_breadcrumb_hint_close_btn')),
+          findsOneWidget);
+
+      // Auto-dismisses after ~2 seconds even before drop
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.byKey(const ValueKey('drag_breadcrumb_hint_sticker')),
+          findsNothing);
 
       // Drop on Move Up area
       await gesture.up();
       await tester.pumpAndSettle();
 
-      // Hint disappears after drop
+      // Hint stays hidden after drop
       expect(find.byKey(const ValueKey('drag_breadcrumb_hint_sticker')),
           findsNothing);
 
@@ -849,6 +858,59 @@ void main() {
       expect(find.byKey(const ValueKey('edit_mode_bar')), findsOneWidget);
       expect(find.text('Father'), findsOneWidget);
       expect(find.text('Family'), findsOneWidget);
+
+      // Second drag in same session must NOT display hint again
+      final secondStart = tester.getCenter(find.text('Hello'));
+      final secondTarget =
+          tester.getCenter(find.byKey(const ValueKey('edit_mode_breadcrumb_back')));
+      final g2 = await tester.startGesture(secondStart);
+      await tester.pump(const Duration(milliseconds: 400));
+      await g2.moveTo(secondTarget);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byKey(const ValueKey('drag_breadcrumb_hint_sticker')),
+          findsNothing);
+      await g2.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'Drag breadcrumb hint is suppressed when Show Tips on Startup is disabled',
+        (tester) async {
+      FeatureTipsService.resetForTesting(showStartupTips: false);
+      SharedPreferences.setMockInitialValues({
+        'has_completed_personalize_setup': true,
+        'online_features_enabled': false,
+        'grid_columns': 2,
+        FeatureTipsService.prefShowStartupTips: false,
+      });
+      tester.view.physicalSize = const Size(412, 892);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(const MaterialApp(home: HomePage()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Default'));
+      await tester.pumpAndSettle();
+      tester.state<ScaffoldState>(find.byType(Scaffold)).openEndDrawer();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Enable Edit Mode'));
+      await tester.pumpAndSettle();
+
+      final start = tester.getCenter(find.text('Hello'));
+      final target =
+          tester.getCenter(find.byKey(const ValueKey('edit_mode_breadcrumb_back')));
+      final gesture = await tester.startGesture(start);
+      await tester.pump(const Duration(milliseconds: 400));
+      await gesture.moveTo(target);
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.byKey(const ValueKey('drag_breadcrumb_hint_sticker')),
+          findsNothing);
+      await gesture.up();
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
   });

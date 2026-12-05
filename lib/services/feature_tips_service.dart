@@ -58,11 +58,18 @@ class FeatureTipsService {
   bool _showStartupTips = true;
   int _lastTipIndex = -1;
   bool _sessionConsumed = false;
+  bool _dragNavigationHintShownThisSession = false;
   bool _loaded = false;
 
   bool get showStartupTips => _showStartupTips;
   int get lastTipIndex => _lastTipIndex;
   bool get hasSessionConsumed => _sessionConsumed;
+  bool get canShowDragNavigationHint =>
+      _showStartupTips && !_dragNavigationHintShownThisSession;
+
+  void markDragNavigationHintShown() {
+    _dragNavigationHintShownThisSession = true;
+  }
 
   static const List<FeatureTip> catalogue = [
     FeatureTip(
@@ -506,6 +513,7 @@ class FeatureTipsService {
     instance._showStartupTips = showStartupTips;
     instance._lastTipIndex = lastTipIndex;
     instance._sessionConsumed = sessionConsumed;
+    instance._dragNavigationHintShownThisSession = false;
     instance._loaded = false;
   }
 }

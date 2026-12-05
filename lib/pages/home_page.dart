@@ -223,7 +223,7 @@ class _HomePageState extends State<HomePage> {
   double _autoScrollVelocityX = 0.0;
   final ValueNotifier<bool> _isEditCardDraggingNotifier =
       ValueNotifier<bool>(false);
-  bool _dragHintShownThisDrag = false;
+  Timer? _dragHintAutoDismissTimer;
   static const int _defaultPrimaryColorValue = 0xFF0277BD;
   int _themePrimaryColor = _defaultPrimaryColorValue;
   int _themeTextColor = Colors.white.value;
@@ -3244,12 +3244,17 @@ class _HomePageState extends State<HomePage> {
     final localPos = gridBox.globalToLocal(globalPosition);
     final width = gridBox.size.width;
     final height = gridBox.size.height;
-    final hintThresholdY = height * 0.45 > 140.0 ? height * 0.45 : 140.0;
     if (activeParentCard != null &&
-        !_dragHintShownThisDrag &&
-        localPos.dy <= hintThresholdY) {
-      _dragHintShownThisDrag = true;
+        localPos.dy <= 72.0 &&
+        FeatureTipsService.instance.canShowDragNavigationHint) {
+      FeatureTipsService.instance.markDragNavigationHintShown();
       _isEditCardDraggingNotifier.value = true;
+      _dragHintAutoDismissTimer?.cancel();
+      _dragHintAutoDismissTimer = Timer(const Duration(seconds: 2), () {
+        if (mounted) {
+          _dismissDragBreadcrumbHint();
+        }
+      });
     }
     const edgeMargin = 72.0;
     const maxSpeed = 14.0;
@@ -3361,12 +3366,17 @@ class _HomePageState extends State<HomePage> {
     _autoScrollVelocityX = 0.0;
   }
 
-  void _endEditCardDrag() {
-    _stopAutoScroll();
-    _dragHintShownThisDrag = false;
+  void _dismissDragBreadcrumbHint() {
+    _dragHintAutoDismissTimer?.cancel();
+    _dragHintAutoDismissTimer = null;
     if (_isEditCardDraggingNotifier.value) {
       _isEditCardDraggingNotifier.value = false;
     }
+  }
+
+  void _endEditCardDrag() {
+    _stopAutoScroll();
+    _dismissDragBreadcrumbHint();
   }
 
   List<AACCard> _cloneCards(List<AACCard> source) {
@@ -6299,11 +6309,12 @@ class _HomePageState extends State<HomePage> {
       valueListenable: _isEditCardDraggingNotifier,
       builder: (context, isDragging, _) {
         if (!isDragging) return const SizedBox.shrink();
-        return Align(
-          alignment: Alignment.topLeft,
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
           child: Container(
             key: const ValueKey('drag_breadcrumb_hint_sticker'),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
             decoration: BoxDecoration(
               color: _isDarkMode
                   ? const Color(0xFF0F172A).withOpacity(0.94)
@@ -6315,14 +6326,13 @@ class _HomePageState extends State<HomePage> {
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(_isDarkMode ? 0.45 : 0.14),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
+                  color: Colors.black.withOpacity(_isDarkMode ? 0.35 : 0.10),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
                 ),
               ],
             ),
             child: Row(
-              mainAxisSize: MainAxisSize.min,
               children: [
                 const Icon(
                   Icons.arrow_upward_rounded,
@@ -6336,7 +6346,7 @@ class _HomePageState extends State<HomePage> {
                   color: Color(0xFF0284C7),
                 ),
                 const SizedBox(width: 6),
-                Flexible(
+                Expanded(
                   child: Text(
                     hintText,
                     maxLines: 2,
@@ -6348,6 +6358,23 @@ class _HomePageState extends State<HomePage> {
                           _isDarkMode ? Colors.white : const Color(0xFF0F172A),
                     ),
                   ),
+                ),
+                IconButton(
+                  key: const ValueKey('drag_breadcrumb_hint_close_btn'),
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 16,
+                    color: _isDarkMode
+                        ? Colors.white70
+                        : const Color(0xFF475569),
+                  ),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 28,
+                    minHeight: 28,
+                  ),
+                  tooltip: 'Close',
+                  onPressed: _dismissDragBreadcrumbHint,
                 ),
               ],
             ),
@@ -6500,9 +6527,10 @@ class _HomePageState extends State<HomePage> {
               }
             },
           ),
-          if (activeParentCard != null)
-            _buildEditBreadcrumbBar(themePrimary, themeText)
-          else
+          if (activeParentCard != null) ...[
+            _buildEditBreadcrumbBar(themePrimary, themeText),
+            _buildDragBreadcrumbHintSticker(),
+          ] else
             _buildEditHintBar(),
         ],
       );
@@ -6810,16 +6838,6 @@ class _HomePageState extends State<HomePage> {
                     },
                   ),
                 ),
-                if (isEditMode && activeParentCard != null)
-                  Positioned(
-                    top: 6,
-                    left: 12,
-                    right: 12,
-                    child: IgnorePointer(
-                      ignoring: true,
-                      child: _buildDragBreadcrumbHintSticker(),
-                    ),
-                  ),
               ],
             ),
           ),
@@ -8069,6 +8087,7 @@ class _HomePageState extends State<HomePage> {
     _gridController.dispose();
     _horizontalScrollController.removeListener(_handleHorizontalScroll);
     _horizontalScrollController.dispose();
+    _dragHintAutoDismissTimer?.cancel();
     _isEditCardDraggingNotifier.dispose();
     super.dispose();
   }
