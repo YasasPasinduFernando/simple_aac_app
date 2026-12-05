@@ -135,7 +135,10 @@ void main() {
     expect(find.byKey(const ValueKey('landscape_nav_orientation')), findsNothing);
     expect(find.byKey(const ValueKey('landscape_nav_hide_bar')), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('landscape_nav_hide_bar')));
+    final hideBarBtn = find.byKey(const ValueKey('landscape_nav_hide_bar'));
+    await tester.ensureVisible(hideBarBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(hideBarBtn);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('landscape_edge_reveal_handle')),
         findsOneWidget);
