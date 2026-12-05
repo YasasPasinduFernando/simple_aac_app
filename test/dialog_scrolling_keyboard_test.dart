@@ -19,6 +19,7 @@ import 'package:simple_aac_app/widgets/professional_color_picker_dialog.dart';
 import 'package:simple_aac_app/widgets/select_category_dialog.dart';
 import 'package:simple_aac_app/widgets/select_grid_size_dialog.dart';
 import 'package:simple_aac_app/widgets/tutorial/welcome_tour_dialog.dart';
+import 'package:simple_aac_app/widgets/visible_cards_dialog.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -825,6 +826,85 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(DialogScrollbar), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('VisibleCardsDialog — Landscape Constrained Height & Scrollbar', () {
+    testWidgets(
+        'VisibleCardsDialog scrolls through 20 cards cleanly on 640x360 landscape with 1.3x text scale and unclipped preview',
+        (tester) async {
+      tester.view.physicalSize = const Size(640, 360);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final twentyCards = [
+        for (var i = 0; i < 20; i++)
+          AACCard(
+            id: 'card_$i',
+            label: 'Card $i',
+            category: 'Social',
+            colorValue: Colors.amber.value,
+          ),
+      ];
+      final initialSelected = {for (final c in twentyCards) c.id};
+      Set<String>? savedSelected;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(640, 360),
+              textScaler: TextScaler.linear(1.3),
+            ),
+            child: Scaffold(
+              body: VisibleCardsDialog(
+                cards: twentyCards,
+                initialSelectedIds: initialSelected,
+                categoryName: 'All',
+                currentLanguage: 'en',
+                gridColumns: 5,
+                onSubmit: (selected) {
+                  savedSelected = selected;
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DialogScrollbar), findsOneWidget);
+      expect(find.text('Select all'), findsOneWidget);
+      expect(find.text('Clear all'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Scroll smoothly down to the 20th card and toggle it off
+      final listFinder = find.byKey(
+          const PageStorageKey<String>('visible_cards_list_storage_key'));
+      final lastTile = find.byKey(const ValueKey('visible_card_tile_card_19'));
+      final scrollView = tester.widget<CustomScrollView>(listFinder);
+      final controller = scrollView.controller!;
+      expect(controller.position.maxScrollExtent, greaterThan(400));
+      controller.jumpTo(controller.position.maxScrollExtent - 180);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(lastTile);
+      await tester.pumpAndSettle();
+      await tester.tap(lastTile);
+      await tester.pumpAndSettle();
+
+      // Scroll to Done and apply
+      final doneBtn = find.text('Done');
+      controller.jumpTo(controller.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(doneBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(doneBtn);
+      await tester.pumpAndSettle();
+
+      expect(savedSelected, isNotNull);
+      expect(savedSelected!.contains('card_19'), isFalse);
+      expect(savedSelected!.length, 19);
       expect(tester.takeException(), isNull);
     });
   });

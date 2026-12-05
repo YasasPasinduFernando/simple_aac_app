@@ -762,7 +762,7 @@ class HomeDrawer extends StatelessWidget {
                                   ),
                                 ),
                                 child: const Text(
-                                  'v1.1.6',
+                                  'v2.0.0',
                                   style: TextStyle(
                                     color: Colors.white,
                                     fontSize: 10.5,
