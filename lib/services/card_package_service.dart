@@ -137,6 +137,7 @@ class CardPackageService {
   static const int maxUncompressedBytes = 250 * 1024 * 1024; // 250 MB
   static const int maxSingleEntryBytes = 50 * 1024 * 1024; // 50 MB
   static const int maxCardsJsonBytes = 10 * 1024 * 1024; // 10 MB
+  static const int maxEntryCount = 5000;
   static const int maxCompressionRatio = 100;
   static const int maxCardCount = 2000;
   static const int maxFolderDepth = 10;
@@ -1058,6 +1059,11 @@ class CardPackageService {
     final input = InputFileStream(sourceFile.path);
     try {
       final archive = ZipDecoder().decodeBuffer(input);
+      if (archive.length > maxEntryCount) {
+        throw const CardPackageException(
+          'Archive exceeds maximum safe entry count.',
+        );
+      }
       final seenEntries = <String>{};
       var totalDeclaredBytes = 0;
       var totalUncompressed = 0;
@@ -1110,35 +1116,52 @@ class CardPackageService {
 
           // Pre-allocation bounds check from ZIP header
           final declaredSize = entry.size;
-          if (declaredSize > maxSingleEntryBytes ||
+          if (declaredSize < 0 ||
+              declaredSize > maxSingleEntryBytes ||
               totalDeclaredBytes + declaredSize > maxUncompressedBytes) {
             throw const CardPackageException(
               'Archive entry exceeds safe size limits.',
             );
           }
           totalDeclaredBytes += declaredSize;
+          if (compressedArchiveBytes > 0 &&
+              (totalDeclaredBytes / compressedArchiveBytes) > maxCompressionRatio) {
+            throw const CardPackageException(
+              'Archive compression ratio exceeds safe threshold.',
+            );
+          }
 
-          final content = entry.content as List<int>;
-          if (content.length > maxSingleEntryBytes) {
+          final outFile = File(outPath);
+          await outFile.parent.create(recursive: true);
+          final outStream = OutputFileStream(outFile.path);
+          try {
+            entry.writeContent(outStream, freeMemory: true);
+          } finally {
+            await outStream.close();
+            entry.clear();
+          }
+
+          final actualLen = await outFile.length();
+          if (actualLen > maxSingleEntryBytes) {
+            await outFile.delete();
             throw const CardPackageException(
               'Archive entry exceeds 50 MB single-file limit.',
             );
           }
-          totalUncompressed += content.length;
+          totalUncompressed += actualLen;
           if (totalUncompressed > maxUncompressedBytes) {
+            await outFile.delete();
             throw const CardPackageException(
               'Archive exceeds 250 MB total uncompressed limit.',
             );
           }
           if (compressedArchiveBytes > 0 &&
               (totalUncompressed / compressedArchiveBytes) > maxCompressionRatio) {
+            await outFile.delete();
             throw const CardPackageException(
               'Archive compression ratio exceeds safe threshold.',
             );
           }
-          final outFile = File(outPath);
-          await outFile.parent.create(recursive: true);
-          await outFile.writeAsBytes(content, flush: true);
         } else {
           await Directory(outPath).create(recursive: true);
         }
