@@ -436,4 +436,158 @@ void main() {
     expect(find.text('Home / Animals / Pets'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+      'Scan again keeps Devices nearby visible without flashing readiness check and blocks duplicate rescans',
+      (tester) async {
+    final controller = StreamController<NearbyEvent>.broadcast();
+    NearbyTransferDialog.eventsOverride = controller.stream;
+
+    var envCalls = 0;
+    Completer<NearbyEnvironmentStatus>? pendingEnv;
+    const readyStatus = NearbyEnvironmentStatus(
+      hasGms: true,
+      isBluetoothEnabled: true,
+      isWifiEnabled: true,
+      hasPermissions: true,
+      missingPermissions: [],
+      sdkInt: 34,
+      sessionDeviceName: 'Samsung A34 · 4821',
+    );
+    NearbySharingService.environmentCheckOverride = () {
+      envCalls++;
+      if (envCalls == 1) {
+        return Future.value(readyStatus);
+      }
+      pendingEnv = Completer<NearbyEnvironmentStatus>();
+      return pendingEnv!.future;
+    };
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: NearbyTransferDialog(
+            isSender: true,
+            filePathToSend: '/tmp/test.simpleaac.zip',
+            title: 'Share Nearby',
+            subtitle: 'Animals',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+
+    expect(find.text('Devices nearby'), findsOneWidget);
+    expect(find.text('Checking device readiness...'), findsNothing);
+    final initialDiscoveries =
+        methodCalls.where((c) => c.method == 'startDiscovery').length;
+    expect(initialDiscoveries, 1);
+
+    // Tap Scan again: dialog must remain on Devices nearby while checkEnvironment is pending.
+    await tester.ensureVisible(find.text('Scan again'));
+    await tester.tap(find.text('Scan again'));
+    await tester.pump();
+
+    expect(find.text('Devices nearby'), findsOneWidget);
+    expect(find.text('Checking device readiness...'), findsNothing);
+
+    // Rapid duplicate tap while rescanning must be ignored.
+    await tester.tap(find.text('Scan again'), warnIfMissed: false);
+    await tester.pump();
+    expect(envCalls, 2);
+
+    pendingEnv!.complete(readyStatus);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+
+    expect(find.text('Devices nearby'), findsOneWidget);
+    expect(find.text('Checking device readiness...'), findsNothing);
+    expect(
+      methodCalls.where((c) => c.method == 'startDiscovery').length,
+      2,
+    );
+    await controller.close();
+  });
+
+  testWidgets(
+      'Scan again still surfaces setup guidance if Bluetooth becomes disabled and ignores late callback after Cancel',
+      (tester) async {
+    final controller = StreamController<NearbyEvent>.broadcast();
+    NearbyTransferDialog.eventsOverride = controller.stream;
+
+    var envCalls = 0;
+    Completer<NearbyEnvironmentStatus>? pendingEnv;
+    NearbySharingService.environmentCheckOverride = () {
+      envCalls++;
+      if (envCalls == 1) {
+        return Future.value(const NearbyEnvironmentStatus(
+          hasGms: true,
+          isBluetoothEnabled: true,
+          isWifiEnabled: true,
+          hasPermissions: true,
+          missingPermissions: [],
+          sdkInt: 34,
+          sessionDeviceName: 'Samsung A34 · 4821',
+        ));
+      }
+      if (envCalls == 2) {
+        return Future.value(const NearbyEnvironmentStatus(
+          hasGms: true,
+          isBluetoothEnabled: false,
+          isWifiEnabled: true,
+          hasPermissions: true,
+          missingPermissions: [],
+          sdkInt: 34,
+          sessionDeviceName: 'Samsung A34 · 4821',
+        ));
+      }
+      pendingEnv = Completer<NearbyEnvironmentStatus>();
+      return pendingEnv!.future;
+    };
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showDialog<bool>(
+                context: context,
+                builder: (_) => const NearbyTransferDialog(
+                  isSender: true,
+                  filePathToSend: '/tmp/test.simpleaac.zip',
+                  title: 'Share Nearby',
+                  subtitle: 'Animals',
+                ),
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+
+    // Rescan when Bluetooth is off -> must surface setup guidance honestly.
+    await tester.ensureVisible(find.text('Scan again'));
+    await tester.tap(find.text('Scan again'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+
+    expect(find.text('Turn on'), findsOneWidget);
+
+    // Re-enable readiness, continue to discovery, then cancel while rescan is pending.
+    NearbySharingService.environmentCheckOverride = () {
+      pendingEnv = Completer<NearbyEnvironmentStatus>();
+      return pendingEnv!.future;
+    };
+    await tester.tap(find.text('Cancel'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+
+    expect(find.text('Devices nearby'), findsNothing);
+    await controller.close();
+  });
 }
