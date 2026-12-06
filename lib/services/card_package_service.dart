@@ -155,7 +155,7 @@ class CardPackageService {
   static const String fileExtension = '.simpleaac.zip';
   static const String saccFileExtension = '.sacc';
   static const String managedImportsFolderId = 'simpleaac.managed.imports.v1';
-  static const String appVersion = '2.0.0+18';
+  static const String appVersion = '2.0.0+19';
   static const String _journalFileName = 'aac_import_journal.json';
 
   // Practical bounded limits for low-memory Android devices

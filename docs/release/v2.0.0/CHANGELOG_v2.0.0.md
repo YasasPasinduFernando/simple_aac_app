@@ -1,4 +1,9 @@
-# Simple AAC v2.0.0 (`2.0.0+17`) — Complete Internal Changelog (vs v1.1.6 `f40a6c6`)
+# Simple AAC v2.0.0 (`2.0.0+19`) — Complete Internal Changelog (vs v1.1.6 `f40a6c6`)
+
+## Release Compatibility & Stability Updates (`+18` / `+19`)
+- **Device Compatibility Recovery (`+18`):** Explicitly declared `android.hardware.bluetooth`, `android.hardware.wifi`, and `android.hardware.location` as `android:required="false"` in `AndroidManifest.xml`, preserving all Nearby Sharing permissions and recovering all 17 previously excluded Play Console device models.
+- **Nearby Sharing Rescan Flicker Fix (`+19`):** Updated `NearbyTransferDialog` (`lib/widgets/nearby_transfer_dialog.dart`) with in-place rescanning (`preserveDiscoveringUi: true`), `_isRescanning` duplicate-tap guard, and `_scanEpoch` cancellation/dispose guards so **Scan again** keeps **Devices nearby** visible without flashing `"Checking device readiness..."`.
+- **App Lifecycle Audit (`+19`):** Verified via `dumpsys activity exit-info` that the single observed background restart was normal Android `LOW_MEMORY` reclamation (`importance=400`), with zero crashes and preserved normal pause/resume state.
 
 ## Backup, Restore & Cloud Sync
 - **Personal Google Drive Backup & Restore:** Private `appDataFolder` REST v3 backup/restore (`GoogleDriveBackupManager.kt`, `GoogleDriveBackupService`, `GoogleDriveBackupPage`), Google account selection/switching, and disconnection.
