@@ -114,6 +114,8 @@ class _NearbyTransferDialogState extends State<NearbyTransferDialog>
   NearbyErrorInfo? _errorInfo;
   bool _autoExplainPermissions = false;
   bool _reduceMotion = false;
+  bool _isRescanning = false;
+  int _scanEpoch = 0;
 
   NearbySharingStrings get _s => NearbySharingStrings(widget.language);
 
@@ -138,6 +140,7 @@ class _NearbyTransferDialogState extends State<NearbyTransferDialog>
 
   @override
   void dispose() {
+    _scanEpoch++;
     WidgetsBinding.instance.removeObserver(this);
     _scanTimer?.cancel();
     _radarController.dispose();
@@ -182,10 +185,18 @@ class _NearbyTransferDialogState extends State<NearbyTransferDialog>
     } catch (_) {}
   }
 
-  Future<void> _initAndStart() async {
+  Future<void> _initAndStart({bool preserveDiscoveringUi = false}) async {
+    if (preserveDiscoveringUi && _isRescanning) return;
+    final epoch = ++_scanEpoch;
     _scanTimer?.cancel();
     setState(() {
-      _phase = _NearbyUiPhase.checking;
+      if (preserveDiscoveringUi) {
+        _isRescanning = true;
+        _phase = _NearbyUiPhase.discovering;
+      } else {
+        _isRescanning = false;
+        _phase = _NearbyUiPhase.checking;
+      }
       _errorInfo = null;
       _discovered.clear();
       _pendingEndpointId = null;
@@ -201,7 +212,7 @@ class _NearbyTransferDialogState extends State<NearbyTransferDialog>
 
     try {
       final status = await NearbySharingService.checkEnvironment();
-      if (!mounted) return;
+      if (!mounted || epoch != _scanEpoch) return;
       _envStatus = status;
 
       if (!status.isHardwareSupported) {
@@ -231,18 +242,26 @@ class _NearbyTransferDialogState extends State<NearbyTransferDialog>
         return;
       }
 
-      await _startRoleOperation(status);
+      await _startRoleOperation(status, epoch: epoch);
     } on Exception catch (e) {
-      if (!mounted) return;
+      if (!mounted || epoch != _scanEpoch) return;
       _showMappedError(
         e is NearbyException
             ? e.info
             : NearbyErrorMapper.fromEvent('UNKNOWN'),
       );
+    } finally {
+      if (mounted && epoch == _scanEpoch && _isRescanning) {
+        setState(() => _isRescanning = false);
+      }
     }
   }
 
-  Future<void> _startRoleOperation(NearbyEnvironmentStatus status) async {
+  Future<void> _startRoleOperation(
+    NearbyEnvironmentStatus status, {
+    int? epoch,
+  }) async {
+    final activeEpoch = epoch ?? _scanEpoch;
     final oldSub = _sub;
     _sub = null;
     unawaited(oldSub?.cancel());
@@ -268,7 +287,7 @@ class _NearbyTransferDialogState extends State<NearbyTransferDialog>
         );
       }
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || activeEpoch != _scanEpoch) return;
       final info = e is NearbyException
           ? e.info
           : NearbyErrorMapper.fromEvent('UNKNOWN');
@@ -508,6 +527,8 @@ class _NearbyTransferDialogState extends State<NearbyTransferDialog>
   }
 
   Future<void> _cancelAndClose() async {
+    _scanEpoch++;
+    _isRescanning = false;
     _scanTimer?.cancel();
     await NearbySharingService.cancelTransfer();
     if (mounted) {
@@ -1377,7 +1398,9 @@ class _NearbyTransferDialogState extends State<NearbyTransferDialog>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             OutlinedButton.icon(
-              onPressed: _initAndStart,
+              onPressed: _isRescanning
+                  ? null
+                  : () => _initAndStart(preserveDiscoveringUi: true),
               icon: const Icon(Icons.refresh_rounded, size: 18),
               label: Text(_s.scanAgain),
               style: OutlinedButton.styleFrom(
