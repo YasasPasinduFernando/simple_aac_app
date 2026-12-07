@@ -161,6 +161,8 @@ class CaregiverPinKeypadDialog extends StatefulWidget {
   final int pinLength;
   final String? legacyNotice;
   final String? initialError;
+  final DateTime? initialCooldownUntil;
+  final DateTime? Function()? cooldownUntilProvider;
   final bool showForgotPin;
   final Future<String?> Function(String pin)? onValidatePin;
   final VoidCallback? onForgotPin;
@@ -174,6 +176,8 @@ class CaregiverPinKeypadDialog extends StatefulWidget {
     this.pinLength = 4,
     this.legacyNotice,
     this.initialError,
+    this.initialCooldownUntil,
+    this.cooldownUntilProvider,
     this.showForgotPin = false,
     this.onValidatePin,
     this.onForgotPin,
@@ -186,31 +190,89 @@ class CaregiverPinKeypadDialog extends StatefulWidget {
 }
 
 class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   String _entered = '';
   String? _error;
   bool _submitting = false;
+  DateTime? _cooldownUntil;
+  Timer? _cooldownTimer;
   late final AnimationController _shakeController = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 300),
   );
 
   bool get _autoSubmit => widget.pinLength == 4;
+  bool get _isCooldownActive =>
+      _cooldownUntil != null && DateTime.now().isBefore(_cooldownUntil!);
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _error = widget.initialError;
+    _cooldownUntil =
+        widget.initialCooldownUntil ?? widget.cooldownUntilProvider?.call();
+    if (_isCooldownActive) {
+      _syncCooldown(notify: false);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted && _cooldownUntil != null) {
+      _syncCooldown();
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _cooldownTimer?.cancel();
     _shakeController.dispose();
     super.dispose();
   }
 
+  void _syncCooldown({bool notify = true}) {
+    final until = _cooldownUntil;
+    if (until == null) {
+      _cooldownTimer?.cancel();
+      _cooldownTimer = null;
+      return;
+    }
+    final remaining = until.difference(DateTime.now());
+    if (remaining <= Duration.zero) {
+      _cooldownTimer?.cancel();
+      _cooldownTimer = null;
+      if (notify && mounted) {
+        setState(() {
+          _cooldownUntil = null;
+          _error = null;
+        });
+      } else {
+        _cooldownUntil = null;
+        _error = null;
+      }
+      return;
+    }
+    final secs = (remaining.inMilliseconds / 1000).ceil().clamp(1, 30);
+    final msg = 'Too many incorrect PIN attempts. Try again in ${secs}s.';
+    if (notify && mounted) {
+      setState(() {
+        _error = msg;
+      });
+    } else {
+      _error = msg;
+    }
+    _cooldownTimer ??= Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => _syncCooldown(),
+    );
+  }
+
   void _tapDigit(String digit) {
-    if (_submitting || _entered.length >= widget.pinLength) return;
+    if (_submitting || _isCooldownActive || _entered.length >= widget.pinLength) {
+      return;
+    }
     HapticFeedback.selectionClick();
     final next = _entered + digit;
     final shouldAutoSubmit = _autoSubmit && next.length == widget.pinLength;
@@ -227,7 +289,7 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog>
   }
 
   void _backspace() {
-    if (_submitting || _entered.isEmpty) return;
+    if (_submitting || _isCooldownActive || _entered.isEmpty) return;
     HapticFeedback.selectionClick();
     setState(() {
       _entered = _entered.substring(0, _entered.length - 1);
@@ -236,7 +298,7 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog>
   }
 
   void _clear() {
-    if (_submitting || _entered.isEmpty) return;
+    if (_submitting || _isCooldownActive || _entered.isEmpty) return;
     HapticFeedback.selectionClick();
     setState(() {
       _entered = '';
@@ -246,6 +308,7 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog>
 
   Future<void> _submit({bool alreadyLocked = false}) async {
     if ((!alreadyLocked && _submitting) ||
+        _isCooldownActive ||
         _entered.length != widget.pinLength) {
       return;
     }
@@ -270,11 +333,18 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog>
       HapticFeedback.heavyImpact();
       final reduceMotion =
           MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+      final nextCooldown = widget.cooldownUntilProvider?.call();
       setState(() {
         _submitting = false;
         _entered = '';
         _error = errorMsg;
+        if (nextCooldown != null && DateTime.now().isBefore(nextCooldown)) {
+          _cooldownUntil = nextCooldown;
+        }
       });
+      if (_isCooldownActive) {
+        _syncCooldown();
+      }
       if (!reduceMotion) {
         _shakeController.forward(from: 0);
       }
@@ -467,7 +537,7 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog>
         constraints: const BoxConstraints(maxWidth: 300),
         child: _NumericKeypad(
           clearLabel: s.clear,
-          enabled: !_submitting,
+          enabled: !_submitting && !_isCooldownActive,
           compact: isVeryTight,
           onDigit: _tapDigit,
           onClear: _clear,
@@ -591,7 +661,11 @@ class _NumericKeypad extends StatelessWidget {
         : cs.surfaceContainerHighest.withValues(alpha: 0.5);
     final digitFill =
         isDark ? cs.surfaceContainerHigh : cs.surfaceContainerLowest;
-    final borderColor = cs.outlineVariant.withValues(alpha: 0.65);
+    final disabledFill = cs.onSurface.withValues(alpha: isDark ? 0.08 : 0.06);
+    final disabledFg = cs.onSurface.withValues(alpha: 0.34);
+    final borderColor = enabled
+        ? cs.outlineVariant.withValues(alpha: 0.65)
+        : cs.outlineVariant.withValues(alpha: 0.25);
 
     if (cell == 'CLEAR') {
       return Semantics(
@@ -604,6 +678,8 @@ class _NumericKeypad extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 4),
             backgroundColor: actionFill,
             foregroundColor: cs.onSurfaceVariant,
+            disabledBackgroundColor: disabledFill,
+            disabledForegroundColor: disabledFg,
             elevation: 0,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(13),
@@ -631,6 +707,8 @@ class _NumericKeypad extends StatelessWidget {
             minimumSize: Size(48, keyHeight),
             backgroundColor: actionFill,
             foregroundColor: cs.onSurfaceVariant,
+            disabledBackgroundColor: disabledFill,
+            disabledForegroundColor: disabledFg,
             elevation: 0,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(13),
@@ -651,6 +729,8 @@ class _NumericKeypad extends StatelessWidget {
           minimumSize: Size(48, keyHeight),
           backgroundColor: digitFill,
           foregroundColor: cs.onSurface,
+          disabledBackgroundColor: disabledFill,
+          disabledForegroundColor: disabledFg,
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(13),

@@ -661,5 +661,113 @@ void main() {
         expect(find.bySemanticsLabel('PIN entry, 0 of 4 digits entered'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'Five failed PIN attempts trigger 30s live cooldown, disable keypad, keep Cancel/Forgot PIN, and persist across restart',
+      (tester) async {
+        final service = CaregiverLockService.instance;
+        await service.init();
+        await service.setFallbackPin('0321');
+        await service.setEnabled(true);
+
+        Future<void> openPrompt(BuildContext ctx) async {
+          await service.authenticate(ctx, title: 'Edit Mode');
+        }
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => ElevatedButton(
+                  onPressed: () => openPrompt(ctx),
+                  child: const Text('Unlock'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Unlock'));
+        await tester.pumpAndSettle();
+
+        // Fail 5 times
+        for (var attempt = 0; attempt < 5; attempt++) {
+          for (final d in ['9', '9', '9', '9']) {
+            await tester.tap(find.byKey(ValueKey('caregiver_key_$d')));
+            await tester.pump();
+          }
+          await tester.pumpAndSettle();
+        }
+
+        expect(find.textContaining('Try again in 30s.'), findsOneWidget);
+        // All digits, Clear, Backspace disabled; Cancel and Forgot PIN remain enabled
+        for (final keyId in ['0', '1', '5', '9', 'clear', 'backspace']) {
+          final btn = tester.widget<FilledButton>(
+            find.byKey(ValueKey('caregiver_key_$keyId')),
+          );
+          expect(btn.onPressed, isNull);
+        }
+        expect(
+          tester
+              .widget<TextButton>(
+                find.byKey(const ValueKey('caregiver_pin_cancel_btn')),
+              )
+              .onPressed,
+          isNotNull,
+        );
+        expect(
+          tester
+              .widget<TextButton>(
+                find.byKey(const ValueKey('caregiver_pin_forgot_btn')),
+              )
+              .onPressed,
+          isNotNull,
+        );
+
+        // Dismiss dialog & simulate app restart: cooldown must still be active
+        await tester.tap(find.byKey(const ValueKey('caregiver_pin_cancel_btn')));
+        await tester.pumpAndSettle();
+
+        CaregiverLockService.resetForTesting();
+        final restartedService = CaregiverLockService.instance;
+        await restartedService.init();
+        expect(restartedService.activeCooldownUntil, isNotNull);
+
+        // Also verify live countdown expiration restores keypad availability
+        final shortUntil = DateTime.now().add(const Duration(seconds: 2));
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: CaregiverPinKeypadDialog(
+                title: 'Caregiver Verification',
+                subtitle: 'Enter your Simple AAC caregiver PIN.',
+                initialCooldownUntil: shortUntil,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.textContaining('Try again in 2s.'), findsOneWidget);
+        expect(
+          tester
+              .widget<FilledButton>(find.byKey(const ValueKey('caregiver_key_1')))
+              .onPressed,
+          isNull,
+        );
+
+        // Wait past 2s and tick timer
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 2200)),
+        );
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.textContaining('Try again in'), findsNothing);
+        expect(
+          tester
+              .widget<FilledButton>(find.byKey(const ValueKey('caregiver_key_1')))
+              .onPressed,
+          isNotNull,
+        );
+      },
+    );
   });
 }

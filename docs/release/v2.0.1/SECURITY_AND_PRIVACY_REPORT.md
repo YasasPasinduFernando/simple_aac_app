@@ -3,11 +3,11 @@
 ## 1. Caregiver Lock Security & API 24–36 Compatibility (`2.0.1+20`)
 - **Removed Silent `1234` Fallback:** New installations and non-legacy users never fall back to `1234`.
 - **Salted Iterated Verifier:** Custom PINs are hashed with a random 16-byte salt and 6,000 SHA-256 rounds (`package:crypto`) using constant-time comparison; plaintext `pref_caregiver_fallback_pin` is migrated and removed on `init()`.
+- **Persistent 30-Second Attempt Throttling:** 5 consecutive wrong PIN entries trigger a 30-second cooldown persisted in `SharedPreferences` (`pref_caregiver_pin_cooldown_until_ms`, `pref_caregiver_pin_failed_attempts`), disabling keypad input while keeping `Cancel` and `Forgot PIN?` accessible and preventing bypass via dialog close or app restart.
 - **No Credential Logging or IME Leak:** Custom PINs use an in-app numeric keypad (`CaregiverPinKeypadDialog`) with no `TextField` / Android keyboard, and `Semantics` announce only masked digit counts.
-- **Duplicate Submission & Race Guard:** Synchronous `_submitting` lock on the 4th digit disables keypad and cancel inputs during async verification so rapid taps cannot trigger duplicate or unauthorized actions.
+- **Duplicate Submission & Race Guard:** Synchronous `_submitting` lock on the 4th digit disables keypad and cancel inputs during async verification.
 - **Explicit Low-Assurance Recovery:** `Forgot PIN?` requires native OS screen-lock authentication (`KeyguardManager`) before resetting the app PIN, never resets on `isDeviceSecure()` alone, and never auto-executes blocked actions.
-- **API 24–36 OEM Authentication & System UI Hardening (`MainActivity.kt` & `values*/styles.xml`):** Added `try/catch` guards around `createConfirmDeviceCredentialIntent` + `startActivityForResult`, OEM security settings fallback chain, `WindowCompat.setDecorFitsSystemWindows(window, false)`, and API-appropriate navigation bar contrast styles (`values/`, `values-v27/`, `values-night/`, `values-night-v31/`).
-- **Attempt Throttling:** 5 consecutive wrong PIN entries trigger a 15-second cooldown.
+- **API 24–36 OEM & System UI Hardening (`MainActivity.kt` & `values*/styles.xml`):** `try/catch` guards around `createConfirmDeviceCredentialIntent` + `startActivityForResult`, OEM security settings fallback chain, `WindowCompat.setDecorFitsSystemWindows(window, false)`, and API-appropriate navigation bar contrast styles.
 
 ## 2. Signing Identities & Manifest (`2.0.1+20`)
 - **Production AAB (`lk.yasas.simpleaac`, `versionCode: 20`):** Upload Key SHA-1 `DD:25:A7:A1:E5:CE:56:2F:86:0D:91:23:27:6A:61:DA:61:0C:A0:63`.

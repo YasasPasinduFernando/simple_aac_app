@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
@@ -24,11 +25,15 @@ class CaregiverLockService {
   static const String prefPinLength = 'pref_caregiver_pin_length';
   static const String prefLegacyDefaultNotice =
       'pref_caregiver_legacy_default_notice';
+  static const String prefCooldownUntilMs =
+      'pref_caregiver_pin_cooldown_until_ms';
+  static const String prefFailedAttempts =
+      'pref_caregiver_pin_failed_attempts';
   static const String defaultFallbackPin = '1234';
 
   static const int _hashIterations = 6000;
   static const int _maxAttemptsBeforeCooldown = 5;
-  static const Duration _cooldownDuration = Duration(seconds: 15);
+  static const Duration _cooldownDuration = Duration(seconds: 30);
 
   static const MethodChannel _channel = MethodChannel('aac_auth');
 
@@ -57,6 +62,21 @@ class CaregiverLockService {
   bool get hasCustomPin => _pinHash != null && _pinSalt != null;
   int get pinLength => _pinLength;
   bool get hasLegacyDefaultNotice => _legacyDefaultNotice;
+
+  /// Returns the active cooldown end timestamp if still in the future.
+  DateTime? get activeCooldownUntil {
+    final until = _cooldownUntil;
+    if (until == null) return null;
+    final now = DateTime.now();
+    if (!now.isBefore(until)) {
+      _cooldownUntil = null;
+      return null;
+    }
+    if (until.difference(now) > _cooldownDuration) {
+      _cooldownUntil = now.add(_cooldownDuration);
+    }
+    return _cooldownUntil;
+  }
 
   void setLanguage(String lang) {
     _language = lang;
@@ -105,6 +125,22 @@ class CaregiverLockService {
     _pinSalt = prefs.getString(prefPinSalt);
     _pinLength = prefs.getInt(prefPinLength) ?? 4;
     _legacyDefaultNotice = prefs.getBool(prefLegacyDefaultNotice) ?? false;
+    _failedAttempts = prefs.getInt(prefFailedAttempts) ?? 0;
+    final storedCooldownMs = prefs.getInt(prefCooldownUntilMs);
+    if (storedCooldownMs != null) {
+      final restored = DateTime.fromMillisecondsSinceEpoch(storedCooldownMs);
+      final now = DateTime.now();
+      if (now.isBefore(restored)) {
+        _cooldownUntil = restored.difference(now) > _cooldownDuration
+            ? now.add(_cooldownDuration)
+            : restored;
+      } else {
+        _cooldownUntil = null;
+        await prefs.remove(prefCooldownUntilMs);
+      }
+    } else {
+      _cooldownUntil = null;
+    }
 
     if (storedModeRaw != null) {
       _mode = _modeFromString(storedModeRaw);
@@ -314,18 +350,28 @@ class CaregiverLockService {
     return res?['success'] == true;
   }
 
+  Future<void> _persistThrottleState() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (_failedAttempts > 0) {
+      await prefs.setInt(prefFailedAttempts, _failedAttempts);
+    } else {
+      await prefs.remove(prefFailedAttempts);
+    }
+    final until = activeCooldownUntil;
+    if (until != null) {
+      await prefs.setInt(prefCooldownUntilMs, until.millisecondsSinceEpoch);
+    } else {
+      await prefs.remove(prefCooldownUntilMs);
+    }
+  }
+
   Future<bool> _promptVerifyCustomPin(
     BuildContext context, {
     required String title,
   }) async {
     final s = CaregiverLockStrings(_language);
     var forgotTriggered = false;
-    final now = DateTime.now();
-    String? initialError;
-    if (_cooldownUntil != null && now.isBefore(_cooldownUntil!)) {
-      final secs = _cooldownUntil!.difference(now).inSeconds + 1;
-      initialError = 'Too many attempts. Try again in ${secs}s.';
-    }
+    final initialCooldown = activeCooldownUntil;
 
     final entered = await showDialog<String>(
       context: context,
@@ -336,29 +382,37 @@ class CaregiverLockService {
         submitLabel: s.unlock,
         pinLength: _pinLength,
         legacyNotice: _legacyDefaultNotice ? s.legacyPinNotice : null,
-        initialError: initialError,
+        initialCooldownUntil: initialCooldown,
+        cooldownUntilProvider: () => activeCooldownUntil,
         showForgotPin: true,
         language: _language,
         onForgotPin: () {
           forgotTriggered = true;
         },
         onValidatePin: (pin) async {
-          final currentNow = DateTime.now();
-          if (_cooldownUntil != null && currentNow.isBefore(_cooldownUntil!)) {
-            final secs = _cooldownUntil!.difference(currentNow).inSeconds + 1;
-            return 'Too many attempts. Try again in ${secs}s.';
+          final currentCooldown = activeCooldownUntil;
+          if (currentCooldown != null) {
+            final secs =
+                (currentCooldown.difference(DateTime.now()).inMilliseconds /
+                        1000)
+                    .ceil()
+                    .clamp(1, _cooldownDuration.inSeconds);
+            return 'Too many incorrect PIN attempts. Try again in ${secs}s.';
           }
           if (verifyCustomPin(pin)) {
             _failedAttempts = 0;
             _cooldownUntil = null;
+            await _persistThrottleState();
             return null;
           }
           _failedAttempts++;
           if (_failedAttempts >= _maxAttemptsBeforeCooldown) {
-            _cooldownUntil = currentNow.add(_cooldownDuration);
+            _cooldownUntil = DateTime.now().add(_cooldownDuration);
             _failedAttempts = 0;
-            return 'Too many incorrect PIN attempts. Wait 15s.';
+            await _persistThrottleState();
+            return 'Too many incorrect PIN attempts. Try again in ${_cooldownDuration.inSeconds}s.';
           }
+          await _persistThrottleState();
           return 'Incorrect PIN. Try again.';
         },
       ),
@@ -563,6 +617,8 @@ class CaregiverLockService {
     if (saved && context.mounted) {
       _failedAttempts = 0;
       _cooldownUntil = null;
+      await _persistThrottleState();
+      if (!context.mounted) return true;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
