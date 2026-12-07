@@ -3,8 +3,8 @@
 ## 1. Upload Artifact Verification (`versionCode: 20`)
 - [x] **Branch:** `release/play-store-v2.0.0`
 - [x] **AAB File:** `/home/yasas/Desktop/SimpleAAC-v2.0.1-Release/SimpleAAC-v2.0.1-Production-v20.aab`
-- [x] **AAB Size:** `94,836,906` bytes (`90.4 MiB`)
-- [x] **AAB SHA-256:** `732e8db5f0128e535cb2cb39c9acfa22a724aae3a19f77cd03d31f7d7b7ed7b9`
+- [x] **AAB Size:** `94,841,718` bytes (`90.4 MiB`)
+- [x] **AAB SHA-256:** `300d407ecda06f4eaf10d30999a50b840a58274212c01d5b615bdff84081ab9b`
 - [x] **Package ID:** `lk.yasas.simpleaac` | **versionCode:** `20` | **versionName:** `2.0.1`
 - [x] **Declared Features:** `bluetooth`, `wifi`, `location`, `camera`, `camera.autofocus` all `required="false"`; only `faketouch` & `microphone` required.
 

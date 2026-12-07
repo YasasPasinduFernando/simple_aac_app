@@ -163,6 +163,7 @@ class CaregiverPinKeypadDialog extends StatefulWidget {
   final String? initialError;
   final DateTime? initialCooldownUntil;
   final DateTime? Function()? cooldownUntilProvider;
+  final Duration? autoDismissAfter;
   final bool showForgotPin;
   final Future<String?> Function(String pin)? onValidatePin;
   final VoidCallback? onForgotPin;
@@ -178,6 +179,7 @@ class CaregiverPinKeypadDialog extends StatefulWidget {
     this.initialError,
     this.initialCooldownUntil,
     this.cooldownUntilProvider,
+    this.autoDismissAfter,
     this.showForgotPin = false,
     this.onValidatePin,
     this.onForgotPin,
@@ -190,15 +192,26 @@ class CaregiverPinKeypadDialog extends StatefulWidget {
 }
 
 class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   String _entered = '';
   String? _error;
   bool _submitting = false;
+  bool _isAutoDismissing = false;
   DateTime? _cooldownUntil;
   Timer? _cooldownTimer;
+  Timer? _inactivityTimer;
+  DateTime? _inactivityDeadline;
   late final AnimationController _shakeController = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 300),
+  );
+  late final AnimationController _fadeController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 180),
+  );
+  late final Animation<double> _fadeAnimation =
+      Tween<double>(begin: 1.0, end: 0.0).animate(
+    CurvedAnimation(parent: _fadeController, curve: Curves.easeOut),
   );
 
   bool get _autoSubmit => widget.pinLength == 4;
@@ -215,21 +228,66 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog>
     if (_isCooldownActive) {
       _syncCooldown(notify: false);
     }
+    _resetInactivityTimer();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted && _cooldownUntil != null) {
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    if (_cooldownUntil != null) {
       _syncCooldown();
+    }
+    if (widget.autoDismissAfter != null &&
+        _inactivityDeadline != null &&
+        !_submitting &&
+        !_isAutoDismissing &&
+        DateTime.now().isAfter(_inactivityDeadline!)) {
+      _handleInactivityTimeout();
     }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _inactivityTimer?.cancel();
     _cooldownTimer?.cancel();
     _shakeController.dispose();
+    _fadeController.dispose();
     super.dispose();
+  }
+
+  void _resetInactivityTimer() {
+    final duration = widget.autoDismissAfter;
+    _inactivityTimer?.cancel();
+    if (duration == null || _isAutoDismissing) {
+      _inactivityDeadline = null;
+      return;
+    }
+    _inactivityDeadline = DateTime.now().add(duration);
+    _inactivityTimer = Timer(duration, _handleInactivityTimeout);
+  }
+
+  void _cancelInactivityTimer() {
+    _inactivityTimer?.cancel();
+    _inactivityTimer = null;
+    _inactivityDeadline = null;
+  }
+
+  void _handleInactivityTimeout() {
+    if (!mounted || _submitting || _isAutoDismissing) return;
+    _isAutoDismissing = true;
+    _cancelInactivityTimer();
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (reduceMotion) {
+      Navigator.of(context).pop(null);
+      return;
+    }
+    _fadeController.forward().whenComplete(() {
+      if (mounted && !_submitting) {
+        Navigator.of(context).pop(null);
+      }
+    });
   }
 
   void _syncCooldown({bool notify = true}) {
@@ -270,12 +328,20 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog>
   }
 
   void _tapDigit(String digit) {
-    if (_submitting || _isCooldownActive || _entered.length >= widget.pinLength) {
+    if (_submitting ||
+        _isCooldownActive ||
+        _isAutoDismissing ||
+        _entered.length >= widget.pinLength) {
       return;
     }
     HapticFeedback.selectionClick();
     final next = _entered + digit;
     final shouldAutoSubmit = _autoSubmit && next.length == widget.pinLength;
+    if (shouldAutoSubmit) {
+      _cancelInactivityTimer();
+    } else {
+      _resetInactivityTimer();
+    }
     setState(() {
       _entered = next;
       _error = null;
@@ -289,8 +355,14 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog>
   }
 
   void _backspace() {
-    if (_submitting || _isCooldownActive || _entered.isEmpty) return;
+    if (_submitting ||
+        _isCooldownActive ||
+        _isAutoDismissing ||
+        _entered.isEmpty) {
+      return;
+    }
     HapticFeedback.selectionClick();
+    _resetInactivityTimer();
     setState(() {
       _entered = _entered.substring(0, _entered.length - 1);
       _error = null;
@@ -298,8 +370,14 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog>
   }
 
   void _clear() {
-    if (_submitting || _isCooldownActive || _entered.isEmpty) return;
+    if (_submitting ||
+        _isCooldownActive ||
+        _isAutoDismissing ||
+        _entered.isEmpty) {
+      return;
+    }
     HapticFeedback.selectionClick();
+    _resetInactivityTimer();
     setState(() {
       _entered = '';
       _error = null;
@@ -309,9 +387,11 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog>
   Future<void> _submit({bool alreadyLocked = false}) async {
     if ((!alreadyLocked && _submitting) ||
         _isCooldownActive ||
+        _isAutoDismissing ||
         _entered.length != widget.pinLength) {
       return;
     }
+    _cancelInactivityTimer();
     final pin = _entered;
     if (!alreadyLocked) {
       setState(() {
@@ -345,6 +425,7 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog>
       if (_isCooldownActive) {
         _syncCooldown();
       }
+      _resetInactivityTimer();
       if (!reduceMotion) {
         _shakeController.forward(from: 0);
       }
@@ -511,15 +592,16 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog>
             TextButton(
               key: const ValueKey('caregiver_pin_cancel_btn'),
               style: TextButton.styleFrom(minimumSize: const Size(64, 46)),
-              onPressed:
-                  _submitting ? null : () => Navigator.of(context).pop(null),
+              onPressed: (_submitting || _isAutoDismissing)
+                  ? null
+                  : () => Navigator.of(context).pop(null),
               child: Text(s.cancel),
             ),
             if (widget.showForgotPin && widget.onForgotPin != null)
               TextButton(
                 key: const ValueKey('caregiver_pin_forgot_btn'),
                 style: TextButton.styleFrom(minimumSize: const Size(88, 46)),
-                onPressed: _submitting
+                onPressed: (_submitting || _isAutoDismissing)
                     ? null
                     : () {
                         Navigator.of(context).pop(null);
@@ -537,7 +619,7 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog>
         constraints: const BoxConstraints(maxWidth: 300),
         child: _NumericKeypad(
           clearLabel: s.clear,
-          enabled: !_submitting && !_isCooldownActive,
+          enabled: !_submitting && !_isCooldownActive && !_isAutoDismissing,
           compact: isVeryTight,
           onDigit: _tapDigit,
           onClear: _clear,
@@ -546,56 +628,59 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog>
       ),
     );
 
-    return Dialog(
-      insetPadding: EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: isLandscapeSplit ? 10 : 18,
-      ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      child: SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: isLandscapeSplit ? 680 : 390,
-            maxHeight: availH,
-          ),
-          child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              isLandscapeSplit ? 14 : 18,
-              20,
-              isLandscapeSplit ? 10 : 12,
+    return FadeTransition(
+      opacity: _fadeAnimation,
+      child: Dialog(
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: isLandscapeSplit ? 10 : 18,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: isLandscapeSplit ? 680 : 390,
+              maxHeight: availH,
             ),
-            child: isLandscapeSplit
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        flex: 11,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            headerBlock,
-                            const SizedBox(height: 12),
-                            actionsBlock,
-                          ],
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                isLandscapeSplit ? 14 : 18,
+                20,
+                isLandscapeSplit ? 10 : 12,
+              ),
+              child: isLandscapeSplit
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          flex: 11,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              headerBlock,
+                              const SizedBox(height: 12),
+                              actionsBlock,
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 18),
-                      Expanded(flex: 10, child: keypadBlock),
-                    ],
-                  )
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      headerBlock,
-                      const SizedBox(height: 14),
-                      keypadBlock,
-                      const SizedBox(height: 10),
-                      actionsBlock,
-                    ],
-                  ),
+                        const SizedBox(width: 18),
+                        Expanded(flex: 10, child: keypadBlock),
+                      ],
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        headerBlock,
+                        const SizedBox(height: 14),
+                        keypadBlock,
+                        const SizedBox(height: 10),
+                        actionsBlock,
+                      ],
+                    ),
+            ),
           ),
         ),
       ),

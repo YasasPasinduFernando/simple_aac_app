@@ -5374,6 +5374,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         context,
         title: 'Unlock Board',
         reason: 'Confirm screen lock to unpin communication board',
+        autoDismissOnInactivity: true,
       );
       if (!allowed || !mounted) return;
     }

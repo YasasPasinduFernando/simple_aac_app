@@ -1,11 +1,11 @@
 # Security, OAuth & Privacy Report — Simple AAC v2.0.1 (`2.0.1+20`)
 
 ## 1. Caregiver Lock Security & API 24–36 Compatibility (`2.0.1+20`)
-- **Removed Silent `1234` Fallback:** New installations and non-legacy users never fall back to `1234`.
-- **Salted Iterated Verifier:** Custom PINs are hashed with a random 16-byte salt and 6,000 SHA-256 rounds (`package:crypto`) using constant-time comparison; plaintext `pref_caregiver_fallback_pin` is migrated and removed on `init()`.
-- **Persistent 30-Second Attempt Throttling:** 5 consecutive wrong PIN entries trigger a 30-second cooldown persisted in `SharedPreferences` (`pref_caregiver_pin_cooldown_until_ms`, `pref_caregiver_pin_failed_attempts`), disabling keypad input while keeping `Cancel` and `Forgot PIN?` accessible and preventing bypass via dialog close or app restart.
-- **No Credential Logging or IME Leak:** Custom PINs use an in-app numeric keypad (`CaregiverPinKeypadDialog`) with no `TextField` / Android keyboard, and `Semantics` announce only masked digit counts.
-- **Duplicate Submission & Race Guard:** Synchronous `_submitting` lock on the 4th digit disables keypad and cancel inputs during async verification.
+- **Scoped Pinned Board Auto-Dismiss:** `autoDismissOnInactivity: true` applies exclusively to `Unlock Board` (`HomePage._handleTogglePin`), dismissing as a cancellation (`false`) after 4s of inactivity or outside tap while keeping the board pinned, preserving Caregiver Lock, and preserving any active 30s cooldown or failed-attempt count. Edit Mode, Backup, Restore, Management, and PIN setup/change remain strictly non-auto-dismissing.
+- **Removed Silent `1234` Fallback & Salted Verifier:** Custom PINs are hashed with a random 16-byte salt and 6,000 SHA-256 rounds (`package:crypto`) using constant-time comparison; plaintext `pref_caregiver_fallback_pin` is migrated and removed on `init()`.
+- **Persistent 30-Second Attempt Throttling:** 5 consecutive wrong PIN entries trigger a 30-second cooldown persisted in `SharedPreferences`, disabling keypad input while keeping `Cancel` and `Forgot PIN?` accessible.
+- **No Credential Logging or IME Leak:** Custom PINs use `CaregiverPinKeypadDialog` with no `TextField` / Android keyboard, and `Semantics` announce only masked digit counts.
+- **Duplicate Submission & Race Guard:** Synchronous `_submitting` lock on the 4th digit disables keypad and cancel inputs during async verification and cancels inactivity timers while verification is in flight.
 - **Explicit Low-Assurance Recovery:** `Forgot PIN?` requires native OS screen-lock authentication (`KeyguardManager`) before resetting the app PIN, never resets on `isDeviceSecure()` alone, and never auto-executes blocked actions.
 - **API 24–36 OEM & System UI Hardening (`MainActivity.kt` & `values*/styles.xml`):** `try/catch` guards around `createConfirmDeviceCredentialIntent` + `startActivityForResult`, OEM security settings fallback chain, `WindowCompat.setDecorFitsSystemWindows(window, false)`, and API-appropriate navigation bar contrast styles.
 

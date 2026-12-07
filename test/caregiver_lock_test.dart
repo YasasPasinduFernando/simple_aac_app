@@ -769,5 +769,121 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'Pinned Board Unlock auto-dismisses after 4s inactivity, resets on keypad interaction, dismisses on outside tap, and preserves cooldown',
+      (tester) async {
+        final service = CaregiverLockService.instance;
+        await service.init();
+        await service.setFallbackPin('0321');
+        await service.setEnabled(true);
+
+        bool? unlockResult;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => ElevatedButton(
+                  onPressed: () async {
+                    unlockResult = await service.authenticate(
+                      ctx,
+                      title: 'Unlock Board',
+                      autoDismissOnInactivity: true,
+                    );
+                  },
+                  child: const Text('PinnedButton'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        // 1. Auto-dismisses after 4s of inactivity
+        await tester.tap(find.text('PinnedButton'));
+        await tester.pumpAndSettle();
+        expect(find.text('Unlock Board'), findsOneWidget);
+
+        // Tap a digit at 2s -> resets 4s timer
+        await tester.pump(const Duration(seconds: 2));
+        await tester.tap(find.byKey(const ValueKey('caregiver_key_1')));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 2));
+        // Still open at 4s total because interaction reset timer at t=2s
+        expect(find.text('Unlock Board'), findsOneWidget);
+
+        // Wait remaining 2s + fade-out
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+        expect(find.text('Unlock Board'), findsNothing);
+        expect(unlockResult, isFalse);
+
+        // 2. Outside tap dismisses immediately without unlocking
+        unlockResult = null;
+        await tester.tap(find.text('PinnedButton'));
+        await tester.pumpAndSettle();
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+        expect(find.text('Unlock Board'), findsNothing);
+        expect(unlockResult, isFalse);
+
+        // 3. During 30s cooldown, dialog still auto-dismisses after 4s without clearing cooldown
+        unlockResult = null;
+        await tester.tap(find.text('PinnedButton'));
+        await tester.pumpAndSettle();
+        for (var attempt = 0; attempt < 5; attempt++) {
+          for (final d in ['9', '9', '9', '9']) {
+            await tester.tap(find.byKey(ValueKey('caregiver_key_$d')));
+            await tester.pump();
+          }
+          await tester.pumpAndSettle();
+        }
+        expect(service.activeCooldownUntil, isNotNull);
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
+        expect(find.text('Unlock Board'), findsNothing);
+        expect(unlockResult, isFalse);
+        expect(service.activeCooldownUntil, isNotNull);
+      },
+    );
+
+    testWidgets(
+      'Normal caregiver auth (autoDismissOnInactivity=false) does NOT auto-dismiss or dismiss on outside tap',
+      (tester) async {
+        final service = CaregiverLockService.instance;
+        await service.init();
+        await service.setFallbackPin('0321');
+        await service.setEnabled(true);
+
+        bool? authResult;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => ElevatedButton(
+                  onPressed: () async {
+                    authResult = await service.authenticate(
+                      ctx,
+                      title: 'Edit Mode',
+                    );
+                  },
+                  child: const Text('EditModeBtn'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('EditModeBtn'));
+        await tester.pumpAndSettle();
+        expect(find.text('Edit Mode'), findsOneWidget);
+
+        await tester.pump(const Duration(seconds: 6));
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Edit Mode'), findsOneWidget);
+        expect(authResult, isNull);
+      },
+    );
   });
 }

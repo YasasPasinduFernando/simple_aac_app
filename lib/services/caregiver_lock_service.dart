@@ -286,17 +286,27 @@ class CaregiverLockService {
     BuildContext context, {
     String title = 'Caregiver Verification',
     String reason = 'Confirm caregiver lock to continue',
+    bool autoDismissOnInactivity = false,
   }) async {
     if (!_isEnabled) return true;
-    return _authorizeCurrentMode(context, title: title, reason: reason);
+    return _authorizeCurrentMode(
+      context,
+      title: title,
+      reason: reason,
+      autoDismissOnInactivity: autoDismissOnInactivity,
+    );
   }
 
   Future<bool> _authorizeCurrentMode(
     BuildContext context, {
     required String title,
     required String reason,
+    bool autoDismissOnInactivity = false,
   }) async {
     if (_mode == CaregiverAuthMode.screenLock) {
+      // Official KeyguardManager.createConfirmDeviceCredentialIntent does not
+      // expose a cross-API inactivity auto-cancel or outside-tap API across
+      // Android 7-16; preserve native OS Cancel/Back cancellation.
       final res = await _invokeNativeAuth(title: title, reason: reason);
       if (res != null) {
         if (res['success'] == true) return true;
@@ -315,7 +325,11 @@ class CaregiverLockService {
 
     if (_mode == CaregiverAuthMode.customPin && hasCustomPin) {
       if (!context.mounted) return false;
-      return _promptVerifyCustomPin(context, title: title);
+      return _promptVerifyCustomPin(
+        context,
+        title: title,
+        autoDismissOnInactivity: autoDismissOnInactivity,
+      );
     }
 
     // Defensive: if enabled with mode==none (corrupted prefs), guide setup cleanly.
@@ -368,6 +382,7 @@ class CaregiverLockService {
   Future<bool> _promptVerifyCustomPin(
     BuildContext context, {
     required String title,
+    bool autoDismissOnInactivity = false,
   }) async {
     final s = CaregiverLockStrings(_language);
     var forgotTriggered = false;
@@ -375,7 +390,7 @@ class CaregiverLockService {
 
     final entered = await showDialog<String>(
       context: context,
-      barrierDismissible: false,
+      barrierDismissible: autoDismissOnInactivity,
       builder: (_) => CaregiverPinKeypadDialog(
         title: title,
         subtitle: s.enterPinReason,
@@ -384,6 +399,8 @@ class CaregiverLockService {
         legacyNotice: _legacyDefaultNotice ? s.legacyPinNotice : null,
         initialCooldownUntil: initialCooldown,
         cooldownUntilProvider: () => activeCooldownUntil,
+        autoDismissAfter:
+            autoDismissOnInactivity ? const Duration(seconds: 4) : null,
         showForgotPin: true,
         language: _language,
         onForgotPin: () {
