@@ -379,6 +379,19 @@ class MainActivity : FlutterActivity() {
                             result.success(mapOf("success" to false, "reason" to "not_available"))
                         }
                     }
+                    "openSecuritySettings" -> {
+                        try {
+                            startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS))
+                            result.success(true)
+                        } catch (_: ActivityNotFoundException) {
+                            try {
+                                startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+                                result.success(true)
+                            } catch (_: Exception) {
+                                result.success(false)
+                            }
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }
