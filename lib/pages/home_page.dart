@@ -5415,15 +5415,14 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _handleToggleCaregiverLock(bool enabled) async {
-    if (!enabled) {
-      final allowed = await CaregiverLockService.instance.authenticate(
-        context,
-        title: 'Disable Caregiver Lock',
-        reason: 'Confirm screen lock to disable caregiver protection',
-      );
-      if (!allowed || !mounted) return;
-    }
-    await CaregiverLockService.instance.setEnabled(enabled);
+    CaregiverLockService.instance.setLanguage(currentLanguage);
+    await CaregiverLockService.instance.handleSwitchToggle(context, enabled);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _handleManageCaregiverLock() async {
+    CaregiverLockService.instance.setLanguage(currentLanguage);
+    await CaregiverLockService.instance.openManagementSheet(context);
     if (mounted) setState(() {});
   }
 
@@ -5565,7 +5564,10 @@ class _HomePageState extends State<HomePage> {
                     headerTextColor: themeText,
                     isCaregiverLockEnabled:
                         CaregiverLockService.instance.isEnabled,
+                    caregiverLockSubtitle: CaregiverLockService.instance
+                        .getMethodSummary(lang: currentLanguage),
                     onToggleCaregiverLock: _handleToggleCaregiverLock,
+                    onManageCaregiverLock: _handleManageCaregiverLock,
                     openSettingsFullScreen: _openSettingsFullScreen,
                     onToggleOpenSettingsFullScreen: (enabled) {
                       setState(() {

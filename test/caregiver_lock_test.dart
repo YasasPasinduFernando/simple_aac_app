@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simple_aac_app/services/caregiver_lock_service.dart';
+import 'package:simple_aac_app/widgets/caregiver_lock_dialogs.dart';
 import 'package:simple_aac_app/utils/tutorial_strings.dart';
 import 'package:simple_aac_app/widgets/home_drawer.dart';
 import 'package:simple_aac_app/widgets/tutorial/mini_guides_dialog.dart';
@@ -70,11 +71,11 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('authenticate prompts for fallback PIN when enabled and validates input', (tester) async {
+    testWidgets('authenticate prompts for custom PIN keypad without TextField/IME and validates input', (tester) async {
       final service = CaregiverLockService.instance;
       await service.init();
       await service.setEnabled(true);
-      await service.setFallbackPin('4321');
+      await service.setFallbackPin('0321');
 
       bool? authResult;
 
@@ -88,7 +89,7 @@ void main() {
                     authResult = await service.authenticate(
                       ctx,
                       title: 'Caregiver Verification',
-                      reason: 'Enter PIN to unlock',
+                      reason: 'Confirm phone lock to continue',
                     );
                   },
                   child: const Text('Trigger Auth'),
@@ -103,19 +104,36 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Caregiver Verification'), findsOneWidget);
-      expect(find.text('Enter PIN to unlock'), findsOneWidget);
+      expect(find.text('Enter your Simple AAC caregiver PIN.'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
 
-      // Enter wrong PIN
-      await tester.enterText(find.byType(TextField), '9999');
-      await tester.tap(find.text('Unlock'));
+      // Enter wrong PIN via keypad (including leading zero)
+      for (final d in ['9', '9', '9', '9']) {
+        await tester.tap(find.byKey(ValueKey('caregiver_key_$d')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('caregiver_pin_submit_btn')));
       await tester.pumpAndSettle();
 
       expect(find.text('Incorrect PIN. Try again.'), findsOneWidget);
       expect(authResult, isNull);
 
-      // Enter correct PIN
-      await tester.enterText(find.byType(TextField), '4321');
-      await tester.tap(find.text('Unlock'));
+      // Test Clear & Backspace + leading-zero PIN 0321
+      await tester.tap(find.byKey(const ValueKey('caregiver_key_1')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('caregiver_key_clear')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('caregiver_key_0')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('caregiver_key_9')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('caregiver_key_backspace')));
+      await tester.pump();
+      for (final d in ['3', '2', '1']) {
+        await tester.tap(find.byKey(ValueKey('caregiver_key_$d')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('caregiver_pin_submit_btn')));
       await tester.pumpAndSettle();
 
       expect(authResult, isTrue);
@@ -123,9 +141,10 @@ void main() {
     });
   });
 
-  group('HomeDrawer Caregiver Lock Toggle', () {
-    testWidgets('HomeDrawer displays Caregiver Lock switch and responds to user toggle', (tester) async {
+  group('HomeDrawer Caregiver Lock Split Row', () {
+    testWidgets('HomeDrawer exposes independent Manage and Switch touch targets', (tester) async {
       bool toggleValue = false;
+      bool manageTapped = false;
 
       await tester.pumpWidget(
         MaterialApp(
@@ -175,6 +194,10 @@ void main() {
               onResetSettings: () {},
               onShowAbout: () {},
               isCaregiverLockEnabled: false,
+              caregiverLockSubtitle: 'Off · Tap to set up',
+              onManageCaregiverLock: () {
+                manageTapped = true;
+              },
               onToggleCaregiverLock: (val) {
                 toggleValue = val;
               },
@@ -184,16 +207,211 @@ void main() {
       );
 
       expect(find.text('Caregiver Lock'), findsOneWidget);
-      expect(find.text('Protect board & settings with phone fingerprint, face, pattern or PIN'), findsOneWidget);
+      expect(find.text('Off · Tap to set up'), findsOneWidget);
 
-      // Find switch
-      expect(find.byType(Switch), findsWidgets);
+      // Tapping left management area does NOT toggle switch
+      await tester.tap(find.byKey(const ValueKey('caregiver_lock_manage_btn')));
+      await tester.pumpAndSettle();
+      expect(manageTapped, isTrue);
+      expect(toggleValue, isFalse);
 
-      // Tap Caregiver Lock item
-      await tester.tap(find.text('Caregiver Lock'));
+      // Tapping right switch toggles without triggering manage
+      manageTapped = false;
+      await tester.tap(find.byKey(const ValueKey('caregiver_lock_switch')));
+      await tester.pumpAndSettle();
+      expect(toggleValue, isTrue);
+      expect(manageTapped, isFalse);
+    });
+  });
+
+  group('CaregiverLock v2.0.1 Auth, Recovery, Migration & Landscape', () {
+    testWidgets('First-time enable with no screen lock offers Setup or Custom PIN without silent 1234', (tester) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('aac_auth'), (call) async {
+        if (call.method == 'isDeviceSecure') return false;
+        return {'success': false, 'reason': 'no_device_lock'};
+      });
+
+      final service = CaregiverLockService.instance;
+      await service.init();
+      expect(service.authMode, CaregiverAuthMode.none);
+
+      bool toggled = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => ElevatedButton(
+                onPressed: () async {
+                  toggled = await service.handleSwitchToggle(ctx, true);
+                },
+                child: const Text('Enable'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Enable'));
+      await tester.pumpAndSettle();
+      expect(find.text('Enable Caregiver Lock'), findsOneWidget);
+
+      // Choose Use screen lock on unsecured device -> No screen lock set
+      await tester.tap(find.byKey(const ValueKey('caregiver_choice_screen_lock')));
+      await tester.pumpAndSettle();
+      expect(find.text('No screen lock set'), findsOneWidget);
+
+      // Choose Use app PIN instead -> Create & Confirm 4-digit PIN
+      await tester.tap(find.byKey(const ValueKey('caregiver_use_app_pin_instead_btn')));
+      await tester.pumpAndSettle();
+      expect(find.text('Create Caregiver PIN'), findsOneWidget);
+      for (final d in ['2', '4', '6', '8']) {
+        await tester.tap(find.byKey(ValueKey('caregiver_key_$d')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('caregiver_pin_submit_btn')));
       await tester.pumpAndSettle();
 
-      expect(toggleValue, isTrue);
+      // Mismatch check first
+      expect(find.text('Confirm Caregiver PIN'), findsOneWidget);
+      for (final d in ['1', '1', '1', '1']) {
+        await tester.tap(find.byKey(ValueKey('caregiver_key_$d')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('caregiver_pin_submit_btn')));
+      await tester.pumpAndSettle();
+      expect(find.text('PINs do not match. Try again.'), findsOneWidget);
+
+      // Match
+      for (final d in ['2', '4', '6', '8']) {
+        await tester.tap(find.byKey(ValueKey('caregiver_key_$d')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('caregiver_pin_submit_btn')));
+      await tester.pumpAndSettle();
+
+      expect(toggled, isTrue);
+      expect(service.isEnabled, isTrue);
+      expect(service.authMode, CaregiverAuthMode.customPin);
+      expect(service.verifyCustomPin('1234'), isFalse);
+      expect(service.verifyCustomPin('2468'), isTrue);
+    });
+
+    testWidgets('Forgot PIN resets via device auth and does NOT auto-execute blocked action', (tester) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('aac_auth'), (call) async {
+        if (call.method == 'isDeviceSecure') return true;
+        if (call.method == 'authenticate') return {'success': true};
+        return null;
+      });
+
+      final service = CaregiverLockService.instance;
+      await service.init();
+      await service.setFallbackPin('2468');
+      await service.setEnabled(true);
+
+      bool? actionAllowed;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => ElevatedButton(
+                onPressed: () async {
+                  actionAllowed = await service.authenticate(ctx, title: 'Restore backup');
+                },
+                child: const Text('Restore'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Restore'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('caregiver_pin_forgot_btn')));
+      await tester.pumpAndSettle();
+      expect(find.text('Reset caregiver PIN'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('caregiver_forgot_continue_btn')));
+      await tester.pumpAndSettle();
+      expect(find.text('Create Caregiver PIN'), findsOneWidget);
+
+      for (final d in ['1', '3', '5', '7']) {
+        await tester.tap(find.byKey(ValueKey('caregiver_key_$d')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('caregiver_pin_submit_btn')));
+      await tester.pumpAndSettle();
+
+      for (final d in ['1', '3', '5', '7']) {
+        await tester.tap(find.byKey(ValueKey('caregiver_key_$d')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('caregiver_pin_submit_btn')));
+      await tester.pumpAndSettle();
+
+      expect(actionAllowed, isFalse);
+      expect(service.verifyCustomPin('1357'), isTrue);
+      expect(service.verifyCustomPin('2468'), isFalse);
+    });
+
+    test('Legacy migration hashes plaintext PIN and flags unambiguous legacy 1234 only', () async {
+      SharedPreferences.setMockInitialValues({
+        CaregiverLockService.prefEnabled: true,
+        CaregiverLockService.prefFallbackPin: '98765',
+      });
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('aac_auth'), (call) async => false);
+
+      final service = CaregiverLockService.instance;
+      await service.init();
+      expect(service.isEnabled, isTrue);
+      expect(service.authMode, CaregiverAuthMode.customPin);
+      expect(service.pinLength, 5);
+      expect(service.hasLegacyDefaultNotice, isFalse);
+      expect(service.verifyCustomPin('98765'), isTrue);
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(CaregiverLockService.prefFallbackPin), isNull);
+
+      // Unambiguous legacy default case: enabled=true, no fallbackPin, no screen lock
+      CaregiverLockService.resetForTesting();
+      SharedPreferences.setMockInitialValues({
+        CaregiverLockService.prefEnabled: true,
+      });
+      final legacySvc = CaregiverLockService.instance;
+      await legacySvc.init();
+      expect(legacySvc.authMode, CaregiverAuthMode.customPin);
+      expect(legacySvc.hasLegacyDefaultNotice, isTrue);
+      expect(legacySvc.verifyCustomPin('1234'), isTrue);
+    });
+
+    testWidgets('Keypad renders without overflow in 640x360 landscape at 1.3x text scale', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(640, 360));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: Size(640, 360),
+              textScaler: TextScaler.linear(1.3),
+            ),
+            child: Scaffold(
+              body: CaregiverPinKeypadDialog(
+                title: 'Restore backup',
+                subtitle: 'Enter your Simple AAC caregiver PIN.',
+                showForgotPin: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Restore backup'), findsOneWidget);
+      expect(find.byKey(const ValueKey('caregiver_key_5')), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 

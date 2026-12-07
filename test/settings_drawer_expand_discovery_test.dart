@@ -417,9 +417,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Caregiver Lock'), findsOneWidget);
-      expect(find.text('Lock active: Phone biometrics or PIN required'), findsOneWidget);
+      expect(find.text('On · Caregiver protection active'), findsOneWidget);
 
-      await tester.tap(find.text('Caregiver Lock'));
+      await tester.tap(find.byKey(const ValueKey('caregiver_lock_switch')));
       await tester.pump();
       expect(lockToggled, isTrue);
     });

@@ -82,7 +82,9 @@ class HomeDrawer extends StatelessWidget {
   final VoidCallback? onClose;
   final bool? showGestureHint;
   final bool isCaregiverLockEnabled;
+  final String? caregiverLockSubtitle;
   final ValueChanged<bool>? onToggleCaregiverLock;
+  final VoidCallback? onManageCaregiverLock;
   final bool openSettingsFullScreen;
   final ValueChanged<bool>? onToggleOpenSettingsFullScreen;
   final bool disableBackCardInPinMode;
@@ -170,7 +172,9 @@ class HomeDrawer extends StatelessWidget {
     this.onClose,
     this.showGestureHint,
     this.isCaregiverLockEnabled = false,
+    this.caregiverLockSubtitle,
     this.onToggleCaregiverLock,
+    this.onManageCaregiverLock,
     this.openSettingsFullScreen = false,
     this.onToggleOpenSettingsFullScreen,
     this.disableBackCardInPinMode = false,
@@ -258,14 +262,14 @@ class HomeDrawer extends StatelessWidget {
                     onToggleEdit();
                   },
                 ),
-                _buildSwitchItem(
+                _buildSplitCaregiverLockItem(
                   context,
-                  icon: Icons.fingerprint_rounded,
-                  title: 'Caregiver Lock',
-                  subtitle: isCaregiverLockEnabled
-                      ? 'Lock active: Phone biometrics or PIN required'
-                      : 'Protect board & settings with phone fingerprint, face, pattern or PIN',
+                  subtitle: caregiverLockSubtitle ??
+                      (isCaregiverLockEnabled
+                          ? 'On · Caregiver protection active'
+                          : 'Off · Tap to set up'),
                   value: isCaregiverLockEnabled,
+                  onManage: onManageCaregiverLock,
                   onChanged: (val) => onToggleCaregiverLock?.call(val),
                 ),
                 _buildSwitchItem(
@@ -762,7 +766,7 @@ class HomeDrawer extends StatelessWidget {
                                   ),
                                 ),
                                 child: const Text(
-                                  'v2.0.0',
+                                  'v2.0.1',
                                   style: TextStyle(
                                     color: Colors.white,
                                     fontSize: 10.5,
@@ -1473,6 +1477,121 @@ class HomeDrawer extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildSplitCaregiverLockItem(
+    BuildContext context, {
+    required String subtitle,
+    required bool value,
+    required VoidCallback? onManage,
+    required ValueChanged<bool> onChanged,
+  }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = isDark ? const Color(0xFF161B26) : Colors.white;
+    final cardBorder =
+        isDark ? const Color(0xFF2A3447) : const Color(0xFFE2E8F0);
+
+    return Container(
+      key: const ValueKey('caregiver_lock_split_row'),
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: cardBorder, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+            blurRadius: 3,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              button: true,
+              label: 'Manage Caregiver Lock, $subtitle',
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  key: const ValueKey('caregiver_lock_manage_btn'),
+                  borderRadius: const BorderRadius.horizontal(
+                    left: Radius.circular(13),
+                  ),
+                  onTap: onManage,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 52),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+                      child: Row(
+                        children: [
+                          _DrawerIconBadge(
+                            icon: Icons.lock_rounded,
+                            active: value,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Caregiver Lock',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: colorScheme.onSurface,
+                                  ),
+                                ),
+                                const SizedBox(height: 1.5),
+                                Text(
+                                  subtitle,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 20,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Container(
+            width: 1,
+            height: 32,
+            color: cardBorder,
+          ),
+          Semantics(
+            label: 'Toggle Caregiver Lock',
+            toggled: value,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 56, minHeight: 52),
+              child: Center(
+                child: Switch(
+                  key: const ValueKey('caregiver_lock_switch'),
+                  value: value,
+                  onChanged: onChanged,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

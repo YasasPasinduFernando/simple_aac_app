@@ -149,20 +149,20 @@ void main() {
     final scrollable = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(
       find.text('Export Backup'),
-      300,
+      120,
       scrollable: scrollable,
     );
     expect(find.text('Export Backup'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Import Restore'),
-      300,
+      120,
       scrollable: scrollable,
     );
     expect(find.text('Import Restore'), findsOneWidget);
     final importTile = find.byKey(const ValueKey('drawer_import_shared_cards_item'));
     await tester.scrollUntilVisible(
       importTile,
-      300,
+      120,
       scrollable: scrollable,
     );
     expect(importTile, findsOneWidget);
@@ -277,8 +277,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Import Shared Cards'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), '5678');
-    await tester.tap(find.text('Unlock'));
+    for (final digit in ['5', '6', '7', '8']) {
+      await tester.tap(find.byKey(ValueKey('caregiver_key_$digit')));
+      await tester.pump();
+    }
+    await tester.tap(find.byKey(const ValueKey('caregiver_pin_submit_btn')));
     await tester.pumpAndSettle();
     expect(authResult, isTrue);
   });
