@@ -440,5 +440,129 @@ void main() {
       expect(TutorialStrings.getPinGuideDesc('si'), contains('Fingerprint, Face unlock, Pattern'));
       expect(TutorialStrings.getPinGuideDesc('ta'), contains('கைரேகை'));
     });
+
+    testWidgets(
+        'No-screen-lock Forgot PIN: returning from Settings without lock or canceling OS auth preserves old PIN',
+        (tester) async {
+      bool deviceSecure = false;
+      bool openedSettings = false;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('aac_auth'),
+              (call) async {
+        if (call.method == 'isDeviceSecure') return deviceSecure;
+        if (call.method == 'openSecuritySettings') {
+          openedSettings = true;
+          return true;
+        }
+        if (call.method == 'authenticate') {
+          return {'success': false, 'reason': 'canceled'};
+        }
+        return null;
+      });
+
+      final service = CaregiverLockService.instance;
+      await service.init();
+      await service.setFallbackPin('2468');
+      await service.setEnabled(true);
+
+      bool recovered = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => ElevatedButton(
+                onPressed: () async {
+                  recovered = await service.runForgotPinRecovery(ctx);
+                },
+                child: const Text('Recover'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Recover'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('caregiver_forgot_continue_btn')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Set up a screen lock to reset your caregiver PIN'),
+        findsOneWidget,
+      );
+      await tester.tap(
+          find.byKey(const ValueKey('caregiver_setup_screen_lock_btn')));
+      await tester.pumpAndSettle();
+      expect(openedSettings, isTrue);
+
+      // Simulate returning from Settings WITHOUT setting a screen lock
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Set up a screen lock to reset your caregiver PIN'),
+        findsOneWidget,
+      );
+
+      // Cancel preserves existing PIN and protection
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(recovered, isFalse);
+      expect(service.isEnabled, isTrue);
+      expect(service.verifyCustomPin('2468'), isTrue);
+    });
+
+    testWidgets(
+        'Management sheet while OFF preserves OFF state when configuring custom PIN',
+        (tester) async {
+      final service = CaregiverLockService.instance;
+      await service.init();
+      expect(service.isEnabled, isFalse);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => ElevatedButton(
+                onPressed: () => service.openManagementSheet(ctx),
+                child: const Text('Manage'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Manage'));
+      await tester.pumpAndSettle();
+      expect(find.text('Manage Caregiver Lock'), findsOneWidget);
+      expect(find.text('OFF'), findsOneWidget);
+
+      await tester
+          .tap(find.byKey(const ValueKey('caregiver_manage_custom_pin_btn')));
+      await tester.pumpAndSettle();
+      for (final d in ['4', '5', '6', '7']) {
+        await tester.tap(find.byKey(ValueKey('caregiver_key_$d')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('caregiver_pin_submit_btn')));
+      await tester.pumpAndSettle();
+      for (final d in ['4', '5', '6', '7']) {
+        await tester.tap(find.byKey(ValueKey('caregiver_key_$d')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('caregiver_pin_submit_btn')));
+      await tester.pumpAndSettle();
+
+      // Still inside Management sheet, still OFF
+      expect(find.text('Manage Caregiver Lock'), findsOneWidget);
+      expect(service.isEnabled, isFalse);
+      expect(service.authMode, CaregiverAuthMode.customPin);
+      expect(service.verifyCustomPin('4567'), isTrue);
+
+      await tester.ensureVisible(
+          find.byKey(const ValueKey('caregiver_manage_done_btn')));
+      await tester.tap(find.byKey(const ValueKey('caregiver_manage_done_btn')));
+      await tester.pumpAndSettle();
+    });
   });
 }

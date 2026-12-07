@@ -370,27 +370,44 @@ class MainActivity : FlutterActivity() {
                         }
                         val title = call.argument<String>("title") ?: "Caregiver Verification"
                         val description = call.argument<String>("description") ?: "Confirm phone lock to continue"
-                        val intent = keyguardManager.createConfirmDeviceCredentialIntent(title, description)
+                        val intent = try {
+                            keyguardManager.createConfirmDeviceCredentialIntent(title, description)
+                        } catch (_: Exception) {
+                            null
+                        }
                         if (intent != null) {
-                            pendingAuthResult?.success(mapOf("success" to false, "reason" to "superseded"))
-                            pendingAuthResult = result
-                            startActivityForResult(intent, REQUEST_CODE_CONFIRM_CREDENTIAL)
+                            try {
+                                pendingAuthResult?.success(mapOf("success" to false, "reason" to "superseded"))
+                                pendingAuthResult = result
+                                startActivityForResult(intent, REQUEST_CODE_CONFIRM_CREDENTIAL)
+                            } catch (_: Exception) {
+                                pendingAuthResult = null
+                                result.success(mapOf("success" to false, "reason" to "not_available"))
+                            }
                         } else {
                             result.success(mapOf("success" to false, "reason" to "not_available"))
                         }
                     }
                     "openSecuritySettings" -> {
-                        try {
-                            startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS))
-                            result.success(true)
-                        } catch (_: ActivityNotFoundException) {
+                        val candidates = listOf(
+                            android.provider.Settings.ACTION_SECURITY_SETTINGS,
+                            android.app.admin.DevicePolicyManager.ACTION_SET_NEW_PASSWORD,
+                            android.provider.Settings.ACTION_SETTINGS
+                        )
+                        var opened = false
+                        for (action in candidates) {
                             try {
-                                startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
-                                result.success(true)
+                                val intent = Intent(action)
+                                if (intent.resolveActivity(packageManager) != null) {
+                                    startActivity(intent)
+                                    opened = true
+                                    break
+                                }
                             } catch (_: Exception) {
-                                result.success(false)
+                                // Try next OEM-compatible settings action
                             }
                         }
+                        result.success(opened)
                     }
                     else -> result.notImplemented()
                 }

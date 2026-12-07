@@ -26,8 +26,8 @@ class CaregiverLockStrings {
   String get caregiverLock =>
       _pick('Caregiver Lock', 'රැකවරණ අගුල', 'பராமரிப்பாளர் பூட்டு');
 
-  String get enableTitle =>
-      _pick('Enable Caregiver Lock', 'රැකවරණ අගුල සක්‍රිය කරන්න', 'பராமரிப்பாளர் பூட்டை இயக்கு');
+  String get enableTitle => _pick(
+      'Enable Caregiver Lock', 'රැකවරණ අගුල සක්‍රිය කරන්න', 'பராமரிப்பாளர் பூட்டை இயக்கு');
 
   String get enableSubtitle => _pick(
         'Choose how to prevent accidental changes to cards and settings.',
@@ -36,41 +36,42 @@ class CaregiverLockStrings {
       );
 
   String get useScreenLock => _pick(
-        'Use screen lock',
-        'තිර අගුල භාවිතා කරන්න',
-        'திரை பூட்டைப் பயன்படுத்து',
+        'Use phone screen lock',
+        'දුරකථන තිර අගුල භාවිතා කරන්න',
+        'தொலைபேசி திரை பூட்டைப் பயன்படுத்து',
       );
 
   String get switchToScreenLock => _pick(
-        'Switch to screen lock',
-        'තිර අගුලට මාරු වන්න',
-        'திரை பூட்டுக்கு மாறு',
+        'Switch to phone screen lock',
+        'දුරකථන තිර අගුලට මාරු වන්න',
+        'தொலைபேசி திரை பூட்டுக்கு மாறு',
       );
 
-  String get recommended => _pick('Recommended', 'නිර්දේශිත', 'பரிந்துரைக்கப்பட்டது');
+  String get recommended =>
+      _pick('Recommended', 'නිර්දේශිත', 'பரிந்துரைக்கப்பட்டது');
 
   String get useScreenLockDesc => _pick(
-        'Use your phone PIN, pattern or password.',
-        'ඔබේ දුරකථන PIN, රටාව හෝ මුරපදය භාවිතා කරන්න.',
-        'உங்கள் தொலைபேசி PIN, வடிவம் அல்லது கடவுச்சொல்லைப் பயன்படுத்தவும்.',
+        'Optional: use your phone PIN, pattern or password.',
+        'විකල්ප: ඔබේ දුරකථන PIN, රටාව හෝ මුරපදය භාවිතා කරන්න.',
+        'விருப்பம்: உங்கள் தொலைபேசி PIN, வடிவம் அல்லது கடவுச்சொல்லைப் பயன்படுத்தவும்.',
       );
 
   String get createCustomPin => _pick(
-        'Create custom PIN',
-        'අභිරුචි PIN එකක් සාදන්න',
-        'தனிப்பயன் PIN உருவாக்கு',
+        'Create caregiver PIN',
+        'රැකවරණ PIN එකක් සාදන්න',
+        'பராமரிப்பாளர் PIN உருவாக்கு',
       );
 
   String get switchToCustomPin => _pick(
-        'Switch to custom PIN',
-        'අභිරුචි PIN වෙත මාරු වන්න',
-        'தனிப்பயன் PIN க்கு மாறு',
+        'Switch to caregiver PIN',
+        'රැකවරණ PIN වෙත මාරු වන්න',
+        'பராமரிப்பாளர் PIN க்கு மாறு',
       );
 
   String get createCustomPinDesc => _pick(
-        'Use a separate 4-digit app PIN. No phone lock required.',
-        'වෙනම අංක 4ක යෙදුම් PIN එකක් භාවිතා කරන්න. දුරකථන අගුල අවශ්‍ය නොවේ.',
-        'தனி 4-இலக்க செயலி PIN பயன்படுத்தவும். தொலைபேசி பூட்டு தேவையில்லை.',
+        'Simple 4-digit app PIN. No phone lock required.',
+        'සරල අංක 4ක යෙදුම් PIN එකක්. දුරකථන අගුල අවශ්‍ය නොවේ.',
+        'எளிய 4-இலக்க செயலி PIN. தொலைபேசி பூட்டு தேவையில்லை.',
       );
 
   String get accidentalProtectionNote => _pick(
@@ -97,8 +98,10 @@ class CaregiverLockStrings {
         'Android பாதுகாப்பு அமைப்புகளைத் திற.',
       );
 
-  String get useAppPinInstead =>
-      _pick('Use app PIN instead', 'ඒ වෙනුවට යෙදුම් PIN භාවිතා කරන්න', 'அதற்குப் பதிலாக செயலி PIN பயன்படுத்து');
+  String get useAppPinInstead => _pick(
+      'Use app PIN instead',
+      'ඒ වෙනුවට යෙදුම් PIN භාවිතා කරන්න',
+      'அதற்குப் பதிலாக செயலி PIN பயன்படுத்து');
 
   String get useAppPinInsteadDesc => _pick(
         'Create your own 4-digit PIN without a phone lock.',
@@ -129,9 +132,9 @@ class CaregiverLockStrings {
       _pick('Manage Caregiver Lock', 'රැකවරණ අගුල කළමනාකරණය', 'பராமரிப்பாளர் பூட்டை நிர்வகி');
 
   String get manageSubtitle => _pick(
-        'Choose how your communication board is protected. Changing the method does not change the On/Off setting.',
-        'ඔබේ පුවරුව ආරක්ෂා කරන ආකාරය තෝරන්න. ක්‍රමය වෙනස් කිරීමෙන් On/Off සැකසුම වෙනස් නොවේ.',
-        'உங்கள் பலகை எவ்வாறு பாதுகாக்கப்படுகிறது என்பதைத் தேர்ந்தெடுக்கவும். முறையை மாற்றுவது On/Off நிலையை மாற்றாது.',
+        'Choose how your board is protected. Changing the method does not change On/Off.',
+        'ඔබේ පුවරුව ආරක්ෂා කරන ආකාරය තෝරන්න. ක්‍රමය වෙනස් කිරීමෙන් On/Off වෙනස් නොවේ.',
+        'உங்கள் பலகை எவ்வாறு பாதுகாக்கப்படுகிறது என்பதைத் தேர்ந்தெடுக்கவும். முறையை மாற்றுவது On/Off ஐ மாற்றாது.',
       );
 
   String get resetPinTitle =>
@@ -146,7 +149,7 @@ class CaregiverLockStrings {
   String get resetTradeoffNote => _pick(
         'If no screen lock exists, anyone able to set and authenticate a device lock can reset the app PIN.',
         'තිර අගුලක් නොමැති නම්, උපාංග අගුලක් සැකසිය හැකි ඕනෑම අයෙකුට යෙදුම් PIN යළි සැකසිය හැක.',
-        'திரை பூட்டு இல்லையெனில், சாதன பூட்டை அமைத்து சரிபார்க்கக்கூடிய எவரும் செயலி PIN ஐ மீட்டமைக்கலாம்.',
+        'திரை பூட்டு இல்லையெனில், சாதன பூட்டை அமைத்து சரிபார்க்கக்கூடிய எவரும் செயலி PIN ஐ மீட்டமைலாம்.',
       );
 }
 
@@ -248,41 +251,19 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog> {
     final s = CaregiverLockStrings(widget.language);
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final mq = MediaQuery.of(context);
     final availW = mq.size.width - 32;
-    final availH = mq.size.height - mq.padding.vertical - 32;
+    final availH = mq.size.height - mq.padding.vertical - 24;
     final isLandscapeSplit = availW >= 540 && availH < 520;
+    final isVeryTight = availH < 380;
 
     final headerBlock = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(9),
-              decoration: BoxDecoration(
-                color: cs.primaryContainer,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                Icons.lock_rounded,
-                color: cs.onPrimaryContainer,
-                size: 22,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                widget.title,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
+        _DialogHeader(icon: Icons.lock_rounded, title: widget.title),
+        SizedBox(height: isLandscapeSplit ? 8 : 10),
         Text(
           widget.subtitle,
           style: theme.textTheme.bodyMedium?.copyWith(
@@ -290,57 +271,52 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog> {
           ),
         ),
         if (widget.legacyNotice != null) ...[
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: cs.tertiaryContainer.withValues(alpha: 0.45),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: cs.tertiary.withValues(alpha: 0.35)),
-            ),
-            child: Text(
-              widget.legacyNotice!,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: cs.onSurface,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
+          const SizedBox(height: 8),
+          _NoticeBanner(text: widget.legacyNotice!, isWarning: true),
         ],
-        const SizedBox(height: 14),
+        SizedBox(height: isLandscapeSplit ? 12 : 14),
         Semantics(
           label:
               'PIN entry, ${_entered.length} of ${widget.pinLength} digits entered',
           excludeSemantics: true,
           child: Wrap(
             alignment: WrapAlignment.center,
-            spacing: 10,
+            spacing: widget.pinLength > 4 ? 8 : 10,
             runSpacing: 8,
             children: List.generate(widget.pinLength, (i) {
               final filled = i < _entered.length;
-              return Container(
+              final isCurrent = i == _entered.length && _error == null;
+              return AnimatedContainer(
+                duration: const Duration(milliseconds: 120),
                 width: widget.pinLength > 4 ? 36 : 44,
-                height: 48,
+                height: isVeryTight ? 42 : 46,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+                  color: isDark
+                      ? cs.surfaceContainerHigh
+                      : cs.surfaceContainerLowest,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: _error != null
                         ? cs.error
-                        : (filled ? cs.primary : cs.outlineVariant),
-                    width: filled ? 2 : 1.3,
+                        : (filled || isCurrent
+                            ? cs.primary
+                            : cs.outlineVariant.withValues(alpha: 0.8)),
+                    width: (filled || isCurrent) ? 1.8 : 1.2,
                   ),
                 ),
                 child: Container(
-                  width: 12,
-                  height: 12,
+                  width: 11,
+                  height: 11,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: filled ? cs.primary : Colors.transparent,
                     border: filled
                         ? null
-                        : Border.all(color: cs.outline, width: 1.5),
+                        : Border.all(
+                            color: cs.outline.withValues(alpha: 0.65),
+                            width: 1.4,
+                          ),
                   ),
                 ),
               );
@@ -372,20 +348,27 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog> {
           height: 48,
           child: FilledButton(
             key: const ValueKey('caregiver_pin_submit_btn'),
-            onPressed:
-                (!_submitting && _entered.length == widget.pinLength)
-                    ? _submit
-                    : null,
+            style: FilledButton.styleFrom(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            onPressed: (!_submitting && _entered.length == widget.pinLength)
+                ? _submit
+                : null,
             child: _submitting
                 ? const SizedBox(
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : Text(widget.submitLabel),
+                : Text(
+                    widget.submitLabel,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         Row(
           mainAxisAlignment: widget.showForgotPin
               ? MainAxisAlignment.spaceBetween
@@ -393,16 +376,15 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog> {
           children: [
             TextButton(
               key: const ValueKey('caregiver_pin_cancel_btn'),
-              style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
-              onPressed: _submitting
-                  ? null
-                  : () => Navigator.of(context).pop(null),
+              style: TextButton.styleFrom(minimumSize: const Size(64, 46)),
+              onPressed:
+                  _submitting ? null : () => Navigator.of(context).pop(null),
               child: Text(s.cancel),
             ),
             if (widget.showForgotPin && widget.onForgotPin != null)
               TextButton(
                 key: const ValueKey('caregiver_pin_forgot_btn'),
-                style: TextButton.styleFrom(minimumSize: const Size(88, 48)),
+                style: TextButton.styleFrom(minimumSize: const Size(88, 46)),
                 onPressed: _submitting
                     ? null
                     : () {
@@ -416,25 +398,39 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog> {
       ],
     );
 
-    final keypadBlock = _NumericKeypad(
-      clearLabel: s.clear,
-      enabled: !_submitting,
-      onDigit: _tapDigit,
-      onClear: _clear,
-      onBackspace: _backspace,
+    final keypadBlock = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 300),
+        child: _NumericKeypad(
+          clearLabel: s.clear,
+          enabled: !_submitting,
+          compact: isVeryTight,
+          onDigit: _tapDigit,
+          onClear: _clear,
+          onBackspace: _backspace,
+        ),
+      ),
     );
 
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: isLandscapeSplit ? 10 : 18,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: SafeArea(
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxWidth: isLandscapeSplit ? 700 : 400,
+            maxWidth: isLandscapeSplit ? 680 : 390,
             maxHeight: availH,
           ),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              isLandscapeSplit ? 14 : 18,
+              20,
+              isLandscapeSplit ? 10 : 12,
+            ),
             child: isLandscapeSplit
                 ? Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
@@ -446,12 +442,12 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             headerBlock,
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 12),
                             actionsBlock,
                           ],
                         ),
                       ),
-                      const SizedBox(width: 20),
+                      const SizedBox(width: 18),
                       Expanded(flex: 10, child: keypadBlock),
                     ],
                   )
@@ -460,9 +456,9 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       headerBlock,
-                      const SizedBox(height: 16),
-                      keypadBlock,
                       const SizedBox(height: 14),
+                      keypadBlock,
+                      const SizedBox(height: 10),
                       actionsBlock,
                     ],
                   ),
@@ -476,6 +472,7 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog> {
 class _NumericKeypad extends StatelessWidget {
   final String clearLabel;
   final bool enabled;
+  final bool compact;
   final ValueChanged<String> onDigit;
   final VoidCallback onClear;
   final VoidCallback onBackspace;
@@ -483,6 +480,7 @@ class _NumericKeypad extends StatelessWidget {
   const _NumericKeypad({
     required this.clearLabel,
     required this.enabled,
+    this.compact = false,
     required this.onDigit,
     required this.onClear,
     required this.onBackspace,
@@ -490,7 +488,10 @@ class _NumericKeypad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final keyHeight = compact ? 44.0 : 48.0;
     final rows = [
       ['1', '2', '3'],
       ['4', '5', '6'],
@@ -500,15 +501,16 @@ class _NumericKeypad extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: rows.map((row) {
+        final isLastRow = row == rows.last;
         return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
+          padding: EdgeInsets.only(bottom: isLastRow ? 0 : 8),
           child: Row(
             children: row.map((cell) {
-              final isLast = cell == row.last;
+              final isLastCol = cell == row.last;
               return Expanded(
                 child: Padding(
-                  padding: EdgeInsets.only(right: isLast ? 0 : 8),
-                  child: _buildKey(context, cs, cell),
+                  padding: EdgeInsets.only(right: isLastCol ? 0 : 8),
+                  child: _buildKey(cs, isDark, keyHeight, cell),
                 ),
               );
             }).toList(),
@@ -518,18 +520,30 @@ class _NumericKeypad extends StatelessWidget {
     );
   }
 
-  Widget _buildKey(BuildContext context, ColorScheme cs, String cell) {
+  Widget _buildKey(
+      ColorScheme cs, bool isDark, double keyHeight, String cell) {
+    final actionFill = isDark
+        ? cs.surfaceContainerHighest.withValues(alpha: 0.7)
+        : cs.surfaceContainerHighest.withValues(alpha: 0.5);
+    final digitFill =
+        isDark ? cs.surfaceContainerHigh : cs.surfaceContainerLowest;
+    final borderColor = cs.outlineVariant.withValues(alpha: 0.65);
+
     if (cell == 'CLEAR') {
       return Semantics(
         button: true,
         label: clearLabel,
-        child: OutlinedButton(
+        child: FilledButton.tonal(
           key: const ValueKey('caregiver_key_clear'),
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(48, 50),
+          style: FilledButton.styleFrom(
+            minimumSize: Size(48, keyHeight),
             padding: const EdgeInsets.symmetric(horizontal: 4),
+            backgroundColor: actionFill,
+            foregroundColor: cs.onSurfaceVariant,
+            elevation: 0,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(13),
+              side: BorderSide(color: borderColor),
             ),
           ),
           onPressed: enabled ? onClear : null,
@@ -547,12 +561,16 @@ class _NumericKeypad extends StatelessWidget {
       return Semantics(
         button: true,
         label: 'Backspace',
-        child: OutlinedButton(
+        child: FilledButton.tonal(
           key: const ValueKey('caregiver_key_backspace'),
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(48, 50),
+          style: FilledButton.styleFrom(
+            minimumSize: Size(48, keyHeight),
+            backgroundColor: actionFill,
+            foregroundColor: cs.onSurfaceVariant,
+            elevation: 0,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(13),
+              side: BorderSide(color: borderColor),
             ),
           ),
           onPressed: enabled ? onBackspace : null,
@@ -566,17 +584,19 @@ class _NumericKeypad extends StatelessWidget {
       child: FilledButton.tonal(
         key: ValueKey('caregiver_key_$cell'),
         style: FilledButton.styleFrom(
-          minimumSize: const Size(48, 50),
-          backgroundColor: cs.surfaceContainerHighest.withValues(alpha: 0.6),
+          minimumSize: Size(48, keyHeight),
+          backgroundColor: digitFill,
           foregroundColor: cs.onSurface,
+          elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(13),
+            side: BorderSide(color: borderColor),
           ),
         ),
         onPressed: enabled ? () => onDigit(cell) : null,
         child: Text(
           cell,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
         ),
       ),
     );
@@ -592,58 +612,53 @@ class CaregiverFirstEnableDialog extends StatelessWidget {
     final s = CaregiverLockStrings(language);
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isTight = MediaQuery.of(context).size.height < 520;
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: 20,
+        vertical: isTight ? 12 : 20,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: SafeArea(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all(isTight ? 16 : 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _DialogHeader(icon: Icons.lock_rounded, title: s.enableTitle),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Text(
                   s.enableSubtitle,
                   style: theme.textTheme.bodyMedium
                       ?.copyWith(color: cs.onSurfaceVariant),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
+                _ChoiceCard(
+                  key: const ValueKey('caregiver_choice_custom_pin'),
+                  icon: Icons.dialpad_rounded,
+                  title: s.createCustomPin,
+                  badge: s.recommended,
+                  subtitle: s.createCustomPinDesc,
+                  onTap: () => Navigator.of(context)
+                      .pop(CaregiverFirstEnableChoice.customPin),
+                ),
+                const SizedBox(height: 8),
                 _ChoiceCard(
                   key: const ValueKey('caregiver_choice_screen_lock'),
+                  icon: Icons.screen_lock_portrait_rounded,
                   title: s.useScreenLock,
-                  badge: s.recommended,
                   subtitle: s.useScreenLockDesc,
                   onTap: () => Navigator.of(context)
                       .pop(CaregiverFirstEnableChoice.screenLock),
                 ),
                 const SizedBox(height: 10),
-                _ChoiceCard(
-                  key: const ValueKey('caregiver_choice_custom_pin'),
-                  title: s.createCustomPin,
-                  subtitle: s.createCustomPinDesc,
-                  onTap: () => Navigator.of(context)
-                      .pop(CaregiverFirstEnableChoice.customPin),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: cs.primaryContainer.withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    s.accidentalProtectionNote,
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: cs.onSurfaceVariant),
-                  ),
-                ),
-                const SizedBox(height: 10),
+                _NoticeBanner(text: s.accidentalProtectionNote),
+                const SizedBox(height: 8),
                 TextButton(
-                  style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
+                  style: TextButton.styleFrom(minimumSize: const Size(64, 46)),
                   onPressed: () => Navigator.of(context)
                       .pop(CaregiverFirstEnableChoice.cancel),
                   child: Text(s.cancel),
@@ -717,28 +732,34 @@ class _CaregiverNoScreenLockDialogState
     final s = CaregiverLockStrings(widget.language);
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isTight = MediaQuery.of(context).size.height < 520;
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: 20,
+        vertical: isTight ? 12 : 20,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: SafeArea(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all(isTight ? 16 : 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _DialogHeader(icon: Icons.lock_outline_rounded, title: widget.title),
-                const SizedBox(height: 10),
+                _DialogHeader(
+                    icon: Icons.lock_outline_rounded, title: widget.title),
+                const SizedBox(height: 8),
                 Text(
                   widget.body,
                   style: theme.textTheme.bodyMedium
                       ?.copyWith(color: cs.onSurfaceVariant),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 _ChoiceCard(
                   key: const ValueKey('caregiver_setup_screen_lock_btn'),
+                  icon: Icons.settings_outlined,
                   title: s.setUpScreenLock,
                   subtitle: s.openAndroidSecurity,
                   onTap: () async {
@@ -750,18 +771,19 @@ class _CaregiverNoScreenLockDialogState
                   },
                 ),
                 if (widget.allowCustomPinFallback) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   _ChoiceCard(
                     key: const ValueKey('caregiver_use_app_pin_instead_btn'),
+                    icon: Icons.dialpad_rounded,
                     title: s.useAppPinInstead,
                     subtitle: s.useAppPinInsteadDesc,
                     onTap: () => Navigator.of(context)
                         .pop(CaregiverNoLockAction.useCustomPin),
                   ),
                 ],
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 TextButton(
-                  style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
+                  style: TextButton.styleFrom(minimumSize: const Size(64, 46)),
                   onPressed: () =>
                       Navigator.of(context).pop(CaregiverNoLockAction.cancel),
                   child: Text(s.cancel),
@@ -784,51 +806,52 @@ class CaregiverForgotPinDialog extends StatelessWidget {
     final s = CaregiverLockStrings(language);
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isTight = MediaQuery.of(context).size.height < 520;
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: 20,
+        vertical: isTight ? 12 : 20,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: SafeArea(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
+          constraints: const BoxConstraints(maxWidth: 410),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all(isTight ? 16 : 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _DialogHeader(
                     icon: Icons.lock_reset_rounded, title: s.resetPinTitle),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Text(
                   s.resetPinBody,
                   style: theme.textTheme.bodyMedium
                       ?.copyWith(color: cs.onSurfaceVariant),
                 ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: cs.primaryContainer.withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    s.resetTradeoffNote,
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: cs.onSurfaceVariant),
-                  ),
-                ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 10),
+                _NoticeBanner(text: s.resetTradeoffNote),
+                const SizedBox(height: 14),
                 SizedBox(
                   height: 48,
                   child: FilledButton(
                     key: const ValueKey('caregiver_forgot_continue_btn'),
+                    style: FilledButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
                     onPressed: () => Navigator.of(context).pop(true),
-                    child: Text(s.continueLabel),
+                    child: Text(
+                      s.continueLabel,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 TextButton(
-                  style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
+                  style: TextButton.styleFrom(minimumSize: const Size(64, 46)),
                   onPressed: () => Navigator.of(context).pop(false),
                   child: Text(s.cancel),
                 ),
@@ -864,70 +887,82 @@ class CaregiverManagementDialog extends StatelessWidget {
     final s = CaregiverLockStrings(language);
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final mq = MediaQuery.of(context);
+    final isTight = mq.size.height - mq.padding.vertical < 520;
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: 20,
+        vertical: isTight ? 10 : 20,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: SafeArea(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
+          constraints: BoxConstraints(maxWidth: isTight ? 500 : 430),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all(isTight ? 16 : 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _DialogHeader(icon: Icons.lock_rounded, title: s.manageTitle),
-                const SizedBox(height: 10),
+                _DialogHeader(
+                  icon: Icons.lock_rounded,
+                  title: s.manageTitle,
+                  trailing: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: isEnabled
+                          ? cs.primaryContainer
+                          : cs.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      isEnabled ? 'ON' : 'OFF',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: isEnabled
+                            ? cs.onPrimaryContainer
+                            : cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(height: isTight ? 6 : 8),
                 Text(
                   s.manageSubtitle,
                   style: theme.textTheme.bodyMedium
                       ?.copyWith(color: cs.onSurfaceVariant),
                 ),
-                const SizedBox(height: 14),
+                SizedBox(height: isTight ? 10 : 12),
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
-                    color: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+                    color: isDark
+                        ? cs.surfaceContainerHigh
+                        : cs.surfaceContainerHighest.withValues(alpha: 0.45),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Row(
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Current method',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w700, fontSize: 14),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              currentMethodLabel,
-                              style: TextStyle(
-                                  fontSize: 13, color: cs.onSurfaceVariant),
-                            ),
-                          ],
+                      Text(
+                        'Current method:',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: cs.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: isEnabled
-                              ? cs.primaryContainer
-                              : cs.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+                      const SizedBox(width: 8),
+                      Expanded(
                         child: Text(
-                          isEnabled ? 'ON' : 'OFF',
-                          style: TextStyle(
-                            fontSize: 12,
+                          currentMethodLabel,
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(
                             fontWeight: FontWeight.w700,
-                            color: isEnabled
-                                ? cs.onPrimaryContainer
-                                : cs.onSurfaceVariant,
+                            fontSize: 13.5,
                           ),
                         ),
                       ),
@@ -935,24 +970,32 @@ class CaregiverManagementDialog extends StatelessWidget {
                   ),
                 ),
                 if (legacyNotice != null) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: cs.tertiaryContainer.withValues(alpha: 0.45),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      legacyNotice!,
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
+                  const SizedBox(height: 8),
+                  _NoticeBanner(text: legacyNotice!, isWarning: true),
                 ],
-                const SizedBox(height: 12),
+                SizedBox(height: isTight ? 8 : 10),
+                _ChoiceCard(
+                  key: const ValueKey('caregiver_manage_custom_pin_btn'),
+                  icon: Icons.dialpad_rounded,
+                  title: isCustomPinMode
+                      ? 'Custom PIN'
+                      : (isScreenLockMode
+                          ? s.switchToCustomPin
+                          : s.createCustomPin),
+                  badge: isCustomPinMode ? null : s.recommended,
+                  subtitle: s.createCustomPinDesc,
+                  selected: isCustomPinMode,
+                  onTap: isCustomPinMode
+                      ? null
+                      : () => Navigator.of(context)
+                          .pop(CaregiverManageAction.useCustomPin),
+                ),
+                const SizedBox(height: 6),
                 _ChoiceCard(
                   key: const ValueKey('caregiver_manage_screen_lock_btn'),
+                  icon: Icons.screen_lock_portrait_rounded,
                   title: isScreenLockMode
-                      ? '${s.useScreenLock} · selected'
+                      ? s.useScreenLock
                       : (isCustomPinMode
                           ? s.switchToScreenLock
                           : s.useScreenLock),
@@ -963,33 +1006,20 @@ class CaregiverManagementDialog extends StatelessWidget {
                       : () => Navigator.of(context)
                           .pop(CaregiverManageAction.useScreenLock),
                 ),
-                const SizedBox(height: 8),
-                _ChoiceCard(
-                  key: const ValueKey('caregiver_manage_custom_pin_btn'),
-                  title: isCustomPinMode
-                      ? 'Use custom PIN · selected'
-                      : (isScreenLockMode
-                          ? s.switchToCustomPin
-                          : s.createCustomPin),
-                  subtitle: s.createCustomPinDesc,
-                  selected: isCustomPinMode,
-                  onTap: isCustomPinMode
-                      ? null
-                      : () => Navigator.of(context)
-                          .pop(CaregiverManageAction.useCustomPin),
-                ),
                 if (isCustomPinMode) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   _ChoiceCard(
                     key: const ValueKey('caregiver_manage_change_pin_btn'),
+                    icon: Icons.edit_outlined,
                     title: 'Change caregiver PIN',
                     subtitle: 'Confirm your current PIN, then choose a new one.',
                     onTap: () => Navigator.of(context)
                         .pop(CaregiverManageAction.changePin),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   _ChoiceCard(
                     key: const ValueKey('caregiver_manage_forgot_pin_btn'),
+                    icon: Icons.lock_reset_rounded,
                     title: 'Forgot PIN? / Reset PIN',
                     subtitle:
                         'Confirm your phone screen lock to reset your app PIN.',
@@ -997,13 +1027,21 @@ class CaregiverManagementDialog extends StatelessWidget {
                         .pop(CaregiverManageAction.forgotPin),
                   ),
                 ],
-                const SizedBox(height: 14),
+                SizedBox(height: isTight ? 10 : 14),
                 SizedBox(
                   height: 48,
                   child: FilledButton(
                     key: const ValueKey('caregiver_manage_done_btn'),
+                    style: FilledButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
                     onPressed: () => Navigator.of(context).pop(null),
-                    child: Text(s.done),
+                    child: Text(
+                      s.done,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
               ],
@@ -1018,7 +1056,13 @@ class CaregiverManagementDialog extends StatelessWidget {
 class _DialogHeader extends StatelessWidget {
   final IconData icon;
   final String title;
-  const _DialogHeader({required this.icon, required this.title});
+  final Widget? trailing;
+
+  const _DialogHeader({
+    required this.icon,
+    required this.title,
+    this.trailing,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1026,9 +1070,10 @@ class _DialogHeader extends StatelessWidget {
     return Row(
       children: [
         Container(
-          padding: const EdgeInsets.all(9),
+          width: 40,
+          height: 40,
           decoration: BoxDecoration(
-            color: cs.primaryContainer,
+            color: cs.primaryContainer.withValues(alpha: 0.7),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Icon(icon, color: cs.onPrimaryContainer, size: 22),
@@ -1038,16 +1083,54 @@ class _DialogHeader extends StatelessWidget {
           child: Text(
             title,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontSize: 17.5,
                   fontWeight: FontWeight.w700,
                 ),
           ),
         ),
+        if (trailing != null) ...[
+          const SizedBox(width: 8),
+          trailing!,
+        ],
       ],
     );
   }
 }
 
+class _NoticeBanner extends StatelessWidget {
+  final String text;
+  final bool isWarning;
+
+  const _NoticeBanner({required this.text, this.isWarning = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: isWarning
+            ? cs.tertiaryContainer.withValues(alpha: 0.45)
+            : cs.primaryContainer.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(12),
+        border: isWarning
+            ? Border.all(color: cs.tertiary.withValues(alpha: 0.35))
+            : null,
+      ),
+      child: Text(
+        text,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: cs.onSurfaceVariant,
+          height: 1.35,
+        ),
+      ),
+    );
+  }
+}
+
 class _ChoiceCard extends StatelessWidget {
+  final IconData icon;
   final String title;
   final String subtitle;
   final String? badge;
@@ -1056,6 +1139,7 @@ class _ChoiceCard extends StatelessWidget {
 
   const _ChoiceCard({
     super.key,
+    required this.icon,
     required this.title,
     required this.subtitle,
     this.badge,
@@ -1065,15 +1149,17 @@ class _ChoiceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final baseBg = isDark ? cs.surfaceContainerLow : cs.surfaceContainerLowest;
     return Material(
-      color: selected
-          ? cs.primaryContainer.withValues(alpha: 0.25)
-          : cs.surface,
+      color: selected ? cs.primaryContainer.withValues(alpha: 0.25) : baseBg,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
-          color: selected ? cs.primary : cs.outlineVariant,
+          color:
+              selected ? cs.primary : cs.outlineVariant.withValues(alpha: 0.75),
           width: selected ? 1.6 : 1,
         ),
       ),
@@ -1081,48 +1167,83 @@ class _ChoiceCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
+          constraints: const BoxConstraints(minHeight: 54),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        title,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14.5,
-                        ),
-                      ),
-                    ),
-                    if (badge != null) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: cs.primaryContainer,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          badge!,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: cs.onPrimaryContainer,
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? cs.primaryContainer
+                        : cs.surfaceContainerHighest.withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 19,
+                    color: selected
+                        ? cs.onPrimaryContainer
+                        : cs.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
                           ),
+                          if (badge != null) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: cs.primaryContainer,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                badge!,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: cs.onPrimaryContainer,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: cs.onSurfaceVariant,
                         ),
                       ),
                     ],
-                  ],
+                  ),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
+                const SizedBox(width: 8),
+                Icon(
+                  selected
+                      ? Icons.check_circle_rounded
+                      : Icons.chevron_right_rounded,
+                  size: 20,
+                  color: selected ? cs.primary : cs.onSurfaceVariant,
                 ),
               ],
             ),

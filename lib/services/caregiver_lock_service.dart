@@ -519,7 +519,10 @@ class CaregiverLockService {
   /// Explicit device-credential recovery flow for forgotten custom PIN.
   /// Never resets based solely on isDeviceSecure() or settings return.
   /// Returns true if PIN was reset; never auto-executes blocked actions.
-  Future<bool> runForgotPinRecovery(BuildContext context) async {
+  Future<bool> runForgotPinRecovery(
+    BuildContext context, {
+    bool fromProtectedAction = true,
+  }) async {
     final proceed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -561,9 +564,12 @@ class CaregiverLockService {
       _failedAttempts = 0;
       _cooldownUntil = null;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-              'Caregiver PIN updated. Retry your action with the new PIN.'),
+            fromProtectedAction
+                ? 'Caregiver PIN updated. Retry your action with the new PIN.'
+                : 'Caregiver PIN updated.',
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -665,7 +671,7 @@ class CaregiverLockService {
           break;
 
         case CaregiverManageAction.forgotPin:
-          await runForgotPinRecovery(context);
+          await runForgotPinRecovery(context, fromProtectedAction: false);
           break;
       }
     }
