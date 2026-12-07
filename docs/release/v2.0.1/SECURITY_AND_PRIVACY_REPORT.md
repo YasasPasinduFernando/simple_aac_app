@@ -4,6 +4,7 @@
 - **Removed Silent `1234` Fallback:** New installations and non-legacy users never fall back to `1234`.
 - **Salted Iterated Verifier:** Custom PINs are hashed with a random 16-byte salt and 6,000 SHA-256 rounds (`package:crypto`) using constant-time comparison; plaintext `pref_caregiver_fallback_pin` is migrated and removed on `init()`.
 - **No Credential Logging or IME Leak:** Custom PINs use an in-app numeric keypad (`CaregiverPinKeypadDialog`) with no `TextField` / Android keyboard, and `Semantics` announce only masked digit counts.
+- **Duplicate Submission & Race Guard:** Synchronous `_submitting` lock on the 4th digit disables keypad and cancel inputs during async verification so rapid taps cannot trigger duplicate or unauthorized actions.
 - **Explicit Low-Assurance Recovery:** `Forgot PIN?` requires native OS screen-lock authentication (`KeyguardManager`) before resetting the app PIN, never resets on `isDeviceSecure()` alone, and never auto-executes blocked actions.
 - **API 24–36 OEM Authentication Hardening (`MainActivity.kt`):** Added `try/catch` guards around `createConfirmDeviceCredentialIntent` + `startActivityForResult`, and an OEM fallback chain in `openSecuritySettings` (`ACTION_SECURITY_SETTINGS` → `DevicePolicyManager.ACTION_SET_NEW_PASSWORD` → `ACTION_SETTINGS`) gated by `resolveActivity` to prevent crashes on stripped/OEM ROMs.
 - **Attempt Throttling:** 5 consecutive wrong PIN entries trigger a 15-second cooldown.

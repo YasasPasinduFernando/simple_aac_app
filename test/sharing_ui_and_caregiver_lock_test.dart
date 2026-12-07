@@ -281,7 +281,6 @@ void main() {
       await tester.tap(find.byKey(ValueKey('caregiver_key_$digit')));
       await tester.pump();
     }
-    await tester.tap(find.byKey(const ValueKey('caregiver_pin_submit_btn')));
     await tester.pumpAndSettle();
     expect(authResult, isTrue);
   });

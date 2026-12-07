@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -184,10 +185,17 @@ class CaregiverPinKeypadDialog extends StatefulWidget {
       _CaregiverPinKeypadDialogState();
 }
 
-class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog> {
+class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog>
+    with SingleTickerProviderStateMixin {
   String _entered = '';
   String? _error;
   bool _submitting = false;
+  late final AnimationController _shakeController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 300),
+  );
+
+  bool get _autoSubmit => widget.pinLength == 4;
 
   @override
   void initState() {
@@ -195,13 +203,27 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog> {
     _error = widget.initialError;
   }
 
+  @override
+  void dispose() {
+    _shakeController.dispose();
+    super.dispose();
+  }
+
   void _tapDigit(String digit) {
     if (_submitting || _entered.length >= widget.pinLength) return;
     HapticFeedback.selectionClick();
+    final next = _entered + digit;
+    final shouldAutoSubmit = _autoSubmit && next.length == widget.pinLength;
     setState(() {
-      _entered += digit;
+      _entered = next;
       _error = null;
+      if (shouldAutoSubmit) {
+        _submitting = true;
+      }
     });
+    if (shouldAutoSubmit) {
+      unawaited(_submit(alreadyLocked: true));
+    }
   }
 
   void _backspace() {
@@ -222,27 +244,40 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog> {
     });
   }
 
-  Future<void> _submit() async {
-    if (_submitting || _entered.length != widget.pinLength) return;
-    final pin = _entered;
-    if (widget.onValidatePin == null) {
-      Navigator.of(context).pop(pin);
+  Future<void> _submit({bool alreadyLocked = false}) async {
+    if ((!alreadyLocked && _submitting) ||
+        _entered.length != widget.pinLength) {
       return;
     }
-    setState(() {
-      _submitting = true;
-      _error = null;
-    });
+    final pin = _entered;
+    if (!alreadyLocked) {
+      setState(() {
+        _submitting = true;
+        _error = null;
+      });
+    }
+    if (widget.onValidatePin == null) {
+      if (mounted) {
+        Navigator.of(context).pop(pin);
+      }
+      return;
+    }
     final errorMsg = await widget.onValidatePin!(pin);
     if (!mounted) return;
     if (errorMsg == null) {
       Navigator.of(context).pop(pin);
     } else {
+      HapticFeedback.heavyImpact();
+      final reduceMotion =
+          MediaQuery.maybeOf(context)?.disableAnimations ?? false;
       setState(() {
         _submitting = false;
         _entered = '';
         _error = errorMsg;
       });
+      if (!reduceMotion) {
+        _shakeController.forward(from: 0);
+      }
     }
   }
 
@@ -279,64 +314,91 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog> {
           label:
               'PIN entry, ${_entered.length} of ${widget.pinLength} digits entered',
           excludeSemantics: true,
-          child: Wrap(
-            alignment: WrapAlignment.center,
-            spacing: widget.pinLength > 4 ? 8 : 10,
-            runSpacing: 8,
-            children: List.generate(widget.pinLength, (i) {
-              final filled = i < _entered.length;
-              final isCurrent = i == _entered.length && _error == null;
-              return AnimatedContainer(
-                duration: const Duration(milliseconds: 120),
-                width: widget.pinLength > 4 ? 36 : 44,
-                height: isVeryTight ? 42 : 46,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? cs.surfaceContainerHigh
-                      : cs.surfaceContainerLowest,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: _error != null
-                        ? cs.error
-                        : (filled || isCurrent
-                            ? cs.primary
-                            : cs.outlineVariant.withValues(alpha: 0.8)),
-                    width: (filled || isCurrent) ? 1.8 : 1.2,
-                  ),
-                ),
-                child: Container(
-                  width: 11,
-                  height: 11,
+          child: AnimatedBuilder(
+            animation: _shakeController,
+            builder: (context, child) {
+              final t = _shakeController.value;
+              final dx = t == 0 ? 0.0 : math.sin(t * math.pi * 4) * (1 - t) * 10.0;
+              return Transform.translate(offset: Offset(dx, 0), child: child);
+            },
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: widget.pinLength > 4 ? 8 : 10,
+              runSpacing: 8,
+              children: List.generate(widget.pinLength, (i) {
+                final filled = i < _entered.length;
+                final isCurrent = i == _entered.length && _error == null;
+                final hasError = _error != null;
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 120),
+                  width: widget.pinLength > 4 ? 36 : 44,
+                  height: isVeryTight ? 42 : 46,
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: filled ? cs.primary : Colors.transparent,
-                    border: filled
-                        ? null
-                        : Border.all(
-                            color: cs.outline.withValues(alpha: 0.65),
-                            width: 1.4,
-                          ),
+                    color: hasError
+                        ? cs.error.withValues(alpha: 0.08)
+                        : (isDark
+                            ? cs.surfaceContainerHigh
+                            : cs.surfaceContainerLowest),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: hasError
+                          ? cs.error
+                          : (filled || isCurrent
+                              ? cs.primary
+                              : cs.outlineVariant.withValues(alpha: 0.8)),
+                      width: (hasError || filled || isCurrent) ? 1.8 : 1.2,
+                    ),
                   ),
-                ),
-              );
-            }),
-          ),
-        ),
-        if (_error != null) ...[
-          const SizedBox(height: 8),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: cs.error,
-                fontWeight: FontWeight.w600,
-              ),
+                  child: Container(
+                    width: 11,
+                    height: 11,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: filled
+                          ? (hasError ? cs.error : cs.primary)
+                          : Colors.transparent,
+                      border: filled
+                          ? null
+                          : Border.all(
+                              color: hasError
+                                  ? cs.error.withValues(alpha: 0.7)
+                                  : cs.outline.withValues(alpha: 0.65),
+                              width: 1.4,
+                            ),
+                    ),
+                  ),
+                );
+              }),
             ),
           ),
-        ],
+        ),
+        const SizedBox(height: 6),
+        ConstrainedBox(
+          key: const ValueKey('caregiver_pin_error_slot'),
+          constraints: const BoxConstraints(minHeight: 34),
+          child: Center(
+            child: _error != null
+                ? Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      _error!,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.error,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  )
+                : (_submitting && _autoSubmit
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const SizedBox.shrink()),
+          ),
+        ),
       ],
     );
 
@@ -344,31 +406,33 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: 48,
-          child: FilledButton(
-            key: const ValueKey('caregiver_pin_submit_btn'),
-            style: FilledButton.styleFrom(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+        if (!_autoSubmit) ...[
+          SizedBox(
+            height: 48,
+            child: FilledButton(
+              key: const ValueKey('caregiver_pin_submit_btn'),
+              style: FilledButton.styleFrom(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
+              onPressed: (!_submitting && _entered.length == widget.pinLength)
+                  ? () => _submit()
+                  : null,
+              child: _submitting
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(
+                      widget.submitLabel,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
             ),
-            onPressed: (!_submitting && _entered.length == widget.pinLength)
-                ? _submit
-                : null,
-            child: _submitting
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(
-                    widget.submitLabel,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
           ),
-        ),
-        const SizedBox(height: 4),
+          const SizedBox(height: 4),
+        ],
         Row(
           mainAxisAlignment: widget.showForgotPin
               ? MainAxisAlignment.spaceBetween

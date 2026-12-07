@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,19 +107,19 @@ void main() {
       expect(find.text('Caregiver Verification'), findsOneWidget);
       expect(find.text('Enter your Simple AAC caregiver PIN.'), findsOneWidget);
       expect(find.byType(TextField), findsNothing);
+      expect(find.byKey(const ValueKey('caregiver_pin_submit_btn')), findsNothing);
 
-      // Enter wrong PIN via keypad (including leading zero)
+      // Enter wrong PIN via keypad (auto-submits on 4th digit)
       for (final d in ['9', '9', '9', '9']) {
         await tester.tap(find.byKey(ValueKey('caregiver_key_$d')));
         await tester.pump();
       }
-      await tester.tap(find.byKey(const ValueKey('caregiver_pin_submit_btn')));
       await tester.pumpAndSettle();
 
       expect(find.text('Incorrect PIN. Try again.'), findsOneWidget);
       expect(authResult, isNull);
 
-      // Test Clear & Backspace + leading-zero PIN 0321
+      // Test Clear & Backspace + leading-zero PIN 0321 (auto-submits on 4th digit)
       await tester.tap(find.byKey(const ValueKey('caregiver_key_1')));
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('caregiver_key_clear')));
@@ -133,7 +134,6 @@ void main() {
         await tester.tap(find.byKey(ValueKey('caregiver_key_$d')));
         await tester.pump();
       }
-      await tester.tap(find.byKey(const ValueKey('caregiver_pin_submit_btn')));
       await tester.pumpAndSettle();
 
       expect(authResult, isTrue);
@@ -269,7 +269,6 @@ void main() {
         await tester.tap(find.byKey(ValueKey('caregiver_key_$d')));
         await tester.pump();
       }
-      await tester.tap(find.byKey(const ValueKey('caregiver_pin_submit_btn')));
       await tester.pumpAndSettle();
 
       // Mismatch check first
@@ -278,7 +277,6 @@ void main() {
         await tester.tap(find.byKey(ValueKey('caregiver_key_$d')));
         await tester.pump();
       }
-      await tester.tap(find.byKey(const ValueKey('caregiver_pin_submit_btn')));
       await tester.pumpAndSettle();
       expect(find.text('PINs do not match. Try again.'), findsOneWidget);
 
@@ -287,7 +285,6 @@ void main() {
         await tester.tap(find.byKey(ValueKey('caregiver_key_$d')));
         await tester.pump();
       }
-      await tester.tap(find.byKey(const ValueKey('caregiver_pin_submit_btn')));
       await tester.pumpAndSettle();
 
       expect(toggled, isTrue);
@@ -341,14 +338,12 @@ void main() {
         await tester.tap(find.byKey(ValueKey('caregiver_key_$d')));
         await tester.pump();
       }
-      await tester.tap(find.byKey(const ValueKey('caregiver_pin_submit_btn')));
       await tester.pumpAndSettle();
 
       for (final d in ['1', '3', '5', '7']) {
         await tester.tap(find.byKey(ValueKey('caregiver_key_$d')));
         await tester.pump();
       }
-      await tester.tap(find.byKey(const ValueKey('caregiver_pin_submit_btn')));
       await tester.pumpAndSettle();
 
       expect(actionAllowed, isFalse);
@@ -544,13 +539,11 @@ void main() {
         await tester.tap(find.byKey(ValueKey('caregiver_key_$d')));
         await tester.pump();
       }
-      await tester.tap(find.byKey(const ValueKey('caregiver_pin_submit_btn')));
       await tester.pumpAndSettle();
       for (final d in ['4', '5', '6', '7']) {
         await tester.tap(find.byKey(ValueKey('caregiver_key_$d')));
         await tester.pump();
       }
-      await tester.tap(find.byKey(const ValueKey('caregiver_pin_submit_btn')));
       await tester.pumpAndSettle();
 
       // Still inside Management sheet, still OFF
@@ -564,5 +557,109 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('caregiver_manage_done_btn')));
       await tester.pumpAndSettle();
     });
+
+    testWidgets(
+      'Auto-submit prevents duplicate submissions during async validation and preserves legacy non-4-digit button',
+      (tester) async {
+        int validationCalls = 0;
+        final completer = Completer<String?>();
+        String? poppedPin;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (ctx) => ElevatedButton(
+                onPressed: () async {
+                  poppedPin = await showDialog<String>(
+                    context: ctx,
+                    barrierDismissible: false,
+                    builder: (_) => CaregiverPinKeypadDialog(
+                      title: 'Caregiver Verification',
+                      subtitle: 'Enter your Simple AAC caregiver PIN.',
+                      onValidatePin: (pin) {
+                        validationCalls++;
+                        return completer.future;
+                      },
+                    ),
+                  );
+                },
+                child: const Text('Open4'),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open4'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('caregiver_pin_submit_btn')), findsNothing);
+
+        for (final d in ['1', '2', '3', '4']) {
+          await tester.tap(find.byKey(ValueKey('caregiver_key_$d')));
+          await tester.pump();
+        }
+        // Extra rapid taps while in flight must be ignored
+        await tester.tap(find.byKey(const ValueKey('caregiver_key_5')));
+        await tester.tap(find.byKey(const ValueKey('caregiver_pin_cancel_btn')));
+        await tester.pump();
+        expect(validationCalls, 1);
+
+        completer.complete(null);
+        await tester.pumpAndSettle();
+        expect(poppedPin, '1234');
+
+        // Legacy 6-digit PIN preserves explicit submit button
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(
+              body: CaregiverPinKeypadDialog(
+                title: 'Legacy PIN',
+                subtitle: 'Enter 6-digit PIN.',
+                pinLength: 6,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('caregiver_pin_submit_btn')), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Incorrect PIN clears entry without resizing dialog and respects reduced motion',
+      (tester) async {
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(411, 891),
+              disableAnimations: true,
+            ),
+            child: MaterialApp(
+              home: Scaffold(
+                body: CaregiverPinKeypadDialog(
+                  title: 'Caregiver Verification',
+                  subtitle: 'Enter your Simple AAC caregiver PIN.',
+                  onValidatePin: (_) async => 'Incorrect PIN. Try again.',
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final initialHeight = tester.getSize(find.byType(Dialog)).height;
+        expect(find.byKey(const ValueKey('caregiver_pin_error_slot')), findsOneWidget);
+
+        for (final d in ['9', '8', '7', '6']) {
+          await tester.tap(find.byKey(ValueKey('caregiver_key_$d')));
+          await tester.pump();
+        }
+        await tester.pumpAndSettle();
+
+        expect(find.text('Incorrect PIN. Try again.'), findsOneWidget);
+        expect(tester.getSize(find.byType(Dialog)).height, equals(initialHeight));
+        // Cleared so user can immediately enter another 4 digits
+        expect(find.bySemanticsLabel('PIN entry, 0 of 4 digits entered'), findsOneWidget);
+      },
+    );
   });
 }
