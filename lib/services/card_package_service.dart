@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/aac_card_model.dart';
+import '../utils/app_version.dart';
 import 'card_storage_service.dart';
 import 'recycle_bin_service.dart';
 import 'starter_pack_service.dart';
@@ -155,7 +156,7 @@ class CardPackageService {
   static const String fileExtension = '.simpleaac.zip';
   static const String saccFileExtension = '.sacc';
   static const String managedImportsFolderId = 'simpleaac.managed.imports.v1';
-  static const String appVersion = '2.0.1+20';
+  static String get appVersion => AppVersion.fullVersion;
   static const String _journalFileName = 'aac_import_journal.json';
 
   // Practical bounded limits for low-memory Android devices

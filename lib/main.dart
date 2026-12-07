@@ -8,6 +8,7 @@ import 'package:image_picker_platform_interface/image_picker_platform_interface.
 
 import 'pages/home_page.dart';
 import 'services/network_policy_service.dart';
+import 'utils/app_version.dart';
 import 'utils/theme_accessibility.dart';
 
 void main() async {
@@ -20,6 +21,7 @@ void main() async {
   await Future.wait([
     NetworkPolicyService.instance.init(),
     ThemeAccessibility.initDarkMode(),
+    AppVersion.init(),
   ]);
 
   // Adaptive bounded image cache based on Android memoryClass to protect 1-2 GB devices

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../utils/app_version.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -70,7 +71,7 @@ class OfflineGatedHttpClient extends http.BaseClient {
 
     // Set appropriate User-Agent for free Openverse API compliance
     if (!request.headers.containsKey('User-Agent')) {
-      request.headers['User-Agent'] = 'SimpleAAC-SriLanka/1.1.0 (OpenAccess; Communication Support)';
+      request.headers['User-Agent'] = 'SimpleAAC-SriLanka/${AppVersion.versionName} (OpenAccess; Communication Support)';
     }
 
     return inner.send(request);

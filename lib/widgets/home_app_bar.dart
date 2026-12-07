@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
@@ -17,6 +18,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   final Color? titleTextColor;
   final GlobalKey? menuButtonKey;
   final VoidCallback? onOrientation;
+  final SystemUiOverlayStyle? systemOverlayStyle;
 
   const HomeAppBar({
     Key? key,
@@ -36,6 +38,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.titleTextColor,
     this.menuButtonKey,
     this.onOrientation,
+    this.systemOverlayStyle,
   }) : super(key: key);
 
   @override
@@ -64,6 +67,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
         !(screenWidth < 360 && showPin && showBack);
 
     return AppBar(
+      systemOverlayStyle: systemOverlayStyle,
       backgroundColor: base,
       foregroundColor: fgColor,
       elevation: 2,

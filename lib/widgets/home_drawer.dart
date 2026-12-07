@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/tutorial_service.dart';
+import '../utils/app_version.dart';
 import '../utils/card_search_strings.dart';
 import '../utils/theme_accessibility.dart';
 import 'tutorial/mini_guides_dialog.dart';
@@ -604,7 +605,7 @@ class HomeDrawer extends StatelessWidget {
                   context,
                   icon: Icons.info_outline_rounded,
                   title: 'About Simple AAC',
-                  subtitle: 'Version 1.1.0',
+                  subtitle: 'Version ${AppVersion.versionName}',
                   onTap: onShowAbout,
                 ),
                 const SizedBox(height: 24),
@@ -765,9 +766,9 @@ class HomeDrawer extends StatelessWidget {
                                     width: 0.8,
                                   ),
                                 ),
-                                child: const Text(
-                                  'v2.0.1',
-                                  style: TextStyle(
+                                child: Text(
+                                  'v${AppVersion.versionName}',
+                                  style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w700,

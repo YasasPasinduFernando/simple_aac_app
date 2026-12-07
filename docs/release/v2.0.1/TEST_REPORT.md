@@ -2,16 +2,14 @@
 
 ## 1. Automated Verification (on Final `2.0.1+20` Source)
 - **Static Analysis:** `dart analyze lib test` → **PASS (`No issues found!`)**
-- **Focused Suite:** `flutter test --no-pub test/caregiver_lock_test.dart test/sharing_ui_and_caregiver_lock_test.dart` → **PASS (`18/18` passed)**
+- **Focused Suite:** `flutter test --no-pub test/app_version_and_system_ui_test.dart test/caregiver_lock_test.dart` → **PASS (`17/17` passed)**
 - **Complete Suite Command:** `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost flutter test --no-pub -j 1`
-- **Results:** **PASS (`873` passed, `0` failed, `6` pre-existing skipped in `test/daily_actions_safe_integration_test.dart`)**
-  *(Note: An earlier `-j 2` run hit a `< 200ms` wall-clock contention spike in `extreme_scale_and_recycle_bin_stress_test.dart`; re-running with `-j 1` passed all `873` active tests cleanly.)*
+- **Results:** **PASS (`876` passed, `0` failed, `6` pre-existing skipped in `test/daily_actions_safe_integration_test.dart`)**
+- **Version Display & System UI Coverage (`test/app_version_and_system_ui_test.dart`):**
+  - `AppVersion` synchronizes `HomeDrawer` Settings header (`v2.0.1`), `About Simple AAC` row (`Version 2.0.1`), and `CardPackageService.appVersion` (`2.0.1+20`) with zero `1.1.0` strings.
+  - `UiModeHelper.buildOverlayStyle` sets dark nav icons + `systemNavigationBarContrastEnforced: false` in Light mode / light custom themes (API 27+), light nav icons + dark bar in Dark mode, and dark nav bar (`0xFF1A1C1E`) + light icons fallback on Android 7 (API 24–26).
 - **Caregiver Lock Regression Coverage (`test/caregiver_lock_test.dart`, `test/sharing_ui_and_caregiver_lock_test.dart`, `test/settings_drawer_expand_discovery_test.dart`):**
-  - Automatic verification/advancement on 4th digit without a redundant `Unlock` / `Continue` / `Save PIN` button.
-  - Rapid-tap & duplicate submission guard while async validation is in flight (`_submitting` disables keypad and Cancel).
-  - Incorrect PIN feedback: 300 ms horizontal shake animation, error-color indicator highlight, reserved fixed-height error slot (zero dialog resize/jump), reduced-motion (`disableAnimations`) bypass, and automatic entry clearing.
-  - Legacy non-4-digit PIN compatibility (retains explicit submit button when `pinLength != 4`).
-  - Independent `Manage Caregiver Lock` and `Toggle Caregiver Lock` touch targets, Management sheet while OFF, `"Create caregiver PIN"` (`Recommended`) first-option ordering, `Forgot PIN?` recovery, legacy `1234` migration, and `640x360` landscape keypad @ `1.3x` text scale.
+  - Automatic 4-digit PIN verification/advancement, rapid-tap lock, 300 ms shake + reserved error slot (no dialog resize), reduced motion, legacy non-4-digit submit button compatibility, split `Manage`/`Toggle` targets, `"Create caregiver PIN"` (`Recommended`) first-option ordering, `Forgot PIN?` recovery, and `640x360` landscape keypad @ `1.3x` text scale.
 
 ## 2. Manifest & Device Compatibility Verification (Final `versionCode: 20`)
 - Verified via `bundletool dump manifest` on `SimpleAAC-v2.0.1-Production-v20.aab` and `aapt2 dump badging` / `apksigner verify` on `SimpleAAC-v2.0.1-Final-DEV-v20.apk`:
@@ -20,11 +18,8 @@
   - Required features: `android.hardware.faketouch`, `android.hardware.microphone`
   - `DEBUGGABLE_MATCHES=0` on release-mode DEV APK
 
-## 3. Earlier Physical Galaxy A34 (`SM_A346E`, `192.168.1.164:5555`) Verification (`caaa9ab` / `f79faa3`)
-Verified via ADB before the final auto-PIN keypad refinement:
-- In-place release-mode install (`versionCode=20`, `versionName=2.0.1`), `Manage Caregiver Lock` option ordering (`Switch to caregiver PIN` / `Recommended` first), native OS screen-lock prompt on method switch, `mInputShown=false` on Flutter dialogs, and `LOGCAT_CLEAN=1`.
-
-## 4. Untested Live Gates
-- **Final Auto-PIN Interaction on Physical Device:** **NOT TESTED** live (user will manually verify on phone).
+## 3. Untested Live Gates (Not Claimed as Device-Verified on Final Build)
+- **Final Build on Physical Device (3-button & Gesture Nav, Light/Dark/Custom Themes, Fullscreen ON/OFF, Auto-PIN):** **NOT TESTED** live (ADB device offline after final build; ready for manual verification).
+- **Android 7–14 & Gesture Navigation Matrix:** **NOT TESTED** live across physical/emulator API 24–34 devices (API 24–36 behavior verified by manifest, XML resource qualifiers, and `UiModeHelper` unit tests).
 - **Physical/Emulator No-Screen-Lock Device:** **NOT TESTED** live (automated tests cover full flow).
 - **Play-Signed Drive OAuth & Live Play Upgrade (`16/19 -> 20`):** **NOT TESTED** (pending Play Internal Testing upload).

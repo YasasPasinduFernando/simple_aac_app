@@ -22,6 +22,7 @@ import '../services/caregiver_lock_service.dart';
 import '../services/google_drive_backup_service.dart';
 import '../services/external_import_service.dart';
 import '../services/feature_tips_service.dart';
+import '../utils/app_version.dart';
 import '../utils/external_import_strings.dart';
 import 'external_import_page.dart';
 import 'card_search_page.dart';
@@ -148,7 +149,7 @@ class EditUndoStep {
   });
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Future<void>? _loadCardsFuture;
   @visibleForTesting
   Future<void>? get loadCardsFutureForTesting => _loadCardsFuture;
@@ -327,6 +328,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _horizontalScrollController.addListener(_handleHorizontalScroll);
     TutorialService.instance.registerKey('app_bar_menu_button', _menuButtonKey);
     TutorialService.instance
@@ -2379,7 +2381,7 @@ class _HomePageState extends State<HomePage> {
       _resetTtsInput();
     });
     UiModeHelper.applyOrientation(orientationMode);
-    UiModeHelper.applySystemUi(fullScreen);
+    _applyCurrentSystemUi();
     _saveCards();
   }
 
@@ -5235,7 +5237,7 @@ class _HomePageState extends State<HomePage> {
       }
     }
     UiModeHelper.applyOrientation(orientationMode);
-    UiModeHelper.applySystemUi(fullScreen);
+    _applyCurrentSystemUi();
     _saveCards();
   }
 
@@ -5304,10 +5306,10 @@ class _HomePageState extends State<HomePage> {
         return AlertDialog(
           insetPadding:
               const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-          title: const StyledDialogHeader(
+          title: StyledDialogHeader(
             icon: Icons.forum_rounded,
             title: 'About Simple AAC',
-            subtitle: 'Simple AAC Sri Lanka • v1.1.0',
+            subtitle: 'Simple AAC Sri Lanka • v${AppVersion.versionName}',
           ),
           content: SingleChildScrollView(
             child: Column(
@@ -5381,7 +5383,7 @@ class _HomePageState extends State<HomePage> {
         fullScreen = true;
       }
     });
-    UiModeHelper.applySystemUi(fullScreen);
+    _applyCurrentSystemUi();
   }
 
   void _showPressAndHoldToUnpinNotice() {
@@ -5439,8 +5441,15 @@ class _HomePageState extends State<HomePage> {
     final themeText = _isDarkMode ? const Color(0xFFF1F5F9) : customText;
     final themeBackground =
         _isDarkMode ? const Color(0xFF111418) : customBackground;
+    final systemOverlayStyle = UiModeHelper.buildOverlayStyle(
+      isDark: _isDarkMode,
+      navigationBarColor: themeBackground,
+      statusBarColor: isLandscape ? themeBackground : themePrimary,
+    );
 
-    return WillPopScope(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: systemOverlayStyle,
+      child: WillPopScope(
       onWillPop: () async {
         if (isPinned) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -5542,6 +5551,7 @@ class _HomePageState extends State<HomePage> {
                       _scaffoldKey.currentState?.openEndDrawer();
                     },
                     titleTextColor: themeText,
+                    systemOverlayStyle: systemOverlayStyle,
                   ),
             endDrawerEnableOpenDragGesture:
                 !isLandscape || !_isLandscapeSidebarHidden,
@@ -5626,6 +5636,7 @@ class _HomePageState extends State<HomePage> {
                         _isDarkMode = enabled;
                       });
                       await ThemeAccessibility.setDarkMode(enabled);
+                      _applyCurrentSystemUi();
                       await _saveCards();
                     },
                     onChangeColorBlindMode: (enabled) {
@@ -5731,7 +5742,7 @@ class _HomePageState extends State<HomePage> {
                         fullScreen = !fullScreen;
                       });
                       _saveCards();
-                      UiModeHelper.applySystemUi(fullScreen);
+                      _applyCurrentSystemUi();
                     },
                     onShowLanguage: _showLanguageDialog,
                     onShowOfflineSpeech: _showOfflineSpeechDialog,
@@ -6073,6 +6084,7 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
         ],
+      ),
       ),
     );
   }
@@ -8100,7 +8112,30 @@ class _HomePageState extends State<HomePage> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _applyCurrentSystemUi();
+    }
+  }
+
+  void _applyCurrentSystemUi() {
+    final themePrimary =
+        _isDarkMode ? const Color(0xFF1B263B) : Color(_themePrimaryColor);
+    final themeBackground =
+        _isDarkMode ? const Color(0xFF111418) : Color(_themeBackgroundColor);
+    final isLandscape = mounted &&
+        MediaQuery.maybeOf(context)?.orientation == Orientation.landscape;
+    UiModeHelper.applySystemUi(
+      fullScreen,
+      isDark: _isDarkMode,
+      navigationBarColor: themeBackground,
+      statusBarColor: isLandscape ? themeBackground : themePrimary,
+    );
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _startupLoadingTimer?.cancel();
     _splashDismissFallbackTimer?.cancel();
     _stopAutoScroll();

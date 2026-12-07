@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import '../models/image_search_result.dart';
 import 'card_storage_service.dart';
 import 'multilingual_concept_service.dart';
+import '../utils/app_version.dart';
 import 'network_policy_service.dart';
 
 abstract class ImageSearchProvider {
@@ -42,9 +43,9 @@ class OpenverseSearchProvider implements ImageSearchProvider {
   static const String _openverseBaseUrl = 'https://api.openverse.org/v1/images/';
 
   /// Required by Wikimedia REST / Commons CDN to avoid anonymous 403/429 throttling.
-  static const Map<String, String> mediaHeaders = {
+  static Map<String, String> get mediaHeaders => {
     'User-Agent':
-        'SimpleAACApp/1.1.0 (https://github.com/YasasPasinduFernando/simple_aac_app; contact@simpleaac.org)',
+        'SimpleAACApp/${AppVersion.versionName} (https://github.com/YasasPasinduFernando/simple_aac_app; contact@simpleaac.org)',
   };
 
   static final RegExp _noiseDescriptionRegex = RegExp(

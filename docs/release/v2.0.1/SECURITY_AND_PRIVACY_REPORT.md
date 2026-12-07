@@ -6,7 +6,7 @@
 - **No Credential Logging or IME Leak:** Custom PINs use an in-app numeric keypad (`CaregiverPinKeypadDialog`) with no `TextField` / Android keyboard, and `Semantics` announce only masked digit counts.
 - **Duplicate Submission & Race Guard:** Synchronous `_submitting` lock on the 4th digit disables keypad and cancel inputs during async verification so rapid taps cannot trigger duplicate or unauthorized actions.
 - **Explicit Low-Assurance Recovery:** `Forgot PIN?` requires native OS screen-lock authentication (`KeyguardManager`) before resetting the app PIN, never resets on `isDeviceSecure()` alone, and never auto-executes blocked actions.
-- **API 24–36 OEM Authentication Hardening (`MainActivity.kt`):** Added `try/catch` guards around `createConfirmDeviceCredentialIntent` + `startActivityForResult`, and an OEM fallback chain in `openSecuritySettings` (`ACTION_SECURITY_SETTINGS` → `DevicePolicyManager.ACTION_SET_NEW_PASSWORD` → `ACTION_SETTINGS`) gated by `resolveActivity` to prevent crashes on stripped/OEM ROMs.
+- **API 24–36 OEM Authentication & System UI Hardening (`MainActivity.kt` & `values*/styles.xml`):** Added `try/catch` guards around `createConfirmDeviceCredentialIntent` + `startActivityForResult`, OEM security settings fallback chain, `WindowCompat.setDecorFitsSystemWindows(window, false)`, and API-appropriate navigation bar contrast styles (`values/`, `values-v27/`, `values-night/`, `values-night-v31/`).
 - **Attempt Throttling:** 5 consecutive wrong PIN entries trigger a 15-second cooldown.
 
 ## 2. Signing Identities & Manifest (`2.0.1+20`)

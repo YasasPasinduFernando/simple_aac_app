@@ -83,6 +83,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) {
             isSystemProcessRecreation = true
@@ -535,6 +536,37 @@ class MainActivity : FlutterActivity() {
                         val enabled = call.argument<Boolean>("enabled") ?: false
                         applyKeepScreenOn(enabled)
                         result.success(true)
+                    }
+                    "getAppInfo" -> {
+                        try {
+                            val pInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                packageManager.getPackageInfo(
+                                    packageName,
+                                    PackageManager.PackageInfoFlags.of(0)
+                                )
+                            } else {
+                                @Suppress("DEPRECATION")
+                                packageManager.getPackageInfo(packageName, 0)
+                            }
+                            val vName = pInfo.versionName ?: "2.0.1"
+                            val vCode = androidx.core.content.pm.PackageInfoCompat
+                                .getLongVersionCode(pInfo).toInt()
+                            result.success(
+                                mapOf(
+                                    "versionName" to vName,
+                                    "versionCode" to vCode,
+                                    "sdkInt" to Build.VERSION.SDK_INT
+                                )
+                            )
+                        } catch (_: Exception) {
+                            result.success(
+                                mapOf(
+                                    "versionName" to "2.0.1",
+                                    "versionCode" to 20,
+                                    "sdkInt" to Build.VERSION.SDK_INT
+                                )
+                            )
+                        }
                     }
                     else -> result.notImplemented()
                 }
