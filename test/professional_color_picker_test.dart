@@ -558,8 +558,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('යෙදුම් ශීර්ෂ පෙළ සහ මෙවලම් අයිකන'), findsOneWidget);
-      expect(find.text('කාඩ්පත් ලේබල් සඳහා වෙනම වර්ණ සැකසුමක් ඇත'), findsOneWidget);
+      expect(find.text('App Header අකුරු සහ Icons'), findsOneWidget);
+      expect(find.text('කාඩ් නම්වල පාට වෙනම වෙනස් කරන්න පුළුවන්'), findsOneWidget);
 
       // 2. Tamil
       await tester.pumpWidget(
@@ -578,8 +578,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('பயன்பாட்டு தலைப்பு உரை மற்றும் கருவி சின்னங்கள்'), findsOneWidget);
-      expect(find.text('அட்டை லேபிள்களுக்கு தனி வண்ண அமைப்பு உள்ளது'), findsOneWidget);
+      expect(find.text('App Header எழுத்துகள் & Icons'), findsOneWidget);
+      expect(find.text('Card பெயர்களின் நிறத்தைத் தனியாக மாற்றலாம்'), findsOneWidget);
     });
   });
 }

@@ -180,7 +180,7 @@ class _ColorVisionDialogState extends State<ColorVisionDialog> {
 
               // 3. Color Deficiency Adaptation Mode
               Text(
-                'Colour Vision Deficiency Mode',
+                AppStrings.current.t('colorVision.deficiencyMode'),
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
@@ -192,8 +192,8 @@ class _ColorVisionDialogState extends State<ColorVisionDialog> {
                 final isSelected = _type == preset.id && _enabled;
                 return DialogOptionTile(
                   icon: isSelected ? Icons.check_circle_rounded : Icons.palette_outlined,
-                  title: preset.title,
-                  subtitle: preset.subtitle,
+                  title: AppStrings.current.t('colorVision.preset.${preset.id}.title'),
+                  subtitle: AppStrings.current.t('colorVision.preset.${preset.id}.subtitle'),
                   selected: isSelected,
                   badgeText: preset.id == 'universal'
                       ? 'ALL'
@@ -214,7 +214,7 @@ class _ColorVisionDialogState extends State<ColorVisionDialog> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Card Border Ring Thickness',
+                      AppStrings.current.t('colorVision.borderThickness'),
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
@@ -254,7 +254,7 @@ class _ColorVisionDialogState extends State<ColorVisionDialog> {
 
               // 5. Border Ring Colour
               Text(
-                'Border Ring Colour',
+                AppStrings.current.t('colorVision.borderColor'),
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
@@ -297,12 +297,12 @@ class _ColorVisionDialogState extends State<ColorVisionDialog> {
                   Icons.format_bold_rounded,
                   color: _enabled && _boldText ? colorScheme.primary : colorScheme.outline,
                 ),
-                title: const Text(
-                  'Extra-Bold Text with Contrast Ring',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                title: Text(
+                  AppStrings.current.t('colorVision.boldText'),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                 ),
                 subtitle: Text(
-                  'Adds bold letter strokes and shadow ring for maximum reading contrast',
+                  AppStrings.current.t('colorVision.boldTextSubtitle'),
                   style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
                 ),
                 value: _boldText,
@@ -319,12 +319,12 @@ class _ColorVisionDialogState extends State<ColorVisionDialog> {
                   Icons.photo_filter_rounded,
                   color: _enabled && _filterImages ? colorScheme.primary : colorScheme.outline,
                 ),
-                title: const Text(
-                  'Adapt Card Pictures to Vision Mode',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                title: Text(
+                  AppStrings.current.t('colorVision.adaptImages'),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                 ),
                 subtitle: Text(
-                  'Applies colour deficiency matrix to card photos and illustrations so picture details remain clear',
+                  AppStrings.current.t('colorVision.adaptImagesSubtitle'),
                   style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
                 ),
                 value: _filterImages,

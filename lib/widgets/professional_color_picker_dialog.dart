@@ -359,8 +359,8 @@ class _ProfessionalColorPickerDialogState
                   ),
                   child: Text(
                     widget.previewType == ColorPickerPreviewType.globalTextPreview
-                        ? 'Live UI Preview'
-                        : 'Preview',
+                        ? AppStrings.current.t('colorPicker.liveUiPreview')
+                        : AppStrings.current.t('colorPicker.preview'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -732,16 +732,10 @@ class _ProfessionalColorPickerDialogState
 
     final String appHeaderText;
     final String cardLabelsNotice;
-    if (widget.language == 'si') {
-      appHeaderText = 'යෙදුම් ශීර්ෂ පෙළ සහ මෙවලම් අයිකන';
-      cardLabelsNotice = 'කාඩ්පත් ලේබල් සඳහා වෙනම වර්ණ සැකසුමක් ඇත';
-    } else if (widget.language == 'ta') {
-      appHeaderText = 'பயன்பாட்டு தலைப்பு உரை மற்றும் கருவி சின்னங்கள்';
-      cardLabelsNotice = 'அட்டை லேபிள்களுக்கு தனி வண்ண அமைப்பு உள்ளது';
-    } else {
-      appHeaderText = 'App header text and toolbar icons';
-      cardLabelsNotice = 'Card labels have a separate colour setting';
-    }
+    final s = AppStrings.of(
+        widget.language != 'en' ? widget.language : AppLocalization.appLanguage);
+    appHeaderText = s.t('colorPicker.appHeaderText');
+    cardLabelsNotice = s.t('colorPicker.cardLabelsNotice');
 
     return Column(
       key: const ValueKey('global_text_preview_container'),

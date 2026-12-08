@@ -10,6 +10,7 @@ import 'package:simple_aac_app/utils/card_search_strings.dart';
 import 'package:simple_aac_app/widgets/color_vision_dialog.dart';
 import 'package:simple_aac_app/widgets/home_drawer.dart';
 import 'package:simple_aac_app/widgets/personalize_setup_dialog.dart';
+import 'package:simple_aac_app/widgets/professional_color_picker_dialog.dart';
 import 'package:simple_aac_app/widgets/select_grid_size_dialog.dart';
 
 void main() {
@@ -558,6 +559,63 @@ void main() {
         expect(find.text('Cancel'), findsOneWidget);
         expect(find.text('Reset'), findsOneWidget);
         expect(find.text('Apply'), findsOneWidget);
+      }
+    });
+
+    testWidgets(
+        'ProfessionalColorPickerDialog and ColorVisionDialog localize all titles, subtitles and presets in Sinhala and Tamil',
+        (tester) async {
+      for (final lang in ['si', 'ta']) {
+        AppLocalization.setForTesting(appLanguage: lang, boardLanguage: 'en');
+        final s = AppStrings.of(lang);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey('picker_test_$lang'),
+            home: Scaffold(
+              body: ProfessionalColorPickerDialog(
+                title: s.t('colorPicker.globalText'),
+                subtitle: s.t('colorPicker.globalTextSubtitle'),
+                initialColor: Colors.white,
+                defaultColor: Colors.white,
+                previewType: ColorPickerPreviewType.globalTextPreview,
+                language: lang,
+                onApply: (_) {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(s.t('colorPicker.globalText')), findsOneWidget);
+        expect(find.text(s.t('colorPicker.globalTextSubtitle')), findsOneWidget);
+        expect(find.text(s.t('colorPicker.cardLabelsNotice')), findsOneWidget);
+        expect(find.text('Cancel'), findsOneWidget);
+        expect(find.text('Reset'), findsOneWidget);
+        expect(find.text('Apply'), findsOneWidget);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey('vision_test_$lang'),
+            home: Scaffold(
+              body: ColorVisionDialog(
+                initialColorBlind: false,
+                initialType: 'universal',
+                initialBorderWidth: 2.5,
+                initialBorderColor: 'auto',
+                initialBoldText: true,
+                initialFilterImages: true,
+                isDarkMode: false,
+                onApply: (_, __, ___, ____, _____, ______) {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(s.t('colorVision.deficiencyMode')), findsOneWidget);
+        expect(find.text(s.t('colorVision.preset.universal.subtitle')),
+            findsOneWidget);
       }
     });
   });

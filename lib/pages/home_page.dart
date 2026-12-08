@@ -3638,12 +3638,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       context: context,
       builder: (context) => ProfessionalColorPickerDialog(
         title: title,
-        subtitle: subtitle ?? 'Pick a colour for Normal Mode',
+        subtitle: subtitle ?? AppStrings.current.t('colorPicker.pickNormal'),
         initialColor: initialColor,
         defaultColor: defaultColor,
         headerColor: headerColor,
         previewType: previewType,
-        language: currentLanguage,
+        language: AppLocalization.appLanguage,
         onApply: onSelected,
       ),
     );
@@ -3860,9 +3860,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   void _showCardTextColorDialog() {
+    final s = AppStrings.current;
     _showThemeColorDialog(
-      title: 'Card text colour',
-      subtitle: 'Pick a text colour for cards',
+      title: s.t('colorPicker.cardText'),
+      subtitle: s.t('colorPicker.cardTextSubtitle'),
       initialColor: Color(_cardTextColor),
       defaultColor: const Color(0xFF111827),
       previewType: ColorPickerPreviewType.textPreview,
@@ -3877,9 +3878,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   void _showCardLabelBgColorDialog() {
+    final s = AppStrings.current;
     _showThemeColorDialog(
-      title: 'Card label colour',
-      subtitle: 'Pick a background colour for card labels',
+      title: s.t('colorPicker.cardLabel'),
+      subtitle: s.t('colorPicker.cardLabelSubtitle'),
       initialColor: Color(_cardLabelBgColor),
       defaultColor: const Color(0xFFF4F1EB),
       previewType: ColorPickerPreviewType.labelBackgroundPreview,
@@ -3893,6 +3895,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   void _showTtsBarColorDialog() {
+    final s = AppStrings.current;
     final defaultColor =
         _isDarkMode ? const Color(0xFF1B2027) : const Color(0xFFF5F5F5);
     final initialColor = _isDarkMode
@@ -3901,8 +3904,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ? Color(_ttsBarColorLight!)
             : defaultColor);
     _showThemeColorDialog(
-      title: 'Text-to-Speech Bar Colour',
-      subtitle: 'Pick a colour for the sentence bar',
+      title: s.t('colorPicker.ttsBar'),
+      subtitle: s.t('colorPicker.ttsBarSubtitle'),
       initialColor: initialColor,
       defaultColor: defaultColor,
       previewType: ColorPickerPreviewType.ttsBarPreview,
@@ -5813,9 +5816,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     },
                     onChangeOrientation: _showOrientationDialog,
                     onPickPrimaryColor: () {
+                      final s = AppStrings.current;
                       _showThemeColorDialog(
-                        title: 'App colour',
-                        subtitle: 'Pick a colour for Normal Mode',
+                        title: s.t('colorPicker.appColor'),
+                        subtitle: s.t('colorPicker.pickNormal'),
                         initialColor: customPrimary,
                         defaultColor: const Color(_defaultPrimaryColorValue),
                         previewType: ColorPickerPreviewType.appHeader,
@@ -5828,9 +5832,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       );
                     },
                     onPickTextColor: () {
+                      final s = AppStrings.current;
                       _showThemeColorDialog(
-                        title: 'Global Text Colour',
-                        subtitle: 'App-wide text and icons',
+                        title: s.t('colorPicker.globalText'),
+                        subtitle: s.t('colorPicker.globalTextSubtitle'),
                         initialColor: customText,
                         defaultColor: Colors.white,
                         headerColor: customPrimary,
@@ -5844,10 +5849,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       );
                     },
                     onPickBackgroundColor: () {
+                      final s = AppStrings.current;
                       _showThemeColorDialog(
-                        title: 'Background colour',
-                        subtitle:
-                            'Pick a colour for the main content area (body)',
+                        title: s.t('colorPicker.bodyBg'),
+                        subtitle: s.t('colorPicker.bodyBgSubtitle'),
                         initialColor: customBackground,
                         defaultColor: Colors.white,
                         previewType: ColorPickerPreviewType.backgroundPreview,
