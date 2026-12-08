@@ -96,7 +96,7 @@ class EditModeBar extends StatelessWidget {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        'Edit Words',
+                        s.t('editMode.title'),
                         textAlign: TextAlign.center,
                         maxLines: 1,
                         style: TextStyle(
@@ -133,7 +133,7 @@ class EditModeBar extends StatelessWidget {
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        'Edit Words',
+                        s.t('editMode.title'),
                         maxLines: 1,
                         style: TextStyle(
                           color: textColor,

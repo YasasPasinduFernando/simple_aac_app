@@ -228,6 +228,9 @@ class OpenverseSearchProvider implements ImageSearchProvider {
     var remaining = providers.length;
     var rateLimited = false;
     var failedCount = 0;
+    var timeoutCount = 0;
+    var socketCount = 0;
+    var httpCount = 0;
     OfflineModeException? offlineError;
 
     void finalizeProvider() {
@@ -239,11 +242,25 @@ class OpenverseSearchProvider implements ImageSearchProvider {
         } else if (rateLimited) {
           controller.addError(const SearchRateLimitException());
         } else if (failedCount >= 4) {
-          controller.addError(
-            const SearchServiceException(
-              'Could not connect to image search service. Check your internet connection.',
-            ),
-          );
+          if (timeoutCount > 0 && socketCount == 0 && httpCount == 0) {
+            controller.addError(
+              const SearchServiceException(
+                'Image search timed out. Please check your connection.',
+              ),
+            );
+          } else if (httpCount > socketCount) {
+            controller.addError(
+              const SearchServiceException(
+                'Image search service is temporarily unavailable (HTTP).',
+              ),
+            );
+          } else {
+            controller.addError(
+              const SearchServiceException(
+                'Could not connect to image search service. Check your internet connection.',
+              ),
+            );
+          }
         } else {
           controller.add(const []);
         }
@@ -264,6 +281,16 @@ class OpenverseSearchProvider implements ImageSearchProvider {
           rateLimited = true;
         } else {
           failedCount++;
+          final lower = e.toString().toLowerCase();
+          if (e is TimeoutException || lower.contains('timed out')) {
+            timeoutCount++;
+          } else if (e is SocketException ||
+              lower.contains('socket') ||
+              lower.contains('connect')) {
+            socketCount++;
+          } else {
+            httpCount++;
+          }
         }
       }).whenComplete(finalizeProvider);
     }

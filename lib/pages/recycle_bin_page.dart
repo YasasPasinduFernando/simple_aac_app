@@ -96,7 +96,9 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Restored "$cardLabel"'),
+            content: Text(
+              AppStrings.current.t('toast.restoredCard', {'label': cardLabel}),
+            ),
             duration: const Duration(seconds: 2),
             behavior: SnackBarBehavior.floating,
           ),
@@ -137,7 +139,9 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
                 ScaffoldMessenger.of(context).hideCurrentSnackBar();
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('Permanently deleted "$cardLabel"'),
+                    content: Text(
+                      s.t('toast.permanentlyDeleted', {'label': cardLabel}),
+                    ),
                     duration: const Duration(seconds: 2),
                     behavior: SnackBarBehavior.floating,
                   ),
@@ -180,9 +184,9 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
               if (mounted) {
                 ScaffoldMessenger.of(context).hideCurrentSnackBar();
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Recycle Bin emptied'),
-                    duration: Duration(seconds: 2),
+                  SnackBar(
+                    content: Text(s.t('toast.recycleEmptied')),
+                    duration: const Duration(seconds: 2),
                     behavior: SnackBarBehavior.floating,
                   ),
                 );

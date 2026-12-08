@@ -29,6 +29,7 @@ class ProfessionalColorPickerDialog extends StatefulWidget {
   final String language;
   final ColorPickerPreviewType previewType;
   final ValueChanged<Color> onApply;
+  final VoidCallback? onReset;
 
   const ProfessionalColorPickerDialog({
     Key? key,
@@ -40,6 +41,7 @@ class ProfessionalColorPickerDialog extends StatefulWidget {
     this.language = 'en',
     this.previewType = ColorPickerPreviewType.appHeader,
     required this.onApply,
+    this.onReset,
   }) : super(key: key);
 
   static const List<PresetColorItem> presets = [
@@ -1745,7 +1747,12 @@ class _ProfessionalColorPickerDialogState
         if (widget.defaultColor != null)
           TextButton(
             onPressed: () {
-              _updateColor(widget.defaultColor!);
+              if (widget.onReset != null) {
+                widget.onReset!();
+                Navigator.pop(context);
+              } else {
+                _updateColor(widget.defaultColor!);
+              }
             },
             style: TextButton.styleFrom(
               minimumSize: const Size(64, 44),

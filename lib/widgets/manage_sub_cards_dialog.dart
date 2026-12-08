@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/aac_card_model.dart';
 import '../models/category_metadata.dart';
+import '../services/app_localization_service.dart';
 import '../utils/card_image.dart';
 import 'styled_dialog_header.dart';
 
@@ -73,7 +74,9 @@ class _ManageSubCardsDialogState extends State<ManageSubCardsDialog> {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Moved "$cardName" to Home board'),
+        content: Text(
+          AppStrings.current.t('toast.movedCardHome', {'label': cardName}),
+        ),
         duration: const Duration(seconds: 3),
         behavior: SnackBarBehavior.floating,
       ),
@@ -128,7 +131,9 @@ class _ManageSubCardsDialogState extends State<ManageSubCardsDialog> {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Deleted "$cardName"'),
+          content: Text(
+            AppStrings.current.t('toast.deletedSubCard', {'label': cardName}),
+          ),
           duration: const Duration(seconds: 3),
           behavior: SnackBarBehavior.floating,
         ),
@@ -187,7 +192,9 @@ class _ManageSubCardsDialogState extends State<ManageSubCardsDialog> {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Moved all $count sub-card(s) to Home board'),
+          content: Text(
+            AppStrings.current.t('toast.movedAllSubCards', {'count': '$count'}),
+          ),
           duration: const Duration(seconds: 3),
           behavior: SnackBarBehavior.floating,
         ),

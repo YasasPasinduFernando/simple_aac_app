@@ -1,17 +1,29 @@
+import 'dart:io';
+
+// ignore: depend_on_referenced_packages
+import 'package:audioplayers_platform_interface/audioplayers_platform_interface.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simple_aac_app/models/aac_card_model.dart';
 import 'package:simple_aac_app/pages/card_search_page.dart';
+import 'package:simple_aac_app/pages/home_page.dart';
 import 'package:simple_aac_app/pages/recycle_bin_page.dart';
 import 'package:simple_aac_app/services/app_localization_service.dart';
 import 'package:simple_aac_app/services/card_search_service.dart';
+import 'package:simple_aac_app/services/card_storage_service.dart';
+import 'package:simple_aac_app/services/network_policy_service.dart';
+import 'package:simple_aac_app/utils/animated_media_helper.dart';
 import 'package:simple_aac_app/utils/card_search_strings.dart';
 import 'package:simple_aac_app/widgets/color_vision_dialog.dart';
+import 'package:simple_aac_app/widgets/edit_mode_bar.dart';
 import 'package:simple_aac_app/widgets/home_drawer.dart';
 import 'package:simple_aac_app/widgets/personalize_setup_dialog.dart';
 import 'package:simple_aac_app/widgets/professional_color_picker_dialog.dart';
 import 'package:simple_aac_app/widgets/select_grid_size_dialog.dart';
+import 'package:simple_aac_app/widgets/share_package_dialog.dart';
+import 'package:simple_aac_app/widgets/smart_image_search_dialog.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -391,7 +403,15 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        for (int i = 0; i < 40; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump();
+          if (find.text(s.t('sharePkg.privacyWarning')).evaluate().isNotEmpty) {
+            break;
+          }
+        }
         expect(find.text(s.t('colorVision.title')), findsOneWidget);
         expect(find.text(s.t('common.apply')), findsOneWidget);
 
@@ -406,7 +426,15 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        for (int i = 0; i < 40; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump();
+          if (find.text(s.t('sharePkg.privacyWarning')).evaluate().isNotEmpty) {
+            break;
+          }
+        }
         expect(find.text(s.t('recycle.title')), findsOneWidget);
         expect(find.text(s.t('recycle.empty')), findsOneWidget);
       }
@@ -473,7 +501,15 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        for (int i = 0; i < 40; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump();
+          if (find.text(s.t('sharePkg.privacyWarning')).evaluate().isNotEmpty) {
+            break;
+          }
+        }
 
         expect(find.text(s.t('settings.section.connectivity')), findsOneWidget);
         expect(find.text(s.t('settings.section.commSpeech')), findsOneWidget);
@@ -549,7 +585,15 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        for (int i = 0; i < 40; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump();
+          if (find.text(s.t('sharePkg.privacyWarning')).evaluate().isNotEmpty) {
+            break;
+          }
+        }
 
         expect(find.text(s.t('grid.columnsPerRow')), findsOneWidget);
         expect(
@@ -585,7 +629,15 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        for (int i = 0; i < 40; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump();
+          if (find.text(s.t('sharePkg.privacyWarning')).evaluate().isNotEmpty) {
+            break;
+          }
+        }
 
         expect(find.text(s.t('colorPicker.globalText')), findsOneWidget);
         expect(find.text(s.t('colorPicker.globalTextSubtitle')), findsOneWidget);
@@ -611,7 +663,15 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        for (int i = 0; i < 40; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump();
+          if (find.text(s.t('sharePkg.privacyWarning')).evaluate().isNotEmpty) {
+            break;
+          }
+        }
 
         expect(find.text(s.t('colorVision.deficiencyMode')), findsOneWidget);
         expect(find.text(s.t('colorVision.preset.universal.subtitle')),
@@ -619,4 +679,437 @@ void main() {
       }
     });
   });
+
+  group('Final Follow-up: Edit Mode, Smart Image Search & GIF/Video Recovery',
+      () {
+    tearDown(() {
+      AnimatedMediaHelper.resetTestHooks();
+    });
+
+    testWidgets(
+        'EditModeBar and SmartImageSearchDialog localize and enable Online Features directly',
+        (tester) async {
+      await NetworkPolicyService.instance.setOnlineEnabled(false);
+
+      for (final lang in ['si', 'ta']) {
+        AppLocalization.setForTesting(appLanguage: lang, boardLanguage: 'en');
+        final s = AppStrings.current;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey('edit_mode_bar_$lang'),
+            home: Scaffold(
+              body: EditModeBar(
+                baseColor: Colors.blue,
+                textColor: Colors.white,
+                onCancel: () {},
+                onDone: () {},
+                onUndo: () {},
+                onAdd: () {},
+              ),
+            ),
+          ),
+        );
+        for (int i = 0; i < 40; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump();
+          if (find.text(s.t('sharePkg.privacyWarning')).evaluate().isNotEmpty) {
+            break;
+          }
+        }
+        expect(find.text(s.t('editMode.title')), findsOneWidget);
+
+        await NetworkPolicyService.instance.setOnlineEnabled(false);
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey('smart_search_offline_$lang'),
+            home: const Scaffold(
+              body: SmartImageSearchDialog(
+                initialQuery: '',
+                cardId: 'test_card',
+                language: 'en',
+              ),
+            ),
+          ),
+        );
+        for (int i = 0; i < 40; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump();
+          if (find.text(s.t('sharePkg.privacyWarning')).evaluate().isNotEmpty) {
+            break;
+          }
+        }
+
+        expect(find.text(s.t('smartSearch.offlineTitle')), findsOneWidget);
+        expect(find.text(s.t('smartSearch.enableOnlineBtn')), findsOneWidget);
+
+        // Tap direct "Enable Online Features" button inside SmartImageSearchDialog
+        await tester.tap(find.text(s.t('smartSearch.enableOnlineBtn')));
+        for (int i = 0; i < 40; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump();
+          if (find.text(s.t('sharePkg.privacyWarning')).evaluate().isNotEmpty) {
+            break;
+          }
+        }
+
+        expect(NetworkPolicyService.instance.isOnlineEnabled, isTrue);
+        expect(find.text(s.t('smartSearch.searchBtn')), findsOneWidget);
+      }
+    });
+
+    testWidgets(
+        'AnimatedMediaHelper recovers cleanly from repeated cancel/reject cycles without getting stuck',
+        (tester) async {
+      AppLocalization.setForTesting(appLanguage: 'si', boardLanguage: 'en');
+      final s = AppStrings.current;
+
+      final tempDir = Directory.systemTemp.createTempSync('gif_recover_test_');
+      addTearDown(() {
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      });
+      final fakeJpgRenamedAsGif = File('${tempDir.path}/not_a_gif.gif')
+        ..writeAsBytesSync([0xFF, 0xD8, 0xFF, 0xE0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+      final realJpg = File('${tempDir.path}/photo.jpg')
+        ..writeAsBytesSync([0xFF, 0xD8, 0xFF, 0xE0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+
+      int callCount = 0;
+      AnimatedMediaHelper.gifFilePickerOverride = () async {
+        callCount++;
+        if (callCount == 1) return null; // User cancelled picker
+        if (callCount == 2) return realJpg.path; // Non-GIF extension
+        return fakeJpgRenamedAsGif.path; // Invalid GIF header
+      };
+      AnimatedMediaHelper.videoPickerOverride = (source, {maxDuration}) async => null;
+
+      final statusLog = <String?>[];
+      late BuildContext hostContext;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) {
+                hostContext = ctx;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+
+      // Cycle 1: Cancel from Add GIF menu -> must not lock
+      final future1 = AnimatedMediaHelper.pickOrCreateAnimatedGif(
+        hostContext,
+        cardId: 'c1',
+        onStatusChanged: statusLog.add,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(s.t('gif.menu.title')), findsOneWidget);
+      await tester.tap(find.text(s.t('common.cancel')));
+      await tester.pumpAndSettle();
+      expect(await future1, isNull);
+
+      // Cycle 2: Choose Existing GIF -> cancel file picker -> must not lock
+      final future2 = AnimatedMediaHelper.pickOrCreateAnimatedGif(
+        hostContext,
+        cardId: 'c1',
+        onStatusChanged: statusLog.add,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(s.t('gif.chooseGif.title')));
+      await tester.pumpAndSettle();
+      expect(await future2, isNull);
+
+      // Cycle 3: Choose Existing GIF -> non-GIF extension -> rejected cleanly
+      final future3 = AnimatedMediaHelper.pickOrCreateAnimatedGif(
+        hostContext,
+        cardId: 'c1',
+        onStatusChanged: statusLog.add,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(s.t('gif.chooseGif.title')));
+      await tester.pumpAndSettle();
+      expect(await future3, isNull);
+      expect(find.text(s.t('gif.error.unsupportedFile')), findsOneWidget);
+
+      // Cycle 4: Choose Existing GIF -> fake .gif header -> rejected cleanly & menu still opens!
+      final future4 = AnimatedMediaHelper.pickOrCreateAnimatedGif(
+        hostContext,
+        cardId: 'c1',
+        onStatusChanged: statusLog.add,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(s.t('gif.chooseGif.title')));
+      await tester.pumpAndSettle();
+      expect(await future4, isNull);
+      expect(find.text(s.t('gif.error.invalidGif')), findsOneWidget);
+
+      // Cycle 5: Choose Video -> cancel video picker -> still opens cleanly!
+      final future5 = AnimatedMediaHelper.pickOrCreateAnimatedGif(
+        hostContext,
+        cardId: 'c1',
+        onStatusChanged: statusLog.add,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(s.t('gif.menu.title')), findsOneWidget);
+      await tester.tap(find.text(s.t('gif.chooseVideo.title')));
+      await tester.pumpAndSettle();
+      expect(await future5, isNull);
+      expect(statusLog.last, isNull);
+    });
+
+    testWidgets(
+        'Duplicate Card & Share Card dialogs localize in Sinhala and Tamil with natural mixed wording',
+        (tester) async {
+      final tempOutDir = Directory.systemTemp.createTempSync('share_loc_test_');
+      addTearDown(() {
+        if (tempOutDir.existsSync()) tempOutDir.deleteSync(recursive: true);
+      });
+      final sampleCard = AACCard(
+        id: 'happy_test',
+        label: 'Happy',
+        labelSinhala: 'සතුටුයි',
+        labelTamil: 'மகிழ்ச்சி',
+        colorValue: 0xFFFFF59D,
+      );
+
+      for (final lang in ['si', 'ta']) {
+        AppLocalization.setForTesting(appLanguage: lang, boardLanguage: 'si');
+        final s = AppStrings.current;
+
+        // Verify duplicate.* and sharePkg.* keys resolve cleanly in si & ta
+        expect(s.t('duplicate.title'), isNot(equals('Duplicate Card?')));
+        expect(s.t('duplicate.originalUnchanged'),
+            isNot(equals('Original card stays unchanged.')));
+        expect(s.t('duplicate.addedBeside'),
+            isNot(equals('A new card will be added beside it.')));
+        expect(s.t('sharePkg.shareCard'), isNot(equals('Share Card')));
+        expect(s.t('sharePkg.shareFolder'), isNot(equals('Share Folder')));
+        expect(s.t('sharePkg.privacyWarning'),
+            isNot(contains('intended caregiver')));
+
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey('share_pkg_$lang'),
+            home: Scaffold(
+              body: SharePackageDialog(
+                card: sampleCard,
+                language: 'si',
+                outputDirOverride: tempOutDir,
+              ),
+            ),
+          ),
+        );
+        for (int i = 0; i < 40; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump();
+          if (find.text(s.t('sharePkg.privacyWarning')).evaluate().isNotEmpty) {
+            break;
+          }
+        }
+
+        expect(find.text(s.t('sharePkg.shareCard')), findsOneWidget);
+        expect(find.text('සතුටුයි'), findsOneWidget);
+        expect(find.text(s.t('sharePkg.privacyWarning')), findsOneWidget);
+        expect(find.text(s.t('sharePkg.shareOtherApps')), findsOneWidget);
+        expect(find.text(s.t('sharePkg.saveAsFile')), findsOneWidget);
+      }
+    });
+
+    testWidgets(
+        'Global Text Colour applies to HomeDrawer header and Card Text Colour applies to actual board cards (overlay ON & OFF)',
+        (tester) async {
+      const redColor = Color(0xFFD50000);
+      AppLocalization.setForTesting(appLanguage: 'si', boardLanguage: 'en');
+      final s = AppStrings.current;
+
+      // 1. Verify HomeDrawer header respects headerTextColor and omits redundant Custom Card Text Colour switch
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HomeDrawer(
+              onClose: () {},
+              selectedCategory: 'all',
+              currentLanguageLabel: 'English',
+              speechStatusLabel: 'Ready',
+              gridColumns: 2,
+              visibleCardsLabel: 'All cards',
+              isEditMode: false,
+              showTtsInput: true,
+              hideTtsText: false,
+              orientationLabel: 'Portrait',
+              fullScreen: false,
+              headerColor: Colors.orange,
+              headerTextColor: redColor,
+              isCaregiverLockEnabled: false,
+              caregiverLockSubtitle: 'Off',
+              onToggleCaregiverLock: (_) {},
+              onManageCaregiverLock: () {},
+              openSettingsFullScreen: false,
+              onToggleOpenSettingsFullScreen: (_) {},
+              showCardLabels: true,
+              onToggleShowCardLabels: () {},
+              useImageOverlayLabel: true,
+              applyTextColorToCards: true,
+              isDarkMode: false,
+              isColorBlindMode: false,
+              primaryColorSwatch: Colors.orange,
+              textColorSwatch: redColor,
+              backgroundColorSwatch: Colors.white,
+              isOnlineEnabled: false,
+              onToggleOnline: (_) {},
+              onToggleDarkMode: (_) {},
+              onChangeColorBlindMode: (_) {},
+              onOpenColorBlindSettings: () {},
+              onSelectCategory: () {},
+              onAddCategory: () {},
+              onToggleEdit: () {},
+              onToggleTtsInput: () {},
+              onToggleTtsText: () {},
+              onToggleCardImageLabel: () {},
+              onToggleApplyTextColorToCards: () {},
+              onToggleFullScreen: () {},
+              onShowGrid: () {},
+              onShowVisibleCount: () {},
+              onShowLanguage: () {},
+              onShowAppLanguage: () {},
+              onPickPrimaryColor: () {},
+              onPickTextColor: () {},
+              onPickBackgroundColor: () {},
+              onShowTtsBarSize: () {},
+              onShowCardTextSize: () {},
+              onChangeOrientation: () {},
+              onBackup: () {},
+              onRestore: () {},
+              onShowFeatureTips: () {},
+              onOpenRecycleBin: () {},
+              onResetSettings: () {},
+              onShowAbout: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final settingsTitle = tester.widget<Text>(find.text('Settings'));
+      expect(settingsTitle.style?.color, equals(redColor));
+      expect(find.text(s.t('settings.customCardTextColor')), findsNothing);
+
+      // 2. Verify actual board cards render with red cardTextColor when overlay is ON and OFF
+      final tempDir = Directory.systemTemp.createTempSync('card_color_test_');
+      final testImg = File('${tempDir.path}/card_sample.png')
+        ..writeAsBytesSync(Uint8List.fromList([
+          0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00,
+          0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00,
+          0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89,
+          0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63,
+          0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4,
+          0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60,
+          0x82,
+        ]));
+      final prevAudio = AudioplayersPlatformInterface.instance;
+      AudioplayersPlatformInterface.instance = _FakeAudioplayerPlatform();
+      CardStorageService.docsDirectoryOverride = () async => tempDir;
+      HomePage.enableTtsInit = false;
+      HomePage.enableTutorialInit = false;
+      HomePage.initialCardsForTesting = [
+        AACCard(
+          id: 'hello_color_test',
+          label: 'Hello',
+          labelSinhala: 'හෙලෝ',
+          labelTamil: 'வணக்கம்',
+          colorValue: 0xFFFFF59D,
+          imagePath: testImg.path,
+        ),
+      ];
+      addTearDown(() {
+        AudioplayersPlatformInterface.instance = prevAudio;
+        CardStorageService.resetTestHooks();
+        HomePage.initialCardsForTesting = null;
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      });
+
+      for (final overlay in [true, false]) {
+        SharedPreferences.setMockInitialValues({
+          'app_language': 'si',
+          'aac_language': 'en',
+          'applyTextColorToCards': true,
+          'cardTextColor': redColor.value,
+          'useImageOverlayLabel': overlay,
+          'onboardingCompleted': true,
+        });
+        await NetworkPolicyService.instance.init();
+        await AppLocalization.init();
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey('board_card_color_$overlay'),
+            home: const HomePage(),
+          ),
+        );
+        for (int i = 0; i < 40; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump();
+          if (find.text('Hello').evaluate().isNotEmpty) break;
+        }
+        expect(find.text('Hello'), findsWidgets);
+        final cardLabelWidget = tester.widget<Text>(find.text('Hello').first);
+        expect(cardLabelWidget.style?.color, equals(redColor));
+      }
+    });
+  });
+}
+
+class _FakeAudioplayerPlatform extends AudioplayersPlatformInterface {
+  @override
+  Stream<AudioEvent> getEventStream(String playerId) => const Stream.empty();
+  @override
+  Future<void> create(String playerId) async {}
+  @override
+  Future<void> dispose(String playerId) async {}
+  @override
+  Future<void> pause(String playerId) async {}
+  @override
+  Future<void> release(String playerId) async {}
+  @override
+  Future<void> resume(String playerId) async {}
+  @override
+  Future<void> seek(String playerId, Duration position) async {}
+  @override
+  Future<void> setAudioContext(String playerId, AudioContext context) async {}
+  @override
+  Future<void> setBalance(String playerId, double balance) async {}
+  @override
+  Future<void> setPlaybackRate(String playerId, double playbackRate) async {}
+  @override
+  Future<void> setPlayerMode(String playerId, PlayerMode playerMode) async {}
+  @override
+  Future<void> setReleaseMode(String playerId, ReleaseMode releaseMode) async {}
+  @override
+  Future<void> setSourceBytes(String playerId, Uint8List bytes,
+      {String? mimeType}) async {}
+  @override
+  Future<void> setSourceUrl(String playerId, String url,
+      {bool? isLocal}) async {}
+  @override
+  Future<void> setVolume(String playerId, double volume) async {}
+  @override
+  Future<void> stop(String playerId) async {}
+  @override
+  Future<void> emitError(String playerId, String code, String message) async {}
+  @override
+  Future<void> emitLog(String playerId, String message) async {}
+  @override
+  Future<int?> getCurrentPosition(String playerId) async => 0;
+  @override
+  Future<int?> getDuration(String playerId) async => 0;
 }

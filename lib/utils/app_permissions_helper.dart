@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../services/app_localization_service.dart';
 import '../services/backup_service.dart';
 import '../widgets/styled_dialog_header.dart';
 
@@ -117,7 +118,7 @@ class AppPermissionsHelper {
         SnackBar(
           content: Text(deniedSnackText),
           action: SnackBarAction(
-            label: 'Settings',
+            label: AppStrings.current.t('common.settings'),
             onPressed: settingsOpener,
           ),
         ),

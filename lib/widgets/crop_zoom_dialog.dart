@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
+import '../services/app_localization_service.dart';
 import '../utils/card_image.dart';
 import '../utils/image_crop_helper.dart';
 
@@ -470,7 +471,7 @@ class _CropZoomDialogState extends State<CropZoomDialog> {
       setState(() => _isProcessing = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Failed to crop image: $e'),
+          content: Text('${AppStrings.current.t('toast.cropFailed')}: $e'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -548,7 +549,7 @@ class _CropZoomDialogState extends State<CropZoomDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Crop & Zoom',
+                AppStrings.current.t('crop.title'),
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
@@ -558,7 +559,7 @@ class _CropZoomDialogState extends State<CropZoomDialog> {
               ),
               const SizedBox(height: 2),
               Text(
-                'Pinch to zoom • Drag image or crop handles',
+                AppStrings.current.t('crop.subtitle'),
                 style: TextStyle(
                   fontSize: 12.5,
                   color: isDark ? Colors.white70 : const Color(0xFF64748B),
@@ -573,7 +574,7 @@ class _CropZoomDialogState extends State<CropZoomDialog> {
             Icons.close_rounded,
             color: isDark ? Colors.white70 : const Color(0xFF64748B),
           ),
-          tooltip: 'Cancel',
+          tooltip: AppStrings.current.t('common.cancel'),
         ),
       ],
     );
@@ -610,13 +611,13 @@ class _CropZoomDialogState extends State<CropZoomDialog> {
             margin: const EdgeInsets.symmetric(horizontal: 12),
             color: const Color(0xFFBAE6FD),
           ),
-          const Expanded(
+          Expanded(
             child: Text(
-              'Gallery and Camera photos only\n(not GIF or video)',
+              AppStrings.current.t('crop.photosOnlyNotice'),
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: Color(0xFF1E293B),
+                color: isDark ? Colors.white70 : const Color(0xFF1E293B),
                 height: 1.3,
               ),
             ),
@@ -750,7 +751,7 @@ class _CropZoomDialogState extends State<CropZoomDialog> {
         children: [
           Expanded(
             child: _buildModeButton(
-              label: '1:1 Card',
+              label: AppStrings.current.t('crop.squareCard'),
               isSelected: _cropMode == CropMode.square1x1,
               onTap: () {
                 if (_cropMode != CropMode.square1x1) {
@@ -766,7 +767,7 @@ class _CropZoomDialogState extends State<CropZoomDialog> {
           const SizedBox(width: 6),
           Expanded(
             child: _buildModeButton(
-              label: 'Free Crop',
+              label: AppStrings.current.t('crop.freeCrop'),
               isSelected: _cropMode == CropMode.free,
               onTap: () {
                 if (_cropMode != CropMode.free) {
@@ -898,9 +899,9 @@ class _CropZoomDialogState extends State<CropZoomDialog> {
       child: TextButton.icon(
         onPressed: canReset ? () => _reset(viewportWidth, viewportHeight) : null,
         icon: const Icon(Icons.restart_alt_rounded, size: 18),
-        label: const Text(
-          'Reset',
-          style: TextStyle(fontWeight: FontWeight.w600),
+        label: Text(
+          AppStrings.current.t('common.reset'),
+          style: const TextStyle(fontWeight: FontWeight.w600),
         ),
         style: TextButton.styleFrom(
           foregroundColor: const Color(0xFF0284C7),
@@ -922,9 +923,9 @@ class _CropZoomDialogState extends State<CropZoomDialog> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               side: BorderSide(color: Colors.grey.shade300),
             ),
-            child: const Text(
-              'Cancel',
-              style: TextStyle(
+            child: Text(
+              AppStrings.current.t('common.cancel'),
+              style: const TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
                 color: Color(0xFF475569),
@@ -955,9 +956,9 @@ class _CropZoomDialogState extends State<CropZoomDialog> {
                       color: Colors.white,
                     ),
                   )
-                : const Text(
-                    'Use Photo',
-                    style: TextStyle(
+                : Text(
+                    AppStrings.current.t('crop.usePhoto'),
+                    style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
                     ),

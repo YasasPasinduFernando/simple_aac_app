@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../services/app_localization_service.dart';
+
 class LandscapeMenu extends StatelessWidget {
   final bool showPin;
   final bool isPinned;
@@ -75,7 +77,9 @@ class LandscapeMenu extends StatelessWidget {
                   _MenuButton(
                     key: const ValueKey('landscape_nav_pin'),
                     icon: isPinned ? Icons.push_pin : Icons.push_pin_outlined,
-                    label: isPinned ? 'Pinned' : 'Pin',
+                    label: isPinned
+                        ? AppStrings.current.t('rail.pinned')
+                        : AppStrings.current.t('rail.pin'),
                     onTap: isPinned ? onPinTapWhenPinned : onTogglePin,
                     onLongPress: isPinned ? onUnpinLongPress : null,
                     color: resolvedBaseColor,
@@ -85,7 +89,7 @@ class LandscapeMenu extends StatelessWidget {
                 _MenuButton(
                   key: const ValueKey('landscape_nav_menu'),
                   icon: Icons.menu_rounded,
-                  label: 'Menu',
+                  label: AppStrings.current.t('rail.menu'),
                   onTap: isPinned ? null : onOpenMenu,
                   color: isPinned ? disabledColor : resolvedBaseColor,
                   textColor: isPinned ? disabledTextColor : resolvedTextColor,
@@ -94,7 +98,7 @@ class LandscapeMenu extends StatelessWidget {
                 _MenuButton(
                   key: const ValueKey('landscape_nav_back'),
                   icon: Icons.arrow_back_rounded,
-                  label: 'Go back',
+                  label: AppStrings.current.t('common.back'),
                   onTap: !isPinned && canGoBack ? onGoBack : null,
                   color:
                       !isPinned && canGoBack ? resolvedBaseColor : disabledColor,
@@ -106,7 +110,7 @@ class LandscapeMenu extends StatelessWidget {
                 _MenuButton(
                   key: const ValueKey('landscape_nav_home'),
                   icon: Icons.home_rounded,
-                  label: 'Home',
+                  label: AppStrings.current.t('common.home'),
                   onTap: isPinned ? null : onHome,
                   color: isPinned ? disabledColor : resolvedBaseColor,
                   textColor: isPinned ? disabledTextColor : resolvedTextColor,
@@ -116,7 +120,7 @@ class LandscapeMenu extends StatelessWidget {
                   _MenuButton(
                     key: const ValueKey('landscape_nav_up'),
                     icon: Icons.arrow_upward_rounded,
-                    label: 'Up',
+                    label: AppStrings.current.t('rail.up'),
                     onTap: isPinned ? null : onUp,
                     color: isPinned ? disabledColor : resolvedBaseColor,
                     textColor: isPinned ? disabledTextColor : resolvedTextColor,
@@ -125,7 +129,7 @@ class LandscapeMenu extends StatelessWidget {
                   _MenuButton(
                     key: const ValueKey('landscape_nav_down'),
                     icon: Icons.arrow_downward_rounded,
-                    label: 'Down',
+                    label: AppStrings.current.t('rail.down'),
                     onTap: isPinned ? null : onDown,
                     color: isPinned ? disabledColor : resolvedBaseColor,
                     textColor: isPinned ? disabledTextColor : resolvedTextColor,
@@ -140,7 +144,7 @@ class LandscapeMenu extends StatelessWidget {
                           child: _CompactMenuButton(
                             key: const ValueKey('landscape_nav_up'),
                             icon: Icons.arrow_upward_rounded,
-                            label: 'Up',
+                            label: AppStrings.current.t('rail.up'),
                             onTap: isPinned ? null : onUp,
                             color: isPinned ? disabledColor : resolvedBaseColor,
                             textColor: isPinned ? disabledTextColor : resolvedTextColor,
@@ -151,7 +155,7 @@ class LandscapeMenu extends StatelessWidget {
                           child: _CompactMenuButton(
                             key: const ValueKey('landscape_nav_right'),
                             icon: Icons.arrow_forward_rounded,
-                            label: 'Right',
+                            label: AppStrings.current.t('rail.right'),
                             onTap: isPinned || !canScrollRight ? null : onRight,
                             color: isPinned || !canScrollRight ? disabledColor : resolvedBaseColor,
                             textColor: isPinned || !canScrollRight ? disabledTextColor : resolvedTextColor,
@@ -168,7 +172,7 @@ class LandscapeMenu extends StatelessWidget {
                           child: _CompactMenuButton(
                             key: const ValueKey('landscape_nav_left'),
                             icon: Icons.arrow_back_rounded,
-                            label: 'Left',
+                            label: AppStrings.current.t('rail.left'),
                             onTap: isPinned || !canScrollLeft ? null : onLeft,
                             color: isPinned || !canScrollLeft ? disabledColor : resolvedBaseColor,
                             textColor: isPinned || !canScrollLeft ? disabledTextColor : resolvedTextColor,
@@ -179,7 +183,7 @@ class LandscapeMenu extends StatelessWidget {
                           child: _CompactMenuButton(
                             key: const ValueKey('landscape_nav_down'),
                             icon: Icons.arrow_downward_rounded,
-                            label: 'Down',
+                            label: AppStrings.current.t('rail.down'),
                             onTap: isPinned ? null : onDown,
                             color: isPinned ? disabledColor : resolvedBaseColor,
                             textColor: isPinned ? disabledTextColor : resolvedTextColor,
@@ -192,7 +196,7 @@ class LandscapeMenu extends StatelessWidget {
                 _MenuButton(
                   key: const ValueKey('landscape_nav_search'),
                   icon: Icons.search_rounded,
-                  label: 'Search',
+                  label: AppStrings.current.t('common.search'),
                   onTap: isPinned ? null : onSearch,
                   color: isPinned ? disabledColor : resolvedBaseColor,
                   textColor: isPinned ? disabledTextColor : resolvedTextColor,
@@ -202,7 +206,7 @@ class LandscapeMenu extends StatelessWidget {
                   _MenuButton(
                     key: const ValueKey('landscape_nav_orientation'),
                     icon: Icons.screen_rotation_rounded,
-                    label: 'Orientation',
+                    label: AppStrings.current.t('rail.orientation'),
                     onTap: onOrientation,
                     color: resolvedBaseColor,
                     textColor: resolvedTextColor,
@@ -214,7 +218,9 @@ class LandscapeMenu extends StatelessWidget {
                     icon: keepScreenOn
                         ? Icons.wb_sunny_rounded
                         : Icons.wb_sunny_outlined,
-                    label: keepScreenOn ? 'Keep Awake\nON' : 'Keep Awake\nOFF',
+                    label: keepScreenOn
+                        ? AppStrings.current.t('rail.keepAwakeOn')
+                        : AppStrings.current.t('rail.keepAwakeOff'),
                     onTap: isPinned ? null : onToggleKeepScreenOn,
                     color: isPinned
                         ? disabledColor

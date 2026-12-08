@@ -95,27 +95,42 @@ void main() {
     expect(find.byKey(const ValueKey('landscape_edge_reveal_handle')),
         findsOneWidget);
 
-    // Swipe inward from right edge restores sidebar
+    // Accidental swipe inward from right edge must NOT reveal sidebar
     await tester.drag(
       find.byKey(const ValueKey('landscape_edge_reveal_zone')),
       const Offset(-60, 0),
     );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('landscape_edge_reveal_handle')),
+        findsOneWidget);
+
+    // Normal tap on handle must NOT reveal sidebar
+    await tester.tap(find.byKey(const ValueKey('landscape_edge_reveal_handle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('landscape_edge_reveal_handle')),
+        findsOneWidget);
+
+    // Short hold (< 700ms) released early must NOT reveal sidebar
+    final handleCenter = tester
+        .getCenter(find.byKey(const ValueKey('landscape_edge_reveal_handle')));
+    final shortHold = await tester.startGesture(handleCenter);
+    await tester.pump(const Duration(milliseconds: 250));
+    await shortHold.up();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('landscape_edge_reveal_handle')),
+        findsOneWidget);
+
+    // Deliberate completed long press (>= 700ms) restores sidebar
+    final longHold = await tester.startGesture(handleCenter);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 750));
+    await longHold.up();
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('landscape_edge_reveal_handle')),
         findsNothing);
     expect(tester.getSize(gridFinder).width, closeTo(initialGridWidth, 1.0));
     expect(prefs.getBool('landscapeSidebarHidden'), isFalse);
-
-    // Hide again and reveal via accessible handle tap
-    await tester.ensureVisible(hideBarBtn);
-    await tester.pumpAndSettle();
-    await tester.tap(hideBarBtn);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('landscape_edge_reveal_handle')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('landscape_edge_reveal_handle')),
-        findsNothing);
   });
 
   testWidgets('Works in Pinned Mode without bypassing protected controls',
@@ -143,8 +158,19 @@ void main() {
     expect(find.byKey(const ValueKey('landscape_edge_reveal_handle')),
         findsOneWidget);
 
-    // Reveal again while still pinned
+    // Normal tap while pinned must NOT reveal sidebar
     await tester.tap(find.byKey(const ValueKey('landscape_edge_reveal_handle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('landscape_edge_reveal_handle')),
+        findsOneWidget);
+
+    // Deliberate long press reveals sidebar even while pinned
+    final pinnedHandleCenter = tester
+        .getCenter(find.byKey(const ValueKey('landscape_edge_reveal_handle')));
+    final pinnedHold = await tester.startGesture(pinnedHandleCenter);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 750));
+    await pinnedHold.up();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('landscape_edge_reveal_handle')),
         findsNothing);

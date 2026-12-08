@@ -214,5 +214,87 @@ void main() {
         expect(tester.takeException(), isNull);
       }
     });
+
+    testWidgets(
+      'Responsive layout keeps Close button unclipped and fits without scrolling on normal viewports',
+      (tester) async {
+        addTearDown(tester.view.reset);
+
+        final viewports = <({Size size, String label, bool dark, double scale})>[
+          (size: const Size(384, 832), label: 'Phone Portrait', dark: false, scale: 1.0),
+          (size: const Size(832, 384), label: 'Phone Landscape', dark: true, scale: 1.0),
+          (size: const Size(1024, 768), label: 'Tablet Landscape', dark: false, scale: 1.0),
+          (size: const Size(360, 640), label: 'Small Phone 1.35x', dark: true, scale: 1.35),
+        ];
+
+        // Tip 22 (index 22 = 23/28) is the Orientation & Sidebar tip with action button
+        for (final vp in viewports) {
+          tester.view.physicalSize = vp.size;
+          tester.view.devicePixelRatio = 1.0;
+
+          for (final lang in ['en', 'si', 'ta']) {
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: vp.dark ? ThemeData.dark() : ThemeData.light(),
+                home: MediaQuery(
+                  data: MediaQueryData(
+                    size: vp.size,
+                    textScaler: TextScaler.linear(vp.scale),
+                  ),
+                  child: Scaffold(
+                    body: FeatureTipsDialog(
+                      initialIndex: 22,
+                      language: lang,
+                      showStartupTips: true,
+                      onShowStartupTipsChanged: (_) {},
+                      onShowMe: (_) {},
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            final closeBtn = find.byKey(const ValueKey('feature_tip_close_btn'));
+            expect(closeBtn, findsOneWidget, reason: '${vp.label} ($lang)');
+            final closeRect = tester.getRect(closeBtn);
+            expect(closeRect.bottom, lessThanOrEqualTo(vp.size.height),
+                reason: '${vp.label} ($lang) Close button must not clip bottom');
+            expect(closeRect.right, lessThanOrEqualTo(vp.size.width),
+                reason: '${vp.label} ($lang) Close button must not clip right');
+
+            // Under normal 1.0x text scale, content should fit without scrolling
+            if (vp.scale == 1.0) {
+              final scrollable = tester.widget<SingleChildScrollView>(
+                find.descendant(
+                  of: find.byType(FeatureTipsDialog),
+                  matching: find.byType(SingleChildScrollView),
+                ),
+              );
+              expect(
+                scrollable.controller?.position.maxScrollExtent ?? 0.0,
+                lessThanOrEqualTo(1.0),
+                reason: '${vp.label} ($lang) should fit without scrolling',
+              );
+            }
+            expect(tester.takeException(), isNull);
+          }
+        }
+      },
+    );
+
+    test('All 28 tips have non-empty valid UTF-8 strings in EN, SI, TA', () {
+      expect(FeatureTipsService.catalogue.length, 28);
+      for (final tip in FeatureTipsService.catalogue) {
+        for (final lang in ['en', 'si', 'ta']) {
+          final title = tip.title(lang);
+          final body = tip.body(lang);
+          expect(title.trim().isNotEmpty, isTrue, reason: '${tip.id} $lang title');
+          expect(body.trim().isNotEmpty, isTrue, reason: '${tip.id} $lang body');
+          expect(title.contains('\uFFFD'), isFalse);
+          expect(body.contains('\uFFFD'), isFalse);
+        }
+      }
+    });
   });
 }

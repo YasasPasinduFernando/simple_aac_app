@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simple_aac_app/models/aac_card_model.dart';
 import 'package:simple_aac_app/pages/home_page.dart';
 import 'package:simple_aac_app/services/card_storage_service.dart';
+import 'package:simple_aac_app/utils/app_version.dart';
 import 'package:simple_aac_app/widgets/home_drawer.dart';
 
 void main() {
@@ -115,7 +116,7 @@ void main() {
 
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Simple AAC Sri Lanka'), findsOneWidget);
-    expect(find.text('v2.0.1'), findsOneWidget);
+    expect(find.text('v${AppVersion.versionName}'), findsOneWidget);
     expect(find.byIcon(Icons.close_rounded), findsWidgets);
     expect(find.byIcon(Icons.chat_bubble_rounded), findsNothing);
     expect(tester.takeException(), isNull);
@@ -377,9 +378,9 @@ void main() {
     // Drawer must remain open!
     expect(find.byType(HomeDrawer), findsOneWidget);
 
-    // Tap 'Custom Card Text Colour'
-    await tester.scrollUntilVisible(find.text('Custom Card Text Colour'), 100);
-    await tester.tap(find.text('Custom Card Text Colour'), warnIfMissed: false);
+    // Tap 'Full Screen Mode'
+    await tester.scrollUntilVisible(find.text('Full Screen Mode'), 100);
+    await tester.tap(find.text('Full Screen Mode'), warnIfMissed: false);
     await tester.pumpAndSettle();
 
     // Drawer must still remain open!
@@ -641,11 +642,13 @@ void main() {
 
     SharedPreferences.setMockInitialValues({
       'cardTextColor': 0xFF9C27B0,
+      'applyTextColorToCards': true,
       'cardTextScale': 1.15,
       'drawerFullScreen': true,
     });
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('cardTextColor', 0xFF9C27B0);
+    await prefs.setBool('applyTextColorToCards', true);
     await prefs.setDouble('cardTextScale', 1.15);
     await prefs.setBool('drawerFullScreen', true);
 

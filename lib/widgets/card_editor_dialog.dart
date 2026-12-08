@@ -80,6 +80,8 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
   bool _isClosing = false;
   bool _isSaving = false;
   bool _isMediaBusy = false;
+  String? _mediaStatusMessage;
+  int _mediaOpId = 0;
   String _detectedConcept = '';
   CameraAnalysisResult? _cameraAnalysis;
   late final String? _initialImagePath;
@@ -188,34 +190,52 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
     _temporaryCroppedPaths.clear();
   }
 
+  void _resetMediaBusy(int opId) {
+    if (opId != _mediaOpId) return;
+    if (mounted) {
+      setState(() {
+        _isMediaBusy = false;
+        _mediaStatusMessage = null;
+      });
+    } else {
+      _isMediaBusy = false;
+      _mediaStatusMessage = null;
+    }
+  }
+
   Future<void> _adjustCurrentImage() async {
     final currentPath = widget.card.imagePath;
     if (currentPath == null || currentPath.isEmpty || isGifImagePath(currentPath)) return;
     if (_isMediaBusy || _isClosing || _isSaving) return;
-    setState(() => _isMediaBusy = true);
+    final opId = ++_mediaOpId;
+    setState(() {
+      _isMediaBusy = true;
+      _mediaStatusMessage = AppStrings.current.t('media.status.processingPhoto');
+    });
     try {
       final cropped = await CropZoomDialog.show(context, imagePath: currentPath);
-      if (cropped != null && mounted) {
+      if (cropped != null && mounted && opId == _mediaOpId) {
         _temporaryCroppedPaths.add(cropped);
         setState(() {
           widget.card.imagePath = cropped;
         });
       }
     } finally {
-      if (mounted) {
-        setState(() => _isMediaBusy = false);
-      } else {
-        _isMediaBusy = false;
-      }
+      _resetMediaBusy(opId);
     }
   }
 
   Future<void> _pickFromGallery() async {
     if (_isMediaBusy || _isClosing || _isSaving) return;
-    setState(() => _isMediaBusy = true);
+    final opId = ++_mediaOpId;
+    final s = AppStrings.current;
+    setState(() {
+      _isMediaBusy = true;
+      _mediaStatusMessage = s.t('media.status.processingPhoto');
+    });
     try {
       final allowed = await AppPermissionsHelper.ensureLegacyStorageIfNeeded(context);
-      if (!allowed || !mounted) return;
+      if (!allowed || !mounted || opId != _mediaOpId) return;
 
       await CardEditorDraftService.saveDraft(
         card: widget.card,
@@ -233,13 +253,13 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
         maxWidth: 2048,
         maxHeight: 2048,
       );
-      if (picked == null || !mounted) return;
+      if (picked == null || !mounted || opId != _mediaOpId) return;
 
       String finalPath = picked.path;
       if (!isGifImagePath(picked.path)) {
         _temporaryCroppedPaths.add(picked.path);
         final cropped = await CropZoomDialog.show(context, imagePath: picked.path);
-        if (cropped == null || !mounted) {
+        if (cropped == null || !mounted || opId != _mediaOpId) {
           _temporaryCroppedPaths.remove(picked.path);
           return;
         }
@@ -255,25 +275,24 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Gallery unavailable or permission denied. Check App Permissions if needed.',
-          ),
+        SnackBar(
+          content: Text(s.t('cardEditor.galleryUnavailable')),
         ),
       );
     } finally {
       await CardEditorDraftService.clearDraft();
-      if (mounted) {
-        setState(() => _isMediaBusy = false);
-      } else {
-        _isMediaBusy = false;
-      }
+      _resetMediaBusy(opId);
     }
   }
 
   Future<void> _pickFromCamera() async {
     if (_isMediaBusy || _isClosing || _isSaving) return;
-    setState(() => _isMediaBusy = true);
+    final opId = ++_mediaOpId;
+    final s = AppStrings.current;
+    setState(() {
+      _isMediaBusy = true;
+      _mediaStatusMessage = s.t('media.status.processingPhoto');
+    });
     try {
       await CardEditorDraftService.saveDraft(
         card: widget.card,
@@ -290,13 +309,13 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
         cardId: widget.card.id,
         imageQuality: 85,
       );
-      if (outcome == null || !mounted) return;
+      if (outcome == null || !mounted || opId != _mediaOpId) return;
 
       String finalPath = outcome.imagePath;
       if (!isGifImagePath(outcome.imagePath)) {
         _temporaryCroppedPaths.add(outcome.imagePath);
         final cropped = await CropZoomDialog.show(context, imagePath: outcome.imagePath);
-        if (cropped == null || !mounted) {
+        if (cropped == null || !mounted || opId != _mediaOpId) {
           try {
             PaintingBinding.instance.imageCache.evict(FileImage(File(outcome.imagePath)));
             final f = File(outcome.imagePath);
@@ -322,22 +341,22 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
           insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
           title: StyledDialogHeader(
             icon: Icons.camera_alt_rounded,
-            title: 'Camera Unavailable',
-            subtitle: 'Could not open camera',
+            title: s.t('cardEditor.cameraUnavailable'),
+            subtitle: s.t('cardEditor.cameraUnavailableSub'),
             accentColor: Theme.of(ctx).colorScheme.error,
           ),
           content: Text(
-            'Camera unavailable or permission denied ($e). Please check App Permissions.',
+            '${s.t('cardEditor.cameraPermissionMsg')} ($e)',
             style: const TextStyle(fontSize: 13, height: 1.4),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Close'),
+              child: Text(s.t('common.close')),
             ),
             FilledButton.icon(
               icon: const Icon(Icons.settings_rounded, size: 18),
-              label: const Text('Open Settings'),
+              label: Text(s.t('cardEditor.openSettings')),
               onPressed: () {
                 Navigator.pop(ctx);
                 AppPermissionsHelper.openSettings();
@@ -348,40 +367,47 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
       );
     } finally {
       await CardEditorDraftService.clearDraft();
-      if (mounted) {
-        setState(() => _isMediaBusy = false);
-      } else {
-        _isMediaBusy = false;
-      }
+      _resetMediaBusy(opId);
     }
   }
 
   Future<void> _pickAnimatedClip() async {
     if (_isMediaBusy || _isClosing || _isSaving) return;
-    setState(() => _isMediaBusy = true);
+    final opId = ++_mediaOpId;
+    final s = AppStrings.current;
+    setState(() {
+      _isMediaBusy = true;
+      _mediaStatusMessage = s.t('media.status.loadingPreview');
+    });
     try {
       final savedPath = await AnimatedMediaHelper.pickOrCreateAnimatedGif(
         context,
         cardId: widget.card.id,
+        onStatusChanged: (status) {
+          if (!mounted || opId != _mediaOpId) return;
+          setState(() {
+            _mediaStatusMessage = status ?? s.t('media.status.loadingPreview');
+          });
+        },
       );
-      if (savedPath == null || !mounted) return;
+      if (savedPath == null || !mounted || opId != _mediaOpId) return;
       setState(() {
         widget.card.imagePath = savedPath;
         _cameraAnalysis = null;
       });
       TutorialService.instance.notifyMediaSelected();
     } finally {
-      if (mounted) {
-        setState(() => _isMediaBusy = false);
-      } else {
-        _isMediaBusy = false;
-      }
+      _resetMediaBusy(opId);
     }
   }
 
   Future<void> _openSmartSearch() async {
     if (_isMediaBusy || _isClosing || _isSaving) return;
-    setState(() => _isMediaBusy = true);
+    final opId = ++_mediaOpId;
+    setState(() {
+      _isMediaBusy = true;
+      _mediaStatusMessage = AppStrings.current.t('media.status.loadingPreview');
+    });
     try {
       final query = _detectedConcept.isNotEmpty
           ? _detectedConcept
@@ -398,7 +424,7 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
         ),
       );
 
-      if (resultPath != null && mounted) {
+      if (resultPath != null && mounted && opId == _mediaOpId) {
         setState(() {
           widget.card.imagePath = resultPath;
           _cameraAnalysis = null;
@@ -406,11 +432,7 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
         TutorialService.instance.notifyMediaSelected();
       }
     } finally {
-      if (mounted) {
-        setState(() => _isMediaBusy = false);
-      } else {
-        _isMediaBusy = false;
-      }
+      _resetMediaBusy(opId);
     }
   }
 
@@ -440,7 +462,7 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
     if (!hasPermission) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Microphone permission required')),
+          SnackBar(content: Text(AppStrings.current.t('toast.micPermission'))),
         );
       }
       return;
@@ -493,7 +515,7 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
     if (!await File(widget.card.voicePath!).exists()) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Recorded file not found')),
+          SnackBar(content: Text(AppStrings.current.t('toast.recordedNotFound'))),
         );
       }
       return;
@@ -517,7 +539,7 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Unable to play recorded audio')),
+          SnackBar(content: Text(AppStrings.current.t('toast.recordedPlayFailed'))),
         );
       }
     }
@@ -834,9 +856,9 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
-                'Duplicate Card?',
-                style: TextStyle(
+              Text(
+                AppStrings.current.t('duplicate.title'),
+                style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
                   color: Color(0xFF0F172A),
@@ -845,7 +867,7 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Create a separate copy of "$targetLabel"?',
+                AppStrings.current.t('duplicate.subtitle', {'name': targetLabel}),
                 style: TextStyle(
                   fontSize: 14,
                   color: Colors.grey.shade600,
@@ -893,32 +915,32 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
                   color: const Color(0xFFE0F2FE),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Row(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.check_circle_rounded,
                       color: Color(0xFF0369A1),
                       size: 22,
                     ),
-                    SizedBox(width: 10),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'Original card stays unchanged.',
-                            style: TextStyle(
+                            AppStrings.current.t('duplicate.originalUnchanged'),
+                            style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: Color(0xFF0F172A),
                             ),
                           ),
-                          SizedBox(height: 2),
+                          const SizedBox(height: 2),
                           Text(
-                            'A new card will be added beside it.',
-                            style: TextStyle(
+                            AppStrings.current.t('duplicate.addedBeside'),
+                            style: const TextStyle(
                               fontSize: 13,
                               color: Color(0xFF334155),
                             ),
@@ -943,9 +965,9 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
                         ),
                       ),
                       onPressed: () => Navigator.pop(ctx, false),
-                      child: const Text(
-                        'Cancel',
-                        style: TextStyle(
+                      child: Text(
+                        AppStrings.current.t('common.cancel'),
+                        style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                           color: Color(0xFF0284C7),
@@ -965,9 +987,9 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
                         ),
                       ),
                       onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text(
-                        'Duplicate',
-                        style: TextStyle(
+                      child: Text(
+                        AppStrings.current.t('duplicate.actionBtn'),
+                        style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
                           color: Colors.white,
@@ -1071,9 +1093,9 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
                 ),
               ],
             ),
-            child: const Text(
-              'New copy',
-              style: TextStyle(
+            child: Text(
+              AppStrings.current.t('duplicate.newCopyBadge'),
+              style: const TextStyle(
                 color: Colors.white,
                 fontSize: 9,
                 fontWeight: FontWeight.w700,
@@ -1313,9 +1335,9 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
                     OutlinedButton.icon(
                       key: const ValueKey('card_editor_duplicate_btn'),
                       icon: const Icon(Icons.copy_rounded, size: 20),
-                      label: const Text(
-                        'Duplicate Card',
-                        style: TextStyle(
+                      label: Text(
+                        AppStrings.current.t('duplicate.btn'),
+                        style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                         ),
@@ -1341,8 +1363,8 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
                       icon: const Icon(Icons.ios_share_rounded, size: 20),
                       label: Text(
                         (widget.card.isFolder || _selectedType == 'folder')
-                            ? 'Share Folder'
-                            : 'Share Card',
+                            ? AppStrings.current.t('sharePkg.shareFolder')
+                            : AppStrings.current.t('sharePkg.shareCard'),
                         style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
@@ -1454,7 +1476,8 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Processing photo...',
+                          _mediaStatusMessage ??
+                              AppStrings.current.t('media.status.processingPhoto'),
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -1503,9 +1526,9 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
                             child: InkWell(
                               customBorder: const CircleBorder(),
                               onTap: _adjustCurrentImage,
-                              child: const Tooltip(
-                                message: 'Crop & Zoom',
-                                child: Padding(
+                              child: Tooltip(
+                                message: AppStrings.current.t('crop.title'),
+                                child: const Padding(
                                   padding: EdgeInsets.all(6),
                                   child: Icon(
                                     Icons.crop_rounded,
@@ -1599,7 +1622,10 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Concept: "$_detectedConcept"',
+                        AppStrings.current.t(
+                          'cardEditor.conceptLabel',
+                          {'concept': _detectedConcept},
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -1613,7 +1639,9 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      isOnline ? 'Search' : 'Offline',
+                      isOnline
+                          ? AppStrings.current.t('common.search')
+                          : AppStrings.current.t('common.off'),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -1652,7 +1680,9 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
                             size: 22,
                             color: isOnline ? colorScheme.primary : colorScheme.outline,
                           ),
-                          label: isOnline ? 'Smart Search' : 'Web (Offline)',
+                          label: isOnline
+                              ? AppStrings.current.t('cardEditor.smartSearch')
+                              : AppStrings.current.t('cardEditor.webOffline'),
                           accentColor: isOnline ? colorScheme.primary : colorScheme.outline,
                           isMuted: !isOnline,
                           onTap: _openSmartSearch,
@@ -1662,7 +1692,7 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
                       Expanded(
                         child: _MediaSourceTile(
                           icon: Icons.photo_library_rounded,
-                          label: 'Gallery',
+                          label: AppStrings.current.t('cardEditor.gallery'),
                           accentColor: colorScheme.secondary,
                           onTap: _pickFromGallery,
                         ),
@@ -1671,7 +1701,7 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
                       Expanded(
                         child: _MediaSourceTile(
                           icon: Icons.camera_alt_rounded,
-                          label: 'Camera',
+                          label: AppStrings.current.t('cardEditor.camera'),
                           accentColor: colorScheme.tertiary,
                           onTap: _pickFromCamera,
                         ),
@@ -1707,7 +1737,7 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'GIF / Short Video (Max 30s)',
+                              AppStrings.current.t('cardEditor.gifShortVideo'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -1918,10 +1948,10 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
       SnackBar(
         content: Text(
           hasTrilingual
-              ? 'Auto-filled English, Sinhala & Tamil labels'
+              ? AppStrings.current.t('toast.autoFilledTrilingual')
               : (updatedCount == 1 && languagesToUpdate.contains('en') && targetSi == null
-                  ? 'Set English label: "$targetEn"'
-                  : 'Updated selected labels ($updatedCount)'),
+                  ? AppStrings.current.t('toast.setEnglishLabel', {'label': targetEn})
+                  : AppStrings.current.t('toast.updatedLabelsCount', {'count': '$updatedCount'})),
         ),
         duration: const Duration(seconds: 2),
       ),

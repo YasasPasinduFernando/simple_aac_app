@@ -353,14 +353,6 @@ class HomeDrawer extends StatelessWidget {
                   value: useImageOverlayLabel,
                   onChanged: (_) => onToggleCardImageLabel(),
                 ),
-                _buildSwitchItem(
-                  context,
-                  icon: Icons.format_color_text_rounded,
-                  title: s.t('settings.customCardTextColor'),
-                  subtitle: s.t('settings.customCardTextColor.subtitle'),
-                  value: applyTextColorToCards,
-                  onChanged: (_) => onToggleApplyTextColorToCards(),
-                ),
                 const SizedBox(height: 12),
 
                 _buildSectionHeader(context, s.t('settings.section.layoutDisplay'), Icons.dashboard_customize_rounded),
@@ -712,10 +704,10 @@ class HomeDrawer extends StatelessWidget {
                                   height: isVeryCompact ? 36 : 40,
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.22),
+                                    color: headerTextColor.withValues(alpha: 0.16),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
-                                      color: Colors.white.withValues(alpha: 0.35),
+                                      color: headerTextColor.withValues(alpha: 0.35),
                                       width: 1.0,
                                     ),
                                   ),
@@ -723,7 +715,7 @@ class HomeDrawer extends StatelessWidget {
                                     isExpanded
                                         ? Icons.chevron_right_rounded
                                         : Icons.chevron_left_rounded,
-                                    color: Colors.white,
+                                    color: headerTextColor,
                                     size: isVeryCompact ? 20 : 24,
                                   ),
                                 ),
@@ -743,7 +735,7 @@ class HomeDrawer extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  color: Colors.white,
+                                  color: headerTextColor,
                                   fontSize: isVeryCompact ? 18 : 21,
                                   fontWeight: FontWeight.bold,
                                   letterSpacing: 0.2,
@@ -755,7 +747,7 @@ class HomeDrawer extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.88),
+                                  color: headerTextColor.withValues(alpha: 0.88),
                                   fontSize: isVeryCompact ? 11.5 : 12.5,
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -765,17 +757,17 @@ class HomeDrawer extends StatelessWidget {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 8, vertical: 2.5),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.20),
+                                  color: headerTextColor.withValues(alpha: 0.16),
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.32),
+                                    color: headerTextColor.withValues(alpha: 0.32),
                                     width: 0.8,
                                   ),
                                 ),
                                 child: Text(
                                   'v${AppVersion.versionName}',
-                                  style: const TextStyle(
-                                    color: Colors.white,
+                                  style: TextStyle(
+                                    color: headerTextColor,
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: 0.3,
@@ -802,16 +794,16 @@ class HomeDrawer extends StatelessWidget {
                                   height: isVeryCompact ? 36 : 40,
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.22),
+                                    color: headerTextColor.withValues(alpha: 0.16),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
-                                      color: Colors.white.withValues(alpha: 0.35),
+                                      color: headerTextColor.withValues(alpha: 0.35),
                                       width: 1.0,
                                     ),
                                   ),
                                   child: Icon(
                                     Icons.close_rounded,
-                                    color: Colors.white,
+                                    color: headerTextColor,
                                     size: isVeryCompact ? 18 : 22,
                                   ),
                                 ),
@@ -1311,7 +1303,8 @@ class HomeDrawer extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'Enables free child-safe image search for cards. When disabled, the app is 100% offline and makes zero network calls.',
+              AppStrings.of(appLanguage ?? AppLocalization.appLanguage)
+                  .t('settings.onlineFeatures.help'),
               style: TextStyle(
                 fontSize: 11,
                 color: theme.colorScheme.onSurfaceVariant,

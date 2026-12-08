@@ -150,7 +150,7 @@ class TtsBar extends StatelessWidget {
                 if (showDelete) ...[
                   _TtsActionPill(
                     icon: Icons.backspace_outlined,
-                    label: s.t('common.delete'),
+                    label: s.t('ttsBar.deleteBtn'),
                     sizeFactor: sizeFactor,
                     enabled: hasTokens,
                     backgroundColor: chipBg,
@@ -163,7 +163,7 @@ class TtsBar extends StatelessWidget {
                 if (showClear)
                   _TtsActionPill(
                     icon: Icons.clear_rounded,
-                    label: s.t('common.clear'),
+                    label: s.t('ttsBar.clearBtn'),
                     sizeFactor: sizeFactor,
                     enabled: hasTokens,
                     backgroundColor: chipBg,
@@ -179,7 +179,7 @@ class TtsBar extends StatelessWidget {
             shape: const CircleBorder(),
             elevation: 2,
             child: IconButton(
-              tooltip: 'Speak sentence',
+              tooltip: s.t('ttsBar.speakTooltip'),
               icon: Icon(Icons.volume_up_rounded,
                   size: (isTablet ? 34 : 26) * sizeFactor),
               color: ThemeData.estimateBrightnessForColor(accent) ==

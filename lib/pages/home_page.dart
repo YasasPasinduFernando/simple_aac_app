@@ -167,10 +167,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _canScrollHorizontallyLeft = false;
   bool _canScrollHorizontallyRight = false;
   bool _isLandscapeSidebarHidden = false;
-  double _landscapeEdgeDragAccum = 0.0;
   bool _isInitialLoading = true;
   bool _splashDismissed = false;
   bool _showStartupLoader = false;
+  bool _hasUserInteractedSinceStartup = false;
   bool _hasStartupError = false;
   String? _startupErrorMessage;
   Timer? _startupLoadingTimer;
@@ -703,6 +703,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (isPinned ||
         isEditMode ||
         _isBusyOperation ||
+        _hasUserInteractedSinceStartup ||
         TutorialService.instance.currentStepNotifier.value != null ||
         TutorialService.instance.isWelcomeVisibleNotifier.value ||
         ExternalImportService.isOperationActive) {
@@ -713,9 +714,31 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       FeatureTipsService.instance.suppressForSession();
       return;
     }
+
+    // Wait for splash dismissal and initial board frame to settle cleanly
+    // without adding an arbitrary long startup delay.
+    var waits = 0;
+    while (mounted && !_splashDismissed && waits < 8) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      waits++;
+    }
+    if (!mounted) return;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || _hasUserInteractedSinceStartup) return;
+    if (isPinned ||
+        isEditMode ||
+        _isBusyOperation ||
+        TutorialService.instance.currentStepNotifier.value != null ||
+        TutorialService.instance.isWelcomeVisibleNotifier.value ||
+        ExternalImportService.isOperationActive) {
+      FeatureTipsService.instance.suppressForSession();
+      return;
+    }
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+
     final tipIndex =
         await FeatureTipsService.instance.consumeNextStartupTipIndex();
-    if (tipIndex == null || !mounted) return;
+    if (tipIndex == null || !mounted || _hasUserInteractedSinceStartup) return;
     if (isPinned ||
         isEditMode ||
         _isBusyOperation ||
@@ -723,20 +746,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ExternalImportService.isOperationActive) {
       return;
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (ModalRoute.of(context)?.isCurrent != true) return;
-      unawaited(
-        FeatureTipsDialog.show(
-          context,
-          initialIndex: tipIndex,
-          language: currentLanguage,
-          showStartupTips: _showStartupTips,
-          onShowStartupTipsChanged: _handleShowStartupTipsChanged,
-          onShowMe: _handleFeatureTipShowMe,
-        ),
-      );
-    });
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    unawaited(
+      FeatureTipsDialog.show(
+        context,
+        initialIndex: tipIndex,
+        language: currentLanguage,
+        showStartupTips: _showStartupTips,
+        onShowStartupTipsChanged: _handleShowStartupTipsChanged,
+        onShowMe: _handleFeatureTipShowMe,
+      ),
+    );
   }
 
   void _handleShowStartupTipsChanged(bool value) {
@@ -1073,6 +1093,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     String? imagePath,
     String? voicePath,
   }) {
+    _hasUserInteractedSinceStartup = true;
     if (!showTtsInput) return;
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
@@ -1239,7 +1260,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             final suggested = outcome.analysis.labels.first;
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text('Detected (offline): $suggested'),
+                content: Text(
+                  AppStrings.current.t('toast.detectedOffline', {'label': suggested}),
+                ),
                 action: SnackBarAction(
                   label: 'Use Word',
                   onPressed: () {
@@ -1272,9 +1295,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         debugPrint(stackTrace.toString());
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                  'Camera photo could not be saved. Check permissions if needed.'),
+            SnackBar(
+              content: Text(AppStrings.current.t('toast.cameraSaveFailed')),
             ),
           );
         }
@@ -1317,9 +1339,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         debugPrint(stackTrace.toString());
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                  'Image could not be selected. Check permissions if needed.'),
+            SnackBar(
+              content: Text(AppStrings.current.t('toast.imageSelectFailed')),
             ),
           );
         }
@@ -1396,7 +1417,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       if (CaregiverLockService.instance.isEnabled) {
         final allowed = await CaregiverLockService.instance.authenticate(
           context,
-          title: card.isFolder ? 'Share Folder' : 'Share Card',
+          title: card.isFolder
+              ? AppStrings.current.t('sharePkg.shareFolder')
+              : AppStrings.current.t('sharePkg.shareCard'),
           reason: 'Confirm phone lock to share communication cards',
         );
         if (!allowed || !mounted) return;
@@ -1449,8 +1472,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
-                  'Moved ${movedCardsToHome.length} card(s) to Home board. '
-                  'Note: $hiddenCount card(s) may be hidden by current category filter.',
+                  AppStrings.current.t('toast.movedSubCardsHidden', {
+                    'total': '${movedCardsToHome.length}',
+                    'hidden': '$hiddenCount',
+                  }),
                 ),
                 behavior: SnackBarBehavior.floating,
                 duration: const Duration(seconds: 4),
@@ -1627,10 +1652,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Card duplicated successfully'),
+          content: Text(AppStrings.current.t('toast.cardDuplicated')),
           behavior: SnackBarBehavior.floating,
           action: SnackBarAction(
-            label: 'Undo',
+            label: AppStrings.current.t('common.undoAction'),
             onPressed: _undoEditChanges,
           ),
         ),
@@ -1684,7 +1709,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         _setHighlight(savedCard.id);
         _scrollToEnd();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('New card created')),
+          SnackBar(content: Text(AppStrings.current.t('toast.cardCreated'))),
         );
       },
     );
@@ -1733,9 +1758,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       context: context,
       builder: (context) => AlertDialog(
         insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-        title: const StyledDialogHeader(
+        title: StyledDialogHeader(
           icon: Icons.delete_forever_rounded,
-          title: 'Delete Card',
+          title: AppStrings.current.t('card.delete.title'),
           accentColor: Colors.red,
         ),
         content: Container(
@@ -1760,7 +1785,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Remove "${card.getLabel(currentLanguage)}" from your communication board?',
+                  AppStrings.current.t(
+                    'card.delete.confirm',
+                    {'label': card.getLabel(currentLanguage)},
+                  ),
                   style: TextStyle(
                     fontSize: 13.5,
                     height: 1.35,
@@ -1774,7 +1802,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: Text(AppStrings.current.t('common.cancel')),
           ),
           FilledButton.icon(
             style: FilledButton.styleFrom(
@@ -1782,7 +1810,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               foregroundColor: Colors.white,
             ),
             icon: const Icon(Icons.delete_outline_rounded, size: 18),
-            label: const Text('Delete'),
+            label: Text(AppStrings.current.t('common.delete')),
             onPressed: () async {
               debugPrint(
                 '[HomePage] deleting card: id=${card.id}, '
@@ -2010,13 +2038,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   String _speechDrawerSubtitle() {
+    final s = AppStrings.current;
     final report = _speechCapabilities;
-    if (report == null) return 'Automatic offline voice';
+    if (report == null) return s.t('settings.speechAutoVoice');
     final unsupported = report.unsupportedLanguages;
     if (unsupported.isEmpty) {
       return report.missingLanguages.isEmpty
-          ? 'English, Sinhala & Tamil ready offline'
-          : 'English, Sinhala & Tamil ready';
+          ? s.t('settings.speechReadyOffline')
+          : s.t('settings.speechReady');
     }
     return 'Check voice data: ${unsupported.map(_getLanguageName).join(', ')}';
   }
@@ -2205,8 +2234,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           });
 
           _showMessage(selectedCardIds.isEmpty
-              ? 'Category "$cleanName" created!'
-              : 'Category "$cleanName" created with ${selectedCardIds.length} cards!');
+              ? AppStrings.current.t('toast.categoryCreated', {'name': cleanName})
+              : AppStrings.current.t('toast.categoryCreatedWithCards', {
+                  'name': cleanName,
+                  'count': '${selectedCardIds.length}',
+                }));
 
           final prefs = await SharedPreferences.getInstance();
           await prefs.setStringList(
@@ -2429,11 +2461,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     setState(() {});
 
     if (result.alreadyInstalled && result.cardsAdded == 0) {
-      _showMessage('Starter Pack is up to date. All 128 cards are already present.');
+      _showMessage(AppStrings.current.t('toast.starterUpToDate'));
     } else {
       _showMessage(
         result.alreadyInstalled
-            ? 'Re-synced ${result.cardsAdded} missing starter cards.'
+            ? AppStrings.current.t(
+                'toast.starterResynced',
+                {'count': '${result.cardsAdded}'},
+              )
             : 'Imported 128 starter cards into "Default" folder!',
       );
     }
@@ -2729,22 +2764,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           context: context,
           builder: (ctx) => AlertDialog(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            title: const Text('Unsaved Changes'),
-            content: const Text(
-              'You have unsaved changes in Edit Mode. What would you like to do?',
-              style: TextStyle(fontSize: 14, height: 1.4),
+            title: Text(AppStrings.current.t('editMode.unsavedTitle')),
+            content: Text(
+              AppStrings.current.t('editMode.unsavedBody'),
+              style: const TextStyle(fontSize: 14, height: 1.4),
             ),
             actions: [
               TextButton(
                 key: const ValueKey('drawer_unsaved_keep_editing_btn'),
                 onPressed: () => Navigator.pop(ctx, 'keep'),
-                child: const Text('Keep Editing'),
+                child: Text(AppStrings.current.t('editMode.keepEditingBtn')),
               ),
               TextButton(
                 key: const ValueKey('drawer_unsaved_discard_btn'),
                 style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
                 onPressed: () => Navigator.pop(ctx, 'discard'),
-                child: const Text('Discard Changes'),
+                child: Text(AppStrings.current.t('editMode.discardBtn')),
               ),
               FilledButton(
                 key: const ValueKey('drawer_unsaved_save_btn'),
@@ -2753,7 +2788,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   foregroundColor: Colors.white,
                 ),
                 onPressed: () => Navigator.pop(ctx, 'save'),
-                child: const Text('Save & Exit'),
+                child: Text(AppStrings.current.t('editMode.saveAndExitBtn')),
               ),
             ],
           ),
@@ -2830,16 +2865,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Discard Changes?'),
-        content: const Text(
-          'All changes made during this editing session will be lost. Your previously saved cards will remain unchanged.',
-          style: TextStyle(fontSize: 14, height: 1.4),
+        title: Text(AppStrings.current.t('editMode.discardTitle')),
+        content: Text(
+          AppStrings.current.t('editMode.discardBody'),
+          style: const TextStyle(fontSize: 14, height: 1.4),
         ),
         actions: [
           TextButton(
             key: const ValueKey('cancel_dialog_keep_editing_btn'),
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Keep Editing'),
+            child: Text(AppStrings.current.t('editMode.keepEditingBtn')),
           ),
           FilledButton(
             key: const ValueKey('cancel_dialog_discard_btn'),
@@ -2848,7 +2883,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Discard Changes'),
+            child: Text(AppStrings.current.t('editMode.discardBtn')),
           ),
         ],
       ),
@@ -2952,9 +2987,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (mounted) {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Changes discarded. Original board restored.'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(AppStrings.current.t('toast.changesDiscarded')),
+          duration: const Duration(seconds: 2),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -3026,9 +3061,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (mounted) {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Changes saved successfully.'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(AppStrings.current.t('toast.changesSaved')),
+          duration: const Duration(seconds: 2),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -3082,7 +3117,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Undid: ${step.description}'),
+          content: Text(
+            AppStrings.current.t('toast.undidStep', {'step': step.description}),
+          ),
           duration: const Duration(seconds: 2),
           behavior: SnackBarBehavior.floating,
         ),
@@ -3092,9 +3129,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Nothing to undo'),
-        duration: Duration(seconds: 2),
+      SnackBar(
+        content: Text(AppStrings.current.t('toast.nothingToUndo')),
+        duration: const Duration(seconds: 2),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -3138,9 +3175,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: const Text('Reordered cards'),
+        content: Text(AppStrings.current.t('toast.reorderedCards')),
         action: SnackBarAction(
-          label: 'UNDO',
+          label: AppStrings.current.t('common.undoAction'),
           textColor: const Color(0xFF38BDF8),
           onPressed: _undoEditChanges,
         ),
@@ -3158,9 +3195,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (_isDescendantOf(targetCard, draggedCard)) {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Cannot move a card into its own sub-cards'),
-          duration: Duration(seconds: 3),
+        SnackBar(
+          content: Text(AppStrings.current.t('toast.cannotMoveIntoSubcards')),
+          duration: const Duration(seconds: 3),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -3190,9 +3227,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (_isDescendantOf(targetCard, draggedCard)) {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Cannot move a card into its own sub-cards'),
-          duration: Duration(seconds: 3),
+        SnackBar(
+          content: Text(AppStrings.current.t('toast.cannotMoveIntoSubcards')),
+          duration: const Duration(seconds: 3),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -3225,12 +3262,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 color: Colors.white, size: 20),
             const SizedBox(width: 8),
             Expanded(
-              child: Text('Moved $cardName into $targetName'),
+              child: Text(
+                AppStrings.current.t('toast.movedIntoFolder', {
+                  'card': cardName,
+                  'folder': targetName,
+                }),
+              ),
             ),
           ],
         ),
         action: SnackBarAction(
-          label: 'UNDO',
+          label: AppStrings.current.t('common.undo').toUpperCase(),
           textColor: const Color(0xFF38BDF8),
           onPressed: _undoEditChanges,
         ),
@@ -3270,21 +3312,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _saveCards();
     HapticFeedback.heavyImpact();
 
-    final movedMessage = switch (AppLocalization.appLanguage) {
-      'si' => '$cardName $destinationName වෙත ගෙන යන ලදී',
-      'ta' => '$cardName $destinationName க்கு நகர்த்தப்பட்டது',
-      _ => 'Moved $cardName to $destinationName',
-    };
-    final viewLabel = switch (AppLocalization.appLanguage) {
-      'si' => 'බලන්න',
-      'ta' => 'பார்',
-      _ => 'View',
-    };
-    final undoLabel = switch (AppLocalization.appLanguage) {
-      'si' => 'පෙරට',
-      'ta' => 'செயல்தவிர்',
-      _ => 'UNDO',
-    };
+    final movedMessage = AppStrings.current.t('toast.movedUpTo', {
+      'card': cardName,
+      'dest': destinationName,
+    });
+    final viewLabel = AppStrings.current.t('common.view');
+    final undoLabel = AppStrings.current.t('common.undo').toUpperCase();
 
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -3559,25 +3592,25 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         }
 
         return ResponsiveScrollDialog(
-          title: const StyledDialogHeader(
+          title: StyledDialogHeader(
             icon: Icons.screen_rotation_rounded,
-            title: 'Screen Orientation',
-            subtitle: 'Choose preferred layout direction',
+            title: AppStrings.current.t('orientation.title'),
+            subtitle: AppStrings.current.t('orientation.subtitle'),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               DialogOptionTile(
                 icon: Icons.stay_current_portrait_rounded,
-                title: 'Portrait',
-                subtitle: 'Tall card grid with top toolbar',
+                title: AppStrings.current.t('orientation.portrait'),
+                subtitle: AppStrings.current.t('orientation.portraitSubtitle'),
                 selected: orientationMode != 'landscape',
                 onTap: () => selectOrientation('portrait'),
               ),
               DialogOptionTile(
                 icon: Icons.stay_current_landscape_rounded,
-                title: 'Landscape',
-                subtitle: 'Wide card grid with side rail',
+                title: AppStrings.current.t('orientation.landscape'),
+                subtitle: AppStrings.current.t('orientation.landscapeSubtitle'),
                 selected: orientationMode == 'landscape',
                 onTap: () => selectOrientation('landscape'),
               ),
@@ -3586,11 +3619,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
+              child: Text(AppStrings.current.t('common.cancel')),
             ),
             TextButton(
               onPressed: () => selectOrientation('portrait'),
-              child: const Text('Reset'),
+              child: Text(AppStrings.current.t('common.reset')),
             ),
           ],
         );
@@ -3633,6 +3666,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     Color? headerColor,
     ColorPickerPreviewType previewType = ColorPickerPreviewType.appHeader,
     required ValueChanged<Color> onSelected,
+    VoidCallback? onReset,
   }) {
     showDialog(
       context: context,
@@ -3645,6 +3679,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         previewType: previewType,
         language: AppLocalization.appLanguage,
         onApply: onSelected,
+        onReset: onReset,
       ),
     );
   }
@@ -3859,13 +3894,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return '${(_cardTextScale * 100).round()}%';
   }
 
+  Color _effectiveDefaultCardTextColor() {
+    if (_useImageOverlayLabel) return Colors.white;
+    return _isDarkMode ? Colors.white : const Color(0xFF111827);
+  }
+
   void _showCardTextColorDialog() {
     final s = AppStrings.current;
+    final defaultColor = _effectiveDefaultCardTextColor();
+    final initialColor =
+        _applyTextColorToCards ? Color(_cardTextColor) : defaultColor;
     _showThemeColorDialog(
       title: s.t('colorPicker.cardText'),
       subtitle: s.t('colorPicker.cardTextSubtitle'),
-      initialColor: Color(_cardTextColor),
-      defaultColor: const Color(0xFF111827),
+      initialColor: initialColor,
+      defaultColor: defaultColor,
       previewType: ColorPickerPreviewType.textPreview,
       onSelected: (color) {
         setState(() {
@@ -3873,6 +3916,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           _applyTextColorToCards = true;
         });
         _saveCards();
+        _showMessage(AppStrings.current.t('toast.textColorChanged'));
+      },
+      onReset: () {
+        setState(() {
+          _applyTextColorToCards = false;
+          _cardTextColor = const Color(0xFF111827).value;
+        });
+        _saveCards();
+        _showMessage(AppStrings.current.t('toast.colorResetDefault'));
       },
     );
   }
@@ -4616,7 +4668,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final res = importResult!;
       if (res.importedTotalCardCount == 0) {
         _showMessage(
-          'All items are already present (${res.skippedDuplicateCount} duplicate(s) skipped) — no new items were imported.',
+          AppStrings.current.t('toast.allAlreadyPresent', {
+            'count': '${res.skippedDuplicateCount}',
+          }),
         );
       } else {
         await showDialog<void>(
@@ -4727,7 +4781,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           settings: _buildBackupSettings(),
         );
         if (path == null) {
-          _showMessage('Backup failed to create zip');
+          _showMessage(AppStrings.current.t('toast.backupCreateFailed'));
           return;
         }
         sharePath = path;
@@ -4811,7 +4865,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (_isLandscapeSidebarHidden == hidden) return;
     setState(() {
       _isLandscapeSidebarHidden = hidden;
-      _landscapeEdgeDragAccum = 0.0;
     });
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -4970,7 +5023,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           settings: _buildBackupSettings(),
         );
         if (built == null) {
-          _showMessage('Backup failed to create zip');
+          _showMessage(AppStrings.current.t('toast.backupCreateFailed'));
           return;
         }
         sharePath = built.path;
@@ -5001,7 +5054,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             settings: _buildBackupSettings(),
           );
           if (tempZip == null || !await tempZip.exists()) {
-            _showMessage('Backup failed to create zip');
+            _showMessage(AppStrings.current.t('toast.backupCreateFailed'));
             return;
           }
           final savedPath = await BackupService.saveFileToDownloads(
@@ -5009,7 +5062,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             BackupService.formatManualBackupFilename(),
           );
           if (savedPath != null && savedPath.isNotEmpty) {
-            _showMessage('Backup saved to $savedPath');
+            _showMessage(
+              AppStrings.current.t('toast.backupSavedTo', {'path': savedPath}),
+            );
             return;
           }
           final fallback = await BackupService.buildBackupZipToAppDocs(
@@ -5017,9 +5072,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             settings: _buildBackupSettings(),
           );
           if (fallback != null) {
-            _showMessage('Cannot save to Downloads. Backup saved to $fallback');
+            _showMessage(
+              AppStrings.current.t(
+                'toast.backupDownloadsFallback',
+                {'path': fallback},
+              ),
+            );
           } else {
-            _showMessage('Backup failed to create zip');
+            _showMessage(AppStrings.current.t('toast.backupCreateFailed'));
           }
         } finally {
           try {
@@ -5086,13 +5146,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         }
       }
       if (zipFile == null || !await zipFile.exists()) {
-        _showMessage('Cannot read selected backup');
+        _showMessage(AppStrings.current.t('toast.backupReadFailed'));
         return;
       }
       await _confirmAndApplyFullRestore(zipFile);
     } catch (e) {
       debugPrint('[HomePage] Backup restore failed: $e');
-      _showMessage('Invalid or unreadable backup ZIP file');
+      _showMessage(AppStrings.current.t('toast.backupInvalidZip'));
     } finally {
       _isPickerImportInProgress = false;
       if (nativeStagedPath != null) {
@@ -5121,7 +5181,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (!mounted || info == null) return;
 
     if (!info!.isValid) {
-      _showMessage(info!.errorMessage ?? 'Backup not found in selected file');
+      _showMessage(
+        info!.errorMessage ?? AppStrings.current.t('toast.backupNotFoundInFile'),
+      );
       return;
     }
 
@@ -5173,9 +5235,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             settings: _buildBackupSettings(),
           );
           if (snapshotPath == null) {
-            _showMessage(
-              'Could not create pre-restore safety snapshot. Restore cancelled safely.',
-            );
+            _showMessage(AppStrings.current.t('toast.backupSnapshotFailed'));
             return;
           }
         }
@@ -5183,12 +5243,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         if (!mounted) return;
         if (payload.cards.isEmpty) {
           _showMessage(
-            payload.errorMessage ?? 'Backup not found in selected file',
+            payload.errorMessage ?? AppStrings.current.t('toast.backupNotFoundInFile'),
           );
           return;
         }
         _applyRestoredBackup(payload);
-        _showMessage('Backup restored successfully!');
+        _showMessage(AppStrings.current.t('toast.backupRestored'));
       },
     );
   }
@@ -5394,13 +5454,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           );
           if (!mounted) return;
           if (path == null) {
-            _showMessage('Backup failed to create zip');
+            _showMessage(AppStrings.current.t('toast.backupCreateFailed'));
             return;
           }
-          _showMessage('Backup saved to $path');
+          _showMessage(
+            AppStrings.current.t('toast.backupSavedTo', {'path': path}),
+          );
         } catch (e) {
           debugPrint('[HomePage] AppDocs backup failed: $e');
-          _showMessage('Backup could not be saved');
+          _showMessage(AppStrings.current.t('toast.backupSaveFailed'));
         }
       },
     );
@@ -5411,13 +5473,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final docsDir = await getApplicationDocumentsDirectory();
       final zipFile = File('${docsDir.path}/aac_backup.zip');
       if (!await zipFile.exists()) {
-        _showMessage('No backup found in app folder');
+        _showMessage(AppStrings.current.t('toast.backupNoneInAppFolder'));
         return;
       }
       await _confirmAndApplyFullRestore(zipFile);
     } catch (e) {
       debugPrint('[HomePage] AppDocs restore failed: $e');
-      _showMessage('Backup file could not be restored');
+      _showMessage(AppStrings.current.t('toast.backupRestoreFailed'));
     }
   }
 
@@ -5426,7 +5488,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final docsDir = await getApplicationDocumentsDirectory();
       final zipFile = File('${docsDir.path}/aac_pre_restore_backup.zip');
       if (!await zipFile.exists()) {
-        _showMessage('No pre-restore safety snapshot found');
+        _showMessage(AppStrings.current.t('toast.safetySnapshotMissing'));
         return;
       }
       await _confirmAndApplyFullRestore(
@@ -5435,7 +5497,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       );
     } catch (e) {
       debugPrint('[HomePage] Safety snapshot restore failed: $e');
-      _showMessage('Safety snapshot could not be restored');
+      _showMessage(AppStrings.current.t('toast.safetySnapshotFailed'));
     }
   }
 
@@ -5593,7 +5655,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       onWillPop: () async {
         if (isPinned) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Screen is locked')),
+            SnackBar(content: Text(AppStrings.current.t('toast.screenLocked'))),
           );
           return false;
         }
@@ -5610,22 +5672,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             context: context,
             builder: (ctx) => AlertDialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-              title: const Text('Unsaved Changes'),
-              content: const Text(
-                'You have unsaved changes in Edit Mode. What would you like to do?',
-                style: TextStyle(fontSize: 14, height: 1.4),
+              title: Text(AppStrings.current.t('editMode.unsavedTitle')),
+              content: Text(
+                AppStrings.current.t('editMode.unsavedBody'),
+                style: const TextStyle(fontSize: 14, height: 1.4),
               ),
               actions: [
                 TextButton(
                   key: const ValueKey('back_unsaved_keep_editing_btn'),
                   onPressed: () => Navigator.pop(ctx, 'keep'),
-                  child: const Text('Keep Editing'),
+                  child: Text(AppStrings.current.t('editMode.keepEditingBtn')),
                 ),
                 TextButton(
                   key: const ValueKey('back_unsaved_discard_btn'),
                   style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
                   onPressed: () => Navigator.pop(ctx, 'discard'),
-                  child: const Text('Discard Changes'),
+                  child: Text(AppStrings.current.t('editMode.discardBtn')),
                 ),
                 FilledButton(
                   key: const ValueKey('back_unsaved_save_btn'),
@@ -5634,7 +5696,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     foregroundColor: Colors.white,
                   ),
                   onPressed: () => Navigator.pop(ctx, 'save'),
-                  child: const Text('Save & Exit'),
+                  child: Text(AppStrings.current.t('editMode.saveAndExitBtn')),
                 ),
               ],
             ),
@@ -5652,7 +5714,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             now.difference(_lastBackPress!) > const Duration(seconds: 2)) {
           _lastBackPress = now;
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Press back again to exit')),
+            SnackBar(content: Text(AppStrings.current.t('toast.pressBackExit'))),
           );
           return false;
         }
@@ -5682,6 +5744,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     menuButtonKey: _menuButtonKey,
                     onOrientation: _showOrientationDialog,
                     onOpenMenu: () {
+                      _hasUserInteractedSinceStartup = true;
                       TutorialService.instance.notifyMenuOpened();
                       if (_isDrawerExpanded != _openSettingsFullScreen) {
                         setState(() {
@@ -5755,7 +5818,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     primaryColorSwatch: customPrimary,
                     textColorSwatch: customText,
                     backgroundColorSwatch: customBackground,
-                    cardTextColorSwatch: Color(_cardTextColor),
+                    cardTextColorSwatch: _applyTextColorToCards
+                        ? Color(_cardTextColor)
+                        : _effectiveDefaultCardTextColor(),
                     cardLabelBgColorSwatch: Color(_cardLabelBgColor),
                     ttsBarColorSwatch: _isDarkMode
                         ? (_ttsBarColorDark != null
@@ -6083,61 +6148,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             top: 0,
                             bottom: 0,
                             width: 32,
-                            child: GestureDetector(
+                            child: Align(
                               key: const ValueKey('landscape_edge_reveal_zone'),
-                              behavior: HitTestBehavior.translucent,
-                              onHorizontalDragStart: (_) {
-                                _landscapeEdgeDragAccum = 0.0;
-                              },
-                              onHorizontalDragUpdate: (details) {
-                                _landscapeEdgeDragAccum += details.delta.dx;
-                                if (_landscapeEdgeDragAccum <= -16.0) {
-                                  _setLandscapeSidebarHidden(false);
-                                }
-                              },
-                              onHorizontalDragEnd: (details) {
-                                if ((details.primaryVelocity ?? 0.0) <=
-                                    -150.0) {
-                                  _setLandscapeSidebarHidden(false);
-                                }
-                              },
-                              child: Align(
-                                alignment: Alignment.centerRight,
-                                child: Semantics(
-                                  button: true,
-                                  label: switch (AppLocalization.appLanguage) {
-                                    'si' => 'සංචාලන තීරුව පෙන්වන්න',
-                                    'ta' => 'வழிசெலுத்தல் பட்டையைக் காட்டு',
-                                    _ => 'Show navigation bar',
-                                  },
-                                  child: InkWell(
-                                    key: const ValueKey(
-                                        'landscape_edge_reveal_handle'),
-                                    borderRadius: const BorderRadius.horizontal(
-                                      left: Radius.circular(14),
-                                    ),
-                                    onTap: () =>
-                                        _setLandscapeSidebarHidden(false),
-                                    child: Container(
-                                      width: 24,
-                                      height: 64,
-                                      alignment: Alignment.center,
-                                      decoration: BoxDecoration(
-                                        color: themePrimary.withValues(
-                                            alpha: 0.72),
-                                        borderRadius:
-                                            const BorderRadius.horizontal(
-                                          left: Radius.circular(14),
-                                        ),
-                                      ),
-                                      child: Icon(
-                                        Icons.chevron_left_rounded,
-                                        size: 20,
-                                        color: themeText,
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                              alignment: Alignment.centerRight,
+                              child: _HoldToShowSidebarHandle(
+                                handleKey: const ValueKey(
+                                    'landscape_edge_reveal_handle'),
+                                themePrimary: themePrimary,
+                                themeText: themeText,
+                                tooltip: AppStrings.current
+                                    .t('rail.holdToShowSidebar'),
+                                onReveal: () =>
+                                    _setLandscapeSidebarHidden(false),
                               ),
                             ),
                           ),
@@ -6267,7 +6289,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               ),
               const SizedBox(width: 8),
               Text(
-                'STEP 1: REORDER CARDS',
+                AppStrings.current.t('editMode.step1Reorder'),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -6304,7 +6326,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      'Drag to reorder',
+                      AppStrings.current.t('editMode.dragToReorder'),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -6403,7 +6425,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       vertical: 1,
                     ),
                     child: Text(
-                      'Home',
+                      AppStrings.current.t('common.home'),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -6482,11 +6504,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Widget _buildDragBreadcrumbHintSticker() {
-    final hintText = switch (currentLanguage) {
-      'si' => 'ඇදගෙන යන අතරතුර ෆෝල්ඩර මාරු කිරීමට මෙතැන තට්ටු කරන්න.',
-      'ta' => 'இழுக்கும்போது கோப்புறைகளை மாற்ற இங்கே தட்டவும்.',
-      _ => 'Tap here while dragging to change folders.',
-    };
+    final hintText = AppStrings.current.t('drag.breadcrumbHint');
 
     return ValueListenableBuilder<bool>(
       valueListenable: _isEditCardDraggingNotifier,
@@ -6659,7 +6677,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        'Drop card to move up',
+                        AppStrings.current.t('drag.dropToMoveUp'),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
@@ -7720,7 +7738,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
-                                '${card.subCards.length} ${card.subCards.length == 1 ? "sub-card" : "sub-cards"}',
+                                card.subCards.length == 1
+                                    ? AppStrings.current.t('folder.subCardsOne')
+                                    : AppStrings.current.t(
+                                        'folder.subCardsMany',
+                                        {'count': '${card.subCards.length}'},
+                                      ),
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontSize:
@@ -7741,17 +7764,25 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  color: Colors.white,
+                                  color: cardTextColor,
                                   fontSize:
                                       (isTablet ? 19 : 15) * _cardTextScale,
                                   fontWeight: FontWeight.bold,
-                                  shadows: const [
-                                    Shadow(
-                                      blurRadius: 4,
-                                      color: Colors.black,
-                                      offset: Offset(0, 1.5),
-                                    ),
-                                  ],
+                                  shadows: useLightShadow
+                                      ? const [
+                                          Shadow(
+                                            blurRadius: 4,
+                                            color: Colors.black,
+                                            offset: Offset(0, 1.5),
+                                          ),
+                                        ]
+                                      : const [
+                                          Shadow(
+                                            blurRadius: 3,
+                                            color: Colors.white54,
+                                            offset: Offset(0, 1),
+                                          ),
+                                        ],
                                 ),
                               ),
                               if (card.type == 'folder' ||
@@ -7897,7 +7928,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Text(
-                                    '${card.subCards.length} ${card.subCards.length == 1 ? "sub-card" : "sub-cards"}',
+                                    card.subCards.length == 1
+                                        ? AppStrings.current.t('folder.subCardsOne')
+                                        : AppStrings.current.t(
+                                            'folder.subCardsMany',
+                                            {'count': '${card.subCards.length}'},
+                                          ),
                                     style: TextStyle(
                                       color: Colors.white,
                                       fontSize:
@@ -8345,47 +8381,140 @@ class _DragAndDropCardItem extends StatefulWidget {
   State<_DragAndDropCardItem> createState() => _DragAndDropCardItemState();
 }
 
+@visibleForTesting
+Size computeDragFeedbackSize(
+  Size sourceSize,
+  Size viewportSize, {
+  bool disableAnimations = false,
+}) {
+  if (sourceSize.width <= 0 || sourceSize.height <= 0) {
+    return const Size(120, 120);
+  }
+  final maxW = (viewportSize.width * 0.70).clamp(1.0, double.infinity);
+  final maxH = (viewportSize.height * 0.55).clamp(1.0, double.infinity);
+  final desiredScale = disableAnimations ? 1.0 : 1.04;
+  final wRatio = maxW / sourceSize.width;
+  final hRatio = maxH / sourceSize.height;
+  final boundScale = wRatio < hRatio ? wRatio : hRatio;
+  final scale = desiredScale < boundScale ? desiredScale : boundScale;
+  return Size(sourceSize.width * scale, sourceSize.height * scale);
+}
+
 class _DragAndDropCardItemState extends State<_DragAndDropCardItem> {
+  final GlobalKey _cardFaceKey = GlobalKey();
+  final ValueNotifier<Size?> _sourceSizeNotifier = ValueNotifier<Size?>(null);
   CardDropHoverState _hoverState = CardDropHoverState.none;
   bool _isDragging = false;
 
+  @override
+  void initState() {
+    super.initState();
+    _scheduleSourceSizeMeasurement();
+  }
+
+  @override
+  void didUpdateWidget(covariant _DragAndDropCardItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_isDragging) {
+      _scheduleSourceSizeMeasurement();
+    }
+  }
+
+  @override
+  void dispose() {
+    _sourceSizeNotifier.dispose();
+    super.dispose();
+  }
+
+  void _scheduleSourceSizeMeasurement() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _measureSourceCardSize();
+    });
+  }
+
+  void _measureSourceCardSize() {
+    if (_isDragging) return;
+    final rb = _cardFaceKey.currentContext?.findRenderObject() as RenderBox?;
+    if (rb != null && rb.hasSize && rb.size.width > 0 && rb.size.height > 0) {
+      if (_sourceSizeNotifier.value != rb.size) {
+        _sourceSizeNotifier.value = rb.size;
+      }
+    }
+  }
+
+  Size _currentSourceSize() {
+    final liveRb = _cardFaceKey.currentContext?.findRenderObject() as RenderBox?;
+    if (liveRb != null &&
+        liveRb.hasSize &&
+        liveRb.size.width > 0 &&
+        liveRb.size.height > 0) {
+      return liveRb.size;
+    }
+    return _sourceSizeNotifier.value ??
+        Size.square(widget.isTablet ? 160.0 : 132.0);
+  }
+
   Widget _buildFeedback() {
-    return Material(
-      color: Colors.transparent,
-      child: Transform.rotate(
-        angle: -0.04, // subtle -2.3° tilt
-        child: SizedBox(
-          width: widget.isTablet ? 200 : 160,
-          height: widget.isTablet ? 200 : 160,
-          child: Container(
-            decoration: BoxDecoration(
-              color: widget.cardSurfaceColor,
-              borderRadius: BorderRadius.circular(widget.isTablet ? 20 : 16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.4),
-                  blurRadius: 20,
-                  spreadRadius: 2,
-                  offset: const Offset(0, 10),
+    return ValueListenableBuilder<Size?>(
+      valueListenable: _sourceSizeNotifier,
+      builder: (context, _, __) {
+        final disableAnim =
+            MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+        final viewport =
+            MediaQuery.maybeOf(context)?.size ?? const Size(400, 800);
+        final sourceSize = _currentSourceSize();
+        final feedbackSize = computeDragFeedbackSize(
+          sourceSize,
+          viewport,
+          disableAnimations: disableAnim,
+        );
+        final radius = (feedbackSize.shortestSide * 0.11).clamp(6.0, 20.0);
+        return Material(
+          color: Colors.transparent,
+          child: Transform.rotate(
+            angle: disableAnim ? 0.0 : -0.04, // subtle -2.3° tilt
+            child: SizedBox(
+              key: const ValueKey('drag_card_feedback_box'),
+              width: feedbackSize.width,
+              height: feedbackSize.height,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: widget.cardSurfaceColor,
+                  borderRadius: BorderRadius.circular(radius),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.4),
+                      blurRadius: 20,
+                      spreadRadius: 2,
+                      offset: const Offset(0, 10),
+                    ),
+                    BoxShadow(
+                      color: const Color(0xFF00E5FF).withOpacity(0.35),
+                      blurRadius: 12,
+                      spreadRadius: 1,
+                    ),
+                  ],
+                  border: Border.all(
+                    color: const Color(0xFF00E5FF),
+                    width: 2,
+                  ),
                 ),
-                BoxShadow(
-                  color: const Color(0xFF00E5FF).withOpacity(0.35),
-                  blurRadius: 12,
-                  spreadRadius: 1,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular((radius - 1).clamp(4.0, 20.0)),
+                  child: FittedBox(
+                    fit: BoxFit.contain,
+                    child: SizedBox(
+                      width: sourceSize.width,
+                      height: sourceSize.height,
+                      child: widget.contentOnly,
+                    ),
+                  ),
                 ),
-              ],
-              border: Border.all(
-                color: const Color(0xFF00E5FF),
-                width: 2,
               ),
             ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(widget.isTablet ? 19 : 15),
-              child: widget.contentOnly,
-            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -8451,7 +8580,7 @@ class _DragAndDropCardItemState extends State<_DragAndDropCardItem> {
                       ),
                     ),
                     child: Tooltip(
-                      message: 'Drag to reorder',
+                      message: AppStrings.current.t('editMode.dragToReorder'),
                       child: Center(
                         child: Icon(
                           Icons.drag_indicator_rounded,
@@ -8650,12 +8779,18 @@ class _DragAndDropCardItemState extends State<_DragAndDropCardItem> {
                   opacity: 0.35,
                   child: widget.child,
                 ),
-                child: Opacity(
-                  opacity: _isDragging ? 0.35 : 1.0,
-                  child: widget.child,
+                child: KeyedSubtree(
+                  key: _cardFaceKey,
+                  child: Opacity(
+                    opacity: _isDragging ? 0.35 : 1.0,
+                    child: widget.child,
+                  ),
                 ),
               )
-            : widget.child;
+            : KeyedSubtree(
+                key: _cardFaceKey,
+                child: widget.child,
+              );
 
         final actionTray = _buildActionTray();
 
@@ -8669,17 +8804,20 @@ class _DragAndDropCardItemState extends State<_DragAndDropCardItem> {
           ],
         );
 
-        return Stack(
-          clipBehavior: Clip.none,
-          children: [
-            tile,
-            if (isHovered && _hoverState == CardDropHoverState.moveInside)
-              _buildMoveInsideOverlay(),
-            if (isHovered && _hoverState == CardDropHoverState.reorderBefore)
-              _buildInsertionLine(isBefore: true),
-            if (isHovered && _hoverState == CardDropHoverState.reorderAfter)
-              _buildInsertionLine(isBefore: false),
-          ],
+        return Listener(
+          onPointerDown: (_) => _measureSourceCardSize(),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              tile,
+              if (isHovered && _hoverState == CardDropHoverState.moveInside)
+                _buildMoveInsideOverlay(),
+              if (isHovered && _hoverState == CardDropHoverState.reorderBefore)
+                _buildInsertionLine(isBefore: true),
+              if (isHovered && _hoverState == CardDropHoverState.reorderAfter)
+                _buildInsertionLine(isBefore: false),
+            ],
+          ),
         );
       },
     );
@@ -8734,7 +8872,7 @@ class _DragAndDropCardItemState extends State<_DragAndDropCardItem> {
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
-                  'Move inside $targetLabel',
+                  AppStrings.current.t('drag.moveInside', {'folder': targetLabel}),
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
@@ -8819,10 +8957,13 @@ class NestingConfirmationDialog extends StatelessWidget {
     final draggedLabel = draggedCard.getLabel(currentLanguage);
     final targetLabel = targetCard.getLabel(currentLanguage);
 
+    final s = AppStrings.current;
     return ResponsiveScrollDialog(
       title: StyledDialogHeader(
         icon: Icons.create_new_folder_rounded,
-        title: isTargetFolder ? 'Add as Sub-Card?' : 'Convert to Folder & Add?',
+        title: isTargetFolder
+            ? s.t('nesting.addTitle')
+            : s.t('nesting.convertTitle'),
         accentColor: const Color(0xFF0284C7),
       ),
       content: Column(
@@ -8856,8 +8997,14 @@ class NestingConfirmationDialog extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             isTargetFolder
-                ? 'Add "$draggedLabel" as a sub-card inside "$targetLabel"?'
-                : '"$targetLabel" is currently a Word Card. Adding "$draggedLabel" inside it will convert it into a Folder Card.\n\nDo you want to continue?',
+                ? s.t('nesting.addBody', {
+                    'source': draggedLabel,
+                    'target': targetLabel,
+                  })
+                : s.t('nesting.convertBody', {
+                    'source': draggedLabel,
+                    'target': targetLabel,
+                  }),
             style: const TextStyle(fontSize: 14, height: 1.45),
           ),
         ],
@@ -8866,7 +9013,7 @@ class NestingConfirmationDialog extends StatelessWidget {
         TextButton(
           key: const ValueKey('nesting_dialog_cancel_btn'),
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
+          child: Text(s.t('common.cancel')),
         ),
         FilledButton(
           key: const ValueKey('nesting_dialog_confirm_btn'),
@@ -8877,7 +9024,9 @@ class NestingConfirmationDialog extends StatelessWidget {
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
           onPressed: () => Navigator.pop(context, true),
-          child: Text(isTargetFolder ? 'Add as Sub-Card' : 'Convert & Add'),
+          child: Text(
+            isTargetFolder ? s.t('nesting.addBtn') : s.t('nesting.convertBtn'),
+          ),
         ),
       ],
     );
@@ -8994,5 +9143,135 @@ double? computeGentleGridRowSnapOffset({
     return null;
   }
   return target;
+}
+
+class _HoldToShowSidebarHandle extends StatefulWidget {
+  final Key handleKey;
+  final Color themePrimary;
+  final Color themeText;
+  final String tooltip;
+  final VoidCallback onReveal;
+
+  const _HoldToShowSidebarHandle({
+    required this.handleKey,
+    required this.themePrimary,
+    required this.themeText,
+    required this.tooltip,
+    required this.onReveal,
+  });
+
+  @override
+  State<_HoldToShowSidebarHandle> createState() =>
+      _HoldToShowSidebarHandleState();
+}
+
+class _HoldToShowSidebarHandleState extends State<_HoldToShowSidebarHandle>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _holdController;
+  bool _triggered = false;
+  Offset? _downPosition;
+
+  @override
+  void initState() {
+    super.initState();
+    _holdController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 700),
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed && !_triggered) {
+          _triggered = true;
+          HapticFeedback.mediumImpact();
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) widget.onReveal();
+          });
+        }
+      });
+  }
+
+  @override
+  void dispose() {
+    _holdController.dispose();
+    super.dispose();
+  }
+
+  void _startHold(PointerDownEvent event) {
+    _triggered = false;
+    _downPosition = event.position;
+    _holdController.forward(from: 0.0);
+  }
+
+  void _cancelHold() {
+    _downPosition = null;
+    if (!mounted || _triggered) return;
+    if (_holdController.isAnimating || _holdController.value > 0.0) {
+      _holdController.reset();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final disableAnim = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    return Semantics(
+      button: true,
+      label: widget.tooltip,
+      onLongPress: widget.onReveal,
+      child: Tooltip(
+        message: widget.tooltip,
+        child: Listener(
+          key: widget.handleKey,
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: _startHold,
+          onPointerMove: (event) {
+            final start = _downPosition;
+            if (start != null && (event.position - start).distance > 18.0) {
+              _cancelHold();
+            }
+          },
+          onPointerUp: (_) => _cancelHold(),
+          onPointerCancel: (_) => _cancelHold(),
+          child: AnimatedBuilder(
+            animation: _holdController,
+            builder: (context, child) {
+              final progress = disableAnim
+                  ? (_holdController.isAnimating ? 1.0 : 0.0)
+                  : _holdController.value;
+              return Container(
+                width: 24,
+                height: 64,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: widget.themePrimary.withValues(alpha: 0.72),
+                  borderRadius: const BorderRadius.horizontal(
+                    left: Radius.circular(14),
+                  ),
+                ),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    if (progress > 0.0)
+                      Align(
+                        alignment: Alignment.bottomCenter,
+                        child: FractionallySizedBox(
+                          heightFactor: progress,
+                          widthFactor: 1.0,
+                          child: Container(
+                            color: widget.themeText.withValues(alpha: 0.24),
+                          ),
+                        ),
+                      ),
+                    Icon(
+                      Icons.chevron_left_rounded,
+                      size: 20,
+                      color: widget.themeText,
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
 }
 

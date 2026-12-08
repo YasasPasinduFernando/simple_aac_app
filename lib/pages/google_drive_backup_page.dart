@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../services/app_localization_service.dart';
 import '../services/backup_service.dart';
 import '../services/caregiver_lock_service.dart';
 import '../services/google_drive_backup_service.dart';
@@ -297,7 +298,10 @@ class _GoogleDriveBackupPageState extends State<GoogleDriveBackupPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Backup uploaded & verified (${_formatBytes(meta.sizeBytes)}).',
+            AppStrings.current.t(
+              'toast.driveBackupUploaded',
+              {'size': _formatBytes(meta.sizeBytes)},
+            ),
           ),
         ),
       );

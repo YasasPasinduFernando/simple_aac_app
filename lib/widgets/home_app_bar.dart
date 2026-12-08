@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../services/app_localization_service.dart';
+
 class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final bool showBack;
@@ -105,8 +107,8 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
                       icon: isPinned ? Icons.push_pin : Icons.push_pin_outlined,
                       color: fgColor,
                       tooltip: isPinned
-                          ? 'Press and hold to unpin board'
-                          : 'Pin board',
+                          ? AppStrings.current.t('appBar.unpinTooltip')
+                          : AppStrings.current.t('appBar.pinTooltip'),
                       onPressed: isPinned ? onPinTapWhenPinned : onTogglePin,
                       onLongPress: isPinned ? onUnpinLongPress : null,
                     ),
@@ -114,7 +116,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
                     _AppBarIconButton(
                       icon: Icons.arrow_back_rounded,
                       color: fgColor,
-                      tooltip: 'Back',
+                      tooltip: AppStrings.current.t('common.back'),
                       onPressed: onBack,
                     ),
                 ],
@@ -161,8 +163,8 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
                   icon: Icons.screen_rotation_rounded,
                   color: isPinned ? fgColor.withValues(alpha: 0.38) : fgColor,
                   tooltip: isPinned
-                      ? 'Screen Orientation (Locked)'
-                      : 'Screen Orientation',
+                      ? AppStrings.current.t('appBar.orientationLocked')
+                      : AppStrings.current.t('orientation.title'),
                   onPressed: isPinned ? onPinTapWhenPinned : onOrientation,
                 ),
               if (showMenu)
@@ -172,7 +174,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
                     key: menuButtonKey,
                     icon: Icons.menu_rounded,
                     color: fgColor,
-                    tooltip: 'Menu',
+                    tooltip: AppStrings.current.t('rail.menu'),
                     onPressed: onOpenMenu,
                   ),
                 ),

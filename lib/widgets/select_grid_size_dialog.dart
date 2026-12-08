@@ -34,23 +34,17 @@ class SelectGridSizeDialog extends StatefulWidget {
 
 class _SelectGridSizeDialogState extends State<SelectGridSizeDialog> {
   late int _tempColumns;
-  late TextEditingController _textController;
-  late FocusNode _focusNode;
   late final ScrollController _scrollController;
 
   @override
   void initState() {
     super.initState();
     _tempColumns = widget.currentColumns.clamp(1, 30);
-    _textController = TextEditingController(text: _tempColumns.toString());
-    _focusNode = FocusNode();
     _scrollController = ScrollController();
   }
 
   @override
   void dispose() {
-    _textController.dispose();
-    _focusNode.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -59,56 +53,138 @@ class _SelectGridSizeDialogState extends State<SelectGridSizeDialog> {
     final clamped = value.clamp(1, 30);
     setState(() {
       _tempColumns = clamped;
-      _textController.text = clamped.toString();
     });
   }
 
   Future<void> _handleApply() async {
     // If selected > 10 columns and it's a change from currentColumns, show safeguard warning
     if (_tempColumns > 10 && _tempColumns != widget.currentColumns) {
+      final s = AppStrings.current;
       final confirmed = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Row(
-            children: [
-              Icon(
-                Icons.warning_amber_rounded,
-                color: Colors.amber.shade700,
-                size: 28,
-              ),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Text(
-                  'High Grid Density',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+        builder: (ctx) {
+          final isDark = Theme.of(ctx).brightness == Brightness.dark;
+          return Dialog(
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.amber.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            Icons.warning_amber_rounded,
+                            color: Colors.amber.shade700,
+                            size: 24,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            s.t('grid.highDensity.title'),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 17,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      s.t('grid.highDensity.selected',
+                          {'count': '$_tempColumns'}),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF1E293B)
+                            : const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '• ${s.t('grid.highDensity.smaller')}',
+                            style: const TextStyle(fontSize: 13, height: 1.35),
+                          ),
+                          Text(
+                            '• ${s.t('grid.highDensity.scroll')}',
+                            style: const TextStyle(fontSize: 13, height: 1.35),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '${s.t('grid.highDensity.recPhone')} • ${s.t('grid.highDensity.recTablet')}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? Colors.white70
+                                  : const Color(0xFF475569),
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        OutlinedButton(
+                          key: const ValueKey('grid_warning_back'),
+                          onPressed: () => Navigator.of(ctx).pop(false),
+                          child: Text(s.t('grid.highDensity.goBack')),
+                        ),
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: FilledButton(
+                            key: const ValueKey('grid_warning_confirm'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF0284C7),
+                            ),
+                            onPressed: () => Navigator.of(ctx).pop(true),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                s.t('grid.highDensity.useColumns',
+                                    {'count': '$_tempColumns'}),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-          content: Text(
-            "You've selected $_tempColumns columns.\n\n"
-            "Using many columns may make cards smaller or require horizontal scrolling, especially on phones.\n\n"
-            "For easier communication, we recommend 2–5 columns on phones and up to 15 on larger tablets.\n\n"
-            "Would you like to continue?",
-            style: const TextStyle(fontSize: 14, height: 1.45),
-          ),
-          actions: [
-            OutlinedButton(
-              key: const ValueKey('grid_warning_back'),
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Go Back'),
             ),
-            FilledButton(
-              key: const ValueKey('grid_warning_confirm'),
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF0284C7),
-              ),
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text('Use $_tempColumns Columns'),
-            ),
-          ],
-        ),
+          );
+        },
       );
 
       if (confirmed != true) {
@@ -283,43 +359,33 @@ class _SelectGridSizeDialogState extends State<SelectGridSizeDialog> {
                             padding: const EdgeInsets.symmetric(horizontal: 8),
                             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                             splashRadius: 18,
-                            tooltip: 'Decrease columns',
+                            tooltip: AppStrings.current.t('grid.decreaseTooltip'),
                           ),
                           Container(
                             width: 1,
                             height: 24,
                             color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
                           ),
-                          SizedBox(
-                            width: 44,
-                            child: TextField(
-                              key: const ValueKey('grid_columns_input'),
-                              controller: _textController,
-                              focusNode: _focusNode,
-                              keyboardType: TextInputType.number,
-                              textAlign: TextAlign.center,
-                              maxLength: 2,
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: isDark ? Colors.white : const Color(0xFF1E293B),
+                          Semantics(
+                            label: AppStrings.current.t('grid.columnsPerRow'),
+                            value: '$_tempColumns',
+                            child: SizedBox(
+                              width: 44,
+                              height: 36,
+                              child: Center(
+                                child: Text(
+                                  '$_tempColumns',
+                                  key: const ValueKey('grid_columns_input'),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF1E293B),
+                                  ),
+                                ),
                               ),
-                              decoration: const InputDecoration(
-                                border: InputBorder.none,
-                                isDense: true,
-                                counterText: '',
-                                contentPadding: EdgeInsets.zero,
-                              ),
-                              onChanged: (val) {
-                                final n = int.tryParse(val);
-                                if (n != null && n >= 1 && n <= 30) {
-                                  setState(() => _tempColumns = n);
-                                }
-                              },
-                              onSubmitted: (val) {
-                                final n = int.tryParse(val) ?? _tempColumns;
-                                _updateColumns(n.clamp(1, 30));
-                              },
                             ),
                           ),
                           Container(
@@ -336,7 +402,7 @@ class _SelectGridSizeDialogState extends State<SelectGridSizeDialog> {
                             padding: const EdgeInsets.symmetric(horizontal: 8),
                             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                             splashRadius: 18,
-                            tooltip: 'Increase columns',
+                            tooltip: AppStrings.current.t('grid.increaseTooltip'),
                           ),
                         ],
                       ),
@@ -410,7 +476,6 @@ class _SelectGridSizeDialogState extends State<SelectGridSizeDialog> {
                           if (_tempColumns <= 5) {
                             _updateColumns(12);
                           }
-                          _focusNode.requestFocus();
                         },
                         isDark: isDark,
                         primaryColor: primaryBlue,

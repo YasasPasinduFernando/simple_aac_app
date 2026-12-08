@@ -8,8 +8,8 @@ class AppVersion {
   AppVersion._();
 
   static const MethodChannel _channel = MethodChannel('aac_orientation');
-  static const String _fallbackVersionName = '2.0.1';
-  static const int _fallbackVersionCode = 20;
+  static const String _fallbackVersionName = '2.1.0';
+  static const int _fallbackVersionCode = 21;
 
   static String _versionName = _fallbackVersionName;
   static int _versionCode = _fallbackVersionCode;

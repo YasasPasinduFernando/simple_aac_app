@@ -152,6 +152,174 @@ class CaregiverLockStrings {
         'තිර අගුලක් නොමැති නම්, උපාංග අගුලක් සැකසිය හැකි ඕනෑම අයෙකුට යෙදුම් PIN යළි සැකසිය හැක.',
         'திரை பூட்டு இல்லையெனில், சாதன பூட்டை அமைத்து சரிபார்க்கக்கூடிய எவரும் செயலி PIN ஐ மீட்டமைலாம்.',
       );
+
+  String tooManyAttempts(int secs) => _pick(
+        'Too many incorrect PIN attempts. Try again in ${secs}s.',
+        'වැරදි PIN වාර ගණන වැඩියි. තත්පර $secsකින් නැවත උත්සාහ කරන්න.',
+        'தவறான PIN முயற்சிகள் அதிகம். $secs வினாடியில் மீண்டும் முயற்சிக்கவும்.',
+      );
+
+  String get incorrectPin => _pick(
+        'Incorrect PIN. Try again.',
+        'PIN එක වැරදියි. නැවත උත්සාහ කරන්න.',
+        'தவறான PIN. மீண்டும் முயற்சிக்கவும்.',
+      );
+
+  String get pinsDoNotMatch => _pick(
+        'PINs do not match. Try again.',
+        'PIN දෙක සමාන නැහැ. නැවත උත්සාහ කරන්න.',
+        'PIN-கள் பொருந்தவில்லை. மீண்டும் முயற்சிக்கவும்.',
+      );
+
+  String get createPinTitle => _pick(
+        'Create Caregiver PIN',
+        'Caregiver PIN එකක් හදන්න',
+        'Caregiver PIN உருவாக்கவும்',
+      );
+
+  String get createPinSubtitle => _pick(
+        'Choose a 4-digit PIN for Simple AAC.',
+        'Simple AAC සඳහා ඉලක්කම් 4ක PIN එකක් තෝරන්න.',
+        'Simple AAC-க்கு 4-இலக்க PIN-ஐத் தேர்வு செய்யவும்.',
+      );
+
+  String get confirmPinTitle => _pick(
+        'Confirm Caregiver PIN',
+        'Caregiver PIN තහවුරු කරන්න',
+        'Caregiver PIN-ஐ உறுதிப்படுத்தவும்',
+      );
+
+  String get confirmPinSubtitle => _pick(
+        'Re-enter your 4-digit PIN to confirm.',
+        'තහවුරු කිරීමට ඉලක්කම් 4ක PIN එක නැවත ඇතුළත් කරන්න.',
+        'உறுதிப்படுத்த 4-இலக்க PIN-ஐ மீண்டும் உள்ளிடவும்.',
+      );
+
+  String get savePin => _pick('Save PIN', 'PIN Save කරන්න', 'PIN-ஐ Save செய்');
+
+  String get disableLockTitle => _pick(
+        'Disable Caregiver Lock',
+        'Caregiver Lock Off කරන්න',
+        'Caregiver Lock-ஐ Off செய்',
+      );
+
+  String get disableLockReasonScreenLock => _pick(
+        'Confirm phone lock to disable caregiver protection',
+        'Caregiver ආරක්ෂාව Off කිරීමට Phone Lock තහවුරු කරන්න',
+        'Caregiver பாதுகாப்பை Off செய்ய Phone Lock-ஐ உறுதிப்படுத்தவும்',
+      );
+
+  String get enableLockReasonScreenLock => _pick(
+        'Confirm phone lock to enable caregiver protection',
+        'Caregiver ආරක්ෂාව On කිරීමට Phone Lock තහවුරු කරන්න',
+        'Caregiver பாதுகாப்பை On செய்ய Phone Lock-ஐ உறுதிப்படுத்தவும்',
+      );
+
+  String get confirmScreenLockTitle => _pick(
+        'Confirm Screen Lock',
+        'Screen Lock තහවුරු කරන්න',
+        'Screen Lock-ஐ உறுதிப்படுத்தவும்',
+      );
+
+  String get confirmScreenLockReason => _pick(
+        'Confirm your phone lock to use it for Caregiver Lock',
+        'Caregiver Lock සඳහා භාවිතා කිරීමට Phone Lock තහවුරු කරන්න',
+        'Caregiver Lock-க்குப் பயன்படுத்த Phone Lock-ஐ உறுதிப்படுத்தவும்',
+      );
+
+  String get resetPinNoLockTitle => _pick(
+        'Set up a screen lock to reset your caregiver PIN',
+        'Caregiver PIN Reset කිරීමට Screen Lock එකක් සකසන්න',
+        'Caregiver PIN-ஐ Reset செய்ய Screen Lock அமைக்கவும்',
+      );
+
+  String get resetPinNoLockBody => _pick(
+        'Create a PIN, pattern, or password in Android settings, then return to verify and reset your Simple AAC PIN.',
+        'Android Settings වල PIN, Pattern හෝ Password එකක් සකසා, නැවත පැමිණ Simple AAC PIN එක Reset කරන්න.',
+        'Android Settings-ல் PIN, Pattern அல்லது Password அமைத்து, திரும்பி வந்து Simple AAC PIN-ஐ Reset செய்யவும்.',
+      );
+
+  String get resetPinNativeTitle => _pick(
+        'Reset Caregiver PIN',
+        'Caregiver PIN Reset කරන්න',
+        'Caregiver PIN-ஐ Reset செய்',
+      );
+
+  String get resetPinNativeReason => _pick(
+        'Confirm your device screen lock to reset your Simple AAC PIN',
+        'Simple AAC PIN Reset කිරීමට Phone Screen Lock තහවුරු කරන්න',
+        'Simple AAC PIN-ஐ Reset செய்ய Phone Screen Lock-ஐ உறுதிப்படுத்தவும்',
+      );
+
+  String get customPinLabel => 'Custom PIN';
+
+  String get legacyAppPinLabel =>
+      _pick('Legacy app PIN', 'පැරණි App PIN', 'பழைய App PIN');
+
+  String get notSetUpYetLabel =>
+      _pick('Not set up yet', 'තවම සකසා නැත', 'இன்னும் அமைக்கப்படவில்லை');
+
+  String get currentMethodLabel =>
+      _pick('Current method:', 'දැනට ඇති ක්‍රමය:', 'தற்போதைய முறை:');
+
+  String get changePinTitle => _pick(
+        'Change caregiver PIN',
+        'Caregiver PIN වෙනස් කරන්න',
+        'Caregiver PIN-ஐ மாற்று',
+      );
+
+  String get changePinSubtitle => _pick(
+        'Confirm your current PIN, then choose a new one.',
+        'දැනට ඇති PIN එක තහවුරු කර, අලුත් PIN එකක් තෝරන්න.',
+        'தற்போதைய PIN-ஐ உறுதிப்படுத்தி, புதிய PIN-ஐத் தேர்வு செய்யவும்.',
+      );
+
+  String get forgotOrResetPinTitle => _pick(
+        'Forgot PIN? / Reset PIN',
+        'PIN අමතකද? / Reset කරන්න',
+        'PIN மறந்ததா? / Reset செய்',
+      );
+
+  String get forgotOrResetPinSubtitle => _pick(
+        'Confirm your phone screen lock to reset your app PIN.',
+        'App PIN එක Reset කිරීමට Phone Screen Lock තහවුරු කරන්න.',
+        'App PIN-ஐ Reset செய்ய Phone Screen Lock-ஐ உறுதிப்படுத்தவும்.',
+      );
+
+  String get offScreenLockSaved => _pick(
+        'Off · Screen lock saved',
+        'Off · Screen Lock Save කර ඇත',
+        'Off · Screen Lock சேமிக்கப்பட்டது',
+      );
+
+  String get offCustomPinSaved => _pick(
+        'Off · Custom PIN saved',
+        'Off · Custom PIN Save කර ඇත',
+        'Off · Custom PIN சேமிக்கப்பட்டது',
+      );
+
+  String get offTapToSetUp => _pick(
+        'Off · Tap to set up',
+        'Off · සැකසීමට ඔබන්න',
+        'Off · அமைக்கத் தட்டவும்',
+      );
+
+  String get onSetupRequired => _pick(
+        'On · Setup required',
+        'On · සැකසීම අවශ්‍යයි',
+        'On · அமைப்பு தேவை',
+      );
+
+  String pinEntrySemantics(int entered, int total) => _pick(
+        'PIN entry, $entered of $total digits entered',
+        'PIN ඇතුළත් කිරීම, ඉලක්කම් $totalන් $enteredක් ඇතුළත් කර ඇත',
+        'PIN உள்ளீடு, $total-ல் $entered இலக்கங்கள் உள்ளிடப்பட்டுள்ளன',
+      );
+
+  String get backspaceSemantics => _pick('Backspace', 'ආපසු මකන්න', 'பின்செல்');
+
+  String digitSemantics(String digit) =>
+      _pick('Digit $digit', 'අංකය $digit', 'இலக்கம் $digit');
 }
 
 class CaregiverPinKeypadDialog extends StatefulWidget {
@@ -313,7 +481,7 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog>
       return;
     }
     final secs = (remaining.inMilliseconds / 1000).ceil().clamp(1, 30);
-    final msg = 'Too many incorrect PIN attempts. Try again in ${secs}s.';
+    final msg = CaregiverLockStrings(widget.language).tooManyAttempts(secs);
     if (notify && mounted) {
       setState(() {
         _error = msg;
@@ -462,8 +630,7 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog>
         ],
         SizedBox(height: isLandscapeSplit ? 12 : 14),
         Semantics(
-          label:
-              'PIN entry, ${_entered.length} of ${widget.pinLength} digits entered',
+          label: s.pinEntrySemantics(_entered.length, widget.pinLength),
           excludeSemantics: true,
           child: AnimatedBuilder(
             animation: _shakeController,
@@ -619,6 +786,7 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog>
         constraints: const BoxConstraints(maxWidth: 300),
         child: _NumericKeypad(
           clearLabel: s.clear,
+          language: widget.language,
           enabled: !_submitting && !_isCooldownActive && !_isAutoDismissing,
           compact: isVeryTight,
           onDigit: _tapDigit,
@@ -690,6 +858,7 @@ class _CaregiverPinKeypadDialogState extends State<CaregiverPinKeypadDialog>
 
 class _NumericKeypad extends StatelessWidget {
   final String clearLabel;
+  final String language;
   final bool enabled;
   final bool compact;
   final ValueChanged<String> onDigit;
@@ -698,6 +867,7 @@ class _NumericKeypad extends StatelessWidget {
 
   const _NumericKeypad({
     required this.clearLabel,
+    required this.language,
     required this.enabled,
     this.compact = false,
     required this.onDigit,
@@ -785,7 +955,7 @@ class _NumericKeypad extends StatelessWidget {
     if (cell == 'BACK') {
       return Semantics(
         button: true,
-        label: 'Backspace',
+        label: CaregiverLockStrings(language).backspaceSemantics,
         child: FilledButton.tonal(
           key: const ValueKey('caregiver_key_backspace'),
           style: FilledButton.styleFrom(
@@ -807,7 +977,7 @@ class _NumericKeypad extends StatelessWidget {
     }
     return Semantics(
       button: true,
-      label: 'Digit $cell',
+      label: CaregiverLockStrings(language).digitSemantics(cell),
       child: FilledButton.tonal(
         key: ValueKey('caregiver_key_$cell'),
         style: FilledButton.styleFrom(
@@ -1177,7 +1347,7 @@ class CaregiverManagementDialog extends StatelessWidget {
                   child: Row(
                     children: [
                       Text(
-                        'Current method:',
+                        s.currentMethodLabel,
                         style: TextStyle(
                           fontSize: 13,
                           color: cs.onSurfaceVariant,
@@ -1207,7 +1377,7 @@ class CaregiverManagementDialog extends StatelessWidget {
                   key: const ValueKey('caregiver_manage_custom_pin_btn'),
                   icon: Icons.dialpad_rounded,
                   title: isCustomPinMode
-                      ? 'Custom PIN'
+                      ? s.customPinLabel
                       : (isScreenLockMode
                           ? s.switchToCustomPin
                           : s.createCustomPin),
@@ -1240,8 +1410,8 @@ class CaregiverManagementDialog extends StatelessWidget {
                   _ChoiceCard(
                     key: const ValueKey('caregiver_manage_change_pin_btn'),
                     icon: Icons.edit_outlined,
-                    title: 'Change caregiver PIN',
-                    subtitle: 'Confirm your current PIN, then choose a new one.',
+                    title: s.changePinTitle,
+                    subtitle: s.changePinSubtitle,
                     onTap: () => Navigator.of(context)
                         .pop(CaregiverManageAction.changePin),
                   ),
@@ -1249,9 +1419,8 @@ class CaregiverManagementDialog extends StatelessWidget {
                   _ChoiceCard(
                     key: const ValueKey('caregiver_manage_forgot_pin_btn'),
                     icon: Icons.lock_reset_rounded,
-                    title: 'Forgot PIN? / Reset PIN',
-                    subtitle:
-                        'Confirm your phone screen lock to reset your app PIN.',
+                    title: s.forgotOrResetPinTitle,
+                    subtitle: s.forgotOrResetPinSubtitle,
                     onTap: () => Navigator.of(context)
                         .pop(CaregiverManageAction.forgotPin),
                   ),

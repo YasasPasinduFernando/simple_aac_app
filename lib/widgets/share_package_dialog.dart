@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../models/aac_card_model.dart';
+import '../services/app_localization_service.dart';
 import '../services/backup_service.dart';
 import '../services/card_package_service.dart';
 import '../services/nearby_sharing_service.dart';
@@ -155,8 +156,9 @@ class _SharePackageDialogState extends State<SharePackageDialog> {
       await BackupService.shareZipFile(
         res.packageFile.path,
         mimeType: 'application/zip',
-        chooserTitle:
-            'Share ${widget.card.isFolder ? "Folder" : "Card"} Package',
+        chooserTitle: widget.card.isFolder
+            ? AppStrings.current.t('sharePkg.shareFolder')
+            : AppStrings.current.t('sharePkg.shareCard'),
       );
       if (mounted) {
         Navigator.of(context).pop();
@@ -164,8 +166,8 @@ class _SharePackageDialogState extends State<SharePackageDialog> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('No compatible sharing app was found on this device.'),
+          SnackBar(
+            content: Text(AppStrings.current.t('sharePkg.noShareApp')),
           ),
         );
       }
@@ -193,12 +195,16 @@ class _SharePackageDialogState extends State<SharePackageDialog> {
       if (!mounted) return;
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Saved package to $savedPath')),
+        SnackBar(
+          content: Text(
+            AppStrings.current.t('sharePkg.savedTo', {'path': savedPath}),
+          ),
+        ),
       );
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not save package file.')),
+          SnackBar(content: Text(AppStrings.current.t('sharePkg.saveFailed'))),
         );
       }
     } finally {
@@ -215,8 +221,11 @@ class _SharePackageDialogState extends State<SharePackageDialog> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final s = AppStrings.current;
     final displayTitle = widget.card.getLabel(widget.language);
-    final kindLabel = widget.card.isFolder ? 'Share Folder' : 'Share Card';
+    final kindLabel = widget.card.isFolder
+        ? s.t('sharePkg.shareFolder')
+        : s.t('sharePkg.shareCard');
 
     return AlertDialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
@@ -229,14 +238,14 @@ class _SharePackageDialogState extends State<SharePackageDialog> {
         constraints: const BoxConstraints(maxWidth: 400),
         child: SingleChildScrollView(
           child: _isPreparing
-              ? const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      CircularProgressIndicator(),
-                      SizedBox(height: 12),
-                      Text('Preparing portable package...'),
+                      const CircularProgressIndicator(),
+                      const SizedBox(height: 12),
+                      Text(s.t('sharePkg.preparing')),
                     ],
                   ),
                 )
@@ -260,8 +269,8 @@ class _SharePackageDialogState extends State<SharePackageDialog> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '${_exportResult!.totalCardCount} ${_exportResult!.totalCardCount == 1 ? "card" : "cards"}'
-                                '${_exportResult!.totalFolderCount > 0 ? " • ${_exportResult!.totalFolderCount} ${_exportResult!.totalFolderCount == 1 ? "folder" : "folders"}" : ""}',
+                                '${_exportResult!.totalCardCount == 1 ? s.t('sharePkg.cardsOne') : s.t('sharePkg.cardsMany', {'count': '${_exportResult!.totalCardCount}'})}'
+                                '${_exportResult!.totalFolderCount > 0 ? " • ${_exportResult!.totalFolderCount == 1 ? s.t('sharePkg.foldersOne') : s.t('sharePkg.foldersMany', {'count': '${_exportResult!.totalFolderCount}'})}" : ""}',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                   fontSize: 14,
@@ -269,7 +278,11 @@ class _SharePackageDialogState extends State<SharePackageDialog> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                '$_photoCount photos • $_gifCount GIFs • $_voiceCount recordings',
+                                s.t('sharePkg.mediaSummary', {
+                                  'photos': '$_photoCount',
+                                  'gifs': '$_gifCount',
+                                  'voices': '$_voiceCount',
+                                }),
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: colorScheme.onSurfaceVariant,
@@ -277,7 +290,9 @@ class _SharePackageDialogState extends State<SharePackageDialog> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                'Package size: ${_formatBytes(_exportResult!.sizeBytes)}',
+                                s.t('sharePkg.packageSize', {
+                                  'size': _formatBytes(_exportResult!.sizeBytes),
+                                }),
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: colorScheme.onSurfaceVariant,
@@ -308,7 +323,7 @@ class _SharePackageDialogState extends State<SharePackageDialog> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  'This package may include personal photos and recorded voices. Share only with the intended caregiver or therapist.',
+                                  s.t('sharePkg.privacyWarning'),
                                   style: TextStyle(
                                     fontSize: 12.5,
                                     color: colorScheme.onTertiaryContainer,
@@ -323,9 +338,8 @@ class _SharePackageDialogState extends State<SharePackageDialog> {
                           DialogOptionTile(
                             key: const ValueKey('share_pkg_nearby_btn'),
                             icon: Icons.wifi_tethering_rounded,
-                            title: 'Share Nearby',
-                            subtitle:
-                                'Send directly to another Simple AAC device',
+                            title: s.t('sharePkg.shareNearby'),
+                            subtitle: s.t('sharePkg.shareNearbySub'),
                             onTap: _isActionBusy
                                 ? () {}
                                 : () {
@@ -359,16 +373,16 @@ class _SharePackageDialogState extends State<SharePackageDialog> {
                         DialogOptionTile(
                           key: const ValueKey('share_pkg_share_btn'),
                           icon: Icons.share_rounded,
-                          title: 'Share via Other Apps',
-                          subtitle: 'Use available Android sharing options',
+                          title: s.t('sharePkg.shareOtherApps'),
+                          subtitle: s.t('sharePkg.shareOtherAppsSub'),
                           onTap: _isActionBusy ? () {} : _sharePackage,
                         ),
                         const SizedBox(height: 8),
                         DialogOptionTile(
                           key: const ValueKey('share_pkg_save_file_btn'),
                           icon: Icons.save_alt_rounded,
-                          title: 'Save as File',
-                          subtitle: 'Keep a portable copy for later',
+                          title: s.t('sharePkg.saveAsFile'),
+                          subtitle: s.t('sharePkg.saveAsFileSub'),
                           onTap: _isActionBusy ? () {} : _saveToFile,
                         ),
                       ],
@@ -383,7 +397,7 @@ class _SharePackageDialogState extends State<SharePackageDialog> {
                   _cancellationToken.cancel();
                   Navigator.of(context).pop();
                 },
-          child: const Text('Cancel'),
+          child: Text(s.t('common.cancel')),
         ),
       ],
     );

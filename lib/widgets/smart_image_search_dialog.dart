@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/image_search_result.dart';
+import '../services/app_localization_service.dart';
 import '../services/network_policy_service.dart';
 import '../services/openverse_search_provider.dart';
 import '../services/tutorial_service.dart';
@@ -57,6 +58,37 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
     super.dispose();
   }
 
+  String _localizeSearchError(Object e) {
+    final s = AppStrings.current;
+    if (e is OfflineModeException) {
+      return s.t('smartSearch.offlineTitle');
+    }
+    if (e is SearchRateLimitException) {
+      return s.t('smartSearch.error.rateLimit');
+    }
+    final msg = e.toString().toLowerCase();
+    if (msg.contains('timed out') || msg.contains('timeout')) {
+      return s.t('smartSearch.error.timeout');
+    }
+    if (msg.contains('too large') || msg.contains('15 mb')) {
+      return s.t('smartSearch.error.tooLarge');
+    }
+    if (msg.contains('empty') || msg.contains('unsupported')) {
+      return s.t('smartSearch.error.unsupportedImage');
+    }
+    if (msg.contains('http ') ||
+        msg.contains('status ') ||
+        msg.contains('unavailable')) {
+      return s.t('smartSearch.error.providerUnavailable');
+    }
+    if (msg.contains('internet') ||
+        msg.contains('socket') ||
+        msg.contains('connect')) {
+      return s.t('smartSearch.error.noInternet');
+    }
+    return s.t('smartSearch.error.providerUnavailable');
+  }
+
   Future<void> _executeSearch(String query) async {
     final cleanQuery = query.trim();
     if (cleanQuery.isEmpty) return;
@@ -65,7 +97,7 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
 
     if (!NetworkPolicyService.instance.isOnlineEnabled) {
       setState(() {
-        _errorMessage = 'Online features are currently disabled. Enable Online Features in the drawer to search.';
+        _errorMessage = AppStrings.current.t('smartSearch.offlineTitle');
       });
       return;
     }
@@ -96,7 +128,7 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
           _isLoading = false;
           _isRefining = false;
           if (_results.isEmpty) {
-            _errorMessage = e.toString().replaceFirst('Exception: ', '');
+            _errorMessage = _localizeSearchError(e);
           }
         });
       },
@@ -106,8 +138,10 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
           _isLoading = false;
           _isRefining = false;
           if (_results.isEmpty && _errorMessage == null) {
-            _errorMessage =
-                'No matching photos or AAC symbols found for "$cleanQuery". Try a simpler keyword.';
+            _errorMessage = AppStrings.current.t(
+              'smartSearch.noResults',
+              {'query': cleanQuery},
+            );
           }
         });
       },
@@ -133,7 +167,7 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
           _isDownloading = false;
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to download image: $e')),
+          SnackBar(content: Text(_localizeSearchError(e))),
         );
       }
     }
@@ -149,6 +183,7 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
     final availableHeight = (media.height - viewInsetsBottom).clamp(180.0, media.height);
     final dialogHeight = (availableHeight * 0.86).clamp(180.0, 680.0);
 
+    final s = AppStrings.current;
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
@@ -164,10 +199,10 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
                   size: 22,
                   color: colorScheme.primary,
                 ),
-                title: 'Smart Image Search',
-                subtitle: 'Free photos & AAC symbols',
+                title: s.t('smartSearch.title'),
+                subtitle: s.t('smartSearch.subtitle'),
                 trailing: IconButton(
-                  tooltip: 'Close',
+                  tooltip: s.t('common.close'),
                   icon: const Icon(Icons.close_rounded),
                   onPressed: () => Navigator.pop(context),
                 ),
@@ -185,11 +220,11 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
                         controller: _searchController,
                         onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
-                          hintText: 'Search (e.g., cat, ball, water)...',
+                          hintText: s.t('smartSearch.searchHint'),
                           prefixIcon: const Icon(Icons.search_rounded, size: 20),
                           suffixIcon: _searchController.text.isNotEmpty
                               ? IconButton(
-                                  tooltip: 'Clear',
+                                  tooltip: s.t('common.clear'),
                                   icon: const Icon(Icons.clear_rounded, size: 18),
                                   onPressed: () {
                                     _searchController.clear();
@@ -222,7 +257,7 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
                       onPressed: _isLoading
                           ? null
                           : () => _executeSearch(_searchController.text),
-                      child: const Text('Search'),
+                      child: Text(s.t('smartSearch.searchBtn')),
                     ),
                   ],
                 ),
@@ -262,26 +297,48 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
 
   Widget _buildOfflineWarning(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final s = AppStrings.current;
     return Expanded(
       child: _buildCenteredStatus([
         Icon(Icons.wifi_off_rounded, size: 52, color: colorScheme.outline),
         const SizedBox(height: 12),
-        const Text(
-          'Offline Mode Is Active',
+        Text(
+          s.t('smartSearch.offlineTitle'),
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
         Text(
-          'Simple AAC is in 100% strict offline mode. Web image searches and network calls are blocked.\n\nTo use Smart Image Search, enable Online Features in the drawer menu.',
+          s.t('smartSearch.offlineBody'),
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 13, color: colorScheme.onSurfaceVariant, height: 1.4),
         ),
         const SizedBox(height: 18),
-        FilledButton.icon(
-          icon: const Icon(Icons.check_rounded),
-          label: const Text('Close'),
-          onPressed: () => Navigator.pop(context),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            FilledButton.icon(
+              icon: const Icon(Icons.wifi_rounded),
+              label: Text(s.t('smartSearch.enableOnlineBtn')),
+              onPressed: () async {
+                await NetworkPolicyService.instance.setOnlineEnabled(true);
+                if (!mounted) return;
+                setState(() {
+                  _errorMessage = null;
+                });
+                if (_searchController.text.trim().isNotEmpty) {
+                  await _executeSearch(_searchController.text);
+                }
+              },
+            ),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.close_rounded),
+              label: Text(s.t('common.close')),
+              onPressed: () => Navigator.pop(context),
+            ),
+          ],
         ),
       ]),
     );
@@ -293,7 +350,7 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
       const CircularProgressIndicator(),
       const SizedBox(height: 16),
       Text(
-        'Searching safe public-domain images...',
+        AppStrings.current.t('smartSearch.searching'),
         textAlign: TextAlign.center,
         style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13),
       ),
@@ -302,17 +359,18 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
 
   Widget _buildDownloadingState() {
     final colorScheme = Theme.of(context).colorScheme;
+    final s = AppStrings.current;
     return _buildCenteredStatus([
       const CircularProgressIndicator(color: Colors.green),
       const SizedBox(height: 16),
-      const Text(
-        'Downloading and saving locally to your device...',
+      Text(
+        s.t('smartSearch.downloading'),
         textAlign: TextAlign.center,
-        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
       ),
       const SizedBox(height: 4),
       Text(
-        'This image will work 100% offline forever.',
+        s.t('smartSearch.worksOfflineForever'),
         textAlign: TextAlign.center,
         style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 12),
       ),
@@ -331,8 +389,8 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not open browser. Try searching above or use Gallery.'),
+          SnackBar(
+            content: Text(AppStrings.current.t('smartSearch.browserFailed')),
           ),
         );
       }
@@ -340,11 +398,12 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
   }
 
   Widget _buildErrorState() {
+    final s = AppStrings.current;
     return _buildCenteredStatus([
       Icon(Icons.search_off_rounded, size: 48, color: Colors.amber.shade700),
       const SizedBox(height: 12),
       Text(
-        _errorMessage ?? 'Search error',
+        _errorMessage ?? s.t('smartSearch.noResults', {'query': _searchController.text.trim()}),
         textAlign: TextAlign.center,
         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
       ),
@@ -356,13 +415,13 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
         children: [
           FilledButton.tonalIcon(
             icon: const Icon(Icons.refresh_rounded, size: 18),
-            label: const Text('Retry Search'),
+            label: Text(s.t('smartSearch.retrySearch')),
             onPressed: () => _executeSearch(_searchController.text),
           ),
           if (NetworkPolicyService.instance.isOnlineEnabled)
             OutlinedButton.icon(
               icon: const Icon(Icons.travel_explore_rounded, size: 18),
-              label: const Text('Google Images'),
+              label: Text(s.t('smartSearch.googleImages')),
               onPressed: _openGoogleImagesInBrowser,
             ),
         ],
@@ -372,10 +431,11 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
 
   Widget _buildResultsGrid(double dialogWidth) {
     final colorScheme = Theme.of(context).colorScheme;
+    final s = AppStrings.current;
     if (_results.isEmpty) {
       return Center(
         child: Text(
-          'Type a word and tap Search to find images.',
+          s.t('smartSearch.emptyPrompt'),
           textAlign: TextAlign.center,
           style: TextStyle(color: colorScheme.onSurfaceVariant),
         ),
@@ -424,25 +484,25 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
             children: [
               _buildFilterChip(
                 filter: _ResultFilter.all,
-                label: 'All (${_results.length})',
+                label: s.t('smartSearch.filterAll', {'count': '${_results.length}'}),
                 icon: Icons.apps_rounded,
               ),
               const SizedBox(width: 6),
               _buildFilterChip(
                 filter: _ResultFilter.photos,
-                label: 'Photos (${_results.where((r) => r.isPhoto).length})',
+                label: s.t('smartSearch.filterPhotos', {'count': '${_results.where((r) => r.isPhoto).length}'}),
                 icon: Icons.photo_outlined,
               ),
               const SizedBox(width: 6),
               _buildFilterChip(
                 filter: _ResultFilter.gifs,
-                label: 'GIFs (${_results.where((r) => r.isGif).length})',
+                label: s.t('smartSearch.filterGifs', {'count': '${_results.where((r) => r.isGif).length}'}),
                 icon: Icons.gif_box_rounded,
               ),
               const SizedBox(width: 6),
               _buildFilterChip(
                 filter: _ResultFilter.symbols,
-                label: 'AAC Symbols (${_results.where((r) => r.isSymbol).length})',
+                label: s.t('smartSearch.filterSymbols', {'count': '${_results.where((r) => r.isSymbol).length}'}),
                 icon: Icons.accessibility_new_rounded,
               ),
               const SizedBox(width: 6),
@@ -454,7 +514,7 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
                   color: colorScheme.primary,
                 ),
                 label: Text(
-                  'Google',
+                  s.t('smartSearch.filterGoogle'),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
@@ -486,7 +546,7 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
               if (filtered.isEmpty) {
                 return Center(
                   child: Text(
-                    'No results in this tab. Switch back to All.',
+                    s.t('smartSearch.noFilterResults'),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: colorScheme.onSurfaceVariant),
                   ),
@@ -541,18 +601,18 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
                                   color: const Color(0xFF1976D2),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
-                                child: const Row(
+                                child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(
+                                    const Icon(
                                       Icons.touch_app,
                                       size: 11,
                                       color: Colors.white,
                                     ),
-                                    SizedBox(width: 2),
+                                    const SizedBox(width: 2),
                                     Text(
-                                      'Pick',
-                                      style: TextStyle(
+                                      s.t('smartSearch.pickBadge'),
+                                      style: const TextStyle(
                                         color: Colors.white,
                                         fontSize: 9.5,
                                         fontWeight: FontWeight.bold,
@@ -676,6 +736,7 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
   Widget _buildConfirmationView(ImageSearchResult item) {
     final colorScheme = Theme.of(context).colorScheme;
     final isFreeDomain = item.isPublicDomainOrCc0;
+    final s = AppStrings.current;
 
     return SingleChildScrollView(
       child: Column(
@@ -711,7 +772,7 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
           Row(
             children: [
               IconButton(
-                tooltip: 'Back to results',
+                tooltip: s.t('smartSearch.backToResults'),
                 icon: const Icon(Icons.arrow_back_rounded),
                 onPressed: () {
                   setState(() {
@@ -723,16 +784,16 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Caregiver Confirmation',
+                    Text(
+                      s.t('smartSearch.confirmTitle'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                     ),
                     Text(
                       item.isGif
-                          ? 'Animated GIF loops forever • Works offline'
-                          : 'Preview before saving offline',
+                          ? s.t('smartSearch.gifPreviewSub')
+                          : s.t('smartSearch.photoPreviewSub'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -849,7 +910,7 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'By ${item.creator}',
+                        s.t('smartSearch.byCreator', {'creator': item.creator}),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -881,11 +942,11 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
                       _selectedImage = null;
                     });
                   },
-                  child: const FittedBox(
+                  child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      'Pick Another',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                      s.t('smartSearch.pickAnother'),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ),
@@ -895,11 +956,11 @@ class _SmartImageSearchDialogState extends State<SmartImageSearchDialog> {
                 flex: 3,
                 child: FilledButton.icon(
                   icon: const Icon(Icons.download_done_rounded, size: 18),
-                  label: const FittedBox(
+                  label: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      'Save Offline',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                      s.t('smartSearch.saveOffline'),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                     ),
                   ),
                   style: FilledButton.styleFrom(

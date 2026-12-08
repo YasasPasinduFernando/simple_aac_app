@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../services/app_localization_service.dart';
 import '../services/card_storage_service.dart';
 import '../widgets/styled_dialog_header.dart';
 import 'app_permissions_helper.dart';
@@ -49,6 +50,7 @@ class AnimatedMediaHelper {
   static const int maxGifFileBytes = 15 * 1024 * 1024;
   static final ImagePicker _defaultPicker = ImagePicker();
   static bool _isBusy = false;
+  static int _activeOpId = 0;
 
   @visibleForTesting
   static Future<XFile?> Function(ImageSource source, {Duration? maxDuration})?
@@ -73,6 +75,7 @@ class AnimatedMediaHelper {
   @visibleForTesting
   static void resetTestHooks() {
     _isBusy = false;
+    _activeOpId = 0;
     videoPickerOverride = null;
     gifFilePickerOverride = null;
     durationProbeOverride = null;
@@ -103,14 +106,36 @@ class AnimatedMediaHelper {
     }
   }
 
+  static bool _isKnownNonGifExtension(String path) {
+    final lower = path.toLowerCase();
+    const nonGifExts = [
+      '.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif', '.bmp',
+      '.mp4', '.mov', '.m4v', '.mkv', '.avi', '.3gp', '.webm',
+      '.pdf', '.zip', '.txt', '.json',
+    ];
+    return nonGifExts.any(lower.endsWith);
+  }
+
+  static bool _isKnownNonVideoExtension(String path) {
+    final lower = path.toLowerCase();
+    const nonVideoExts = [
+      '.gif', '.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif', '.bmp',
+      '.pdf', '.zip', '.txt', '.json', '.svg',
+    ];
+    return nonVideoExts.any(lower.endsWith);
+  }
+
   /// Lets the user choose Record Video (<=30s), Gallery Video (<=30s), or Existing GIF,
   /// converts videos offline into compact GIFs, validates integrity, and returns saved card media path.
   static Future<String?> pickOrCreateAnimatedGif(
     BuildContext context, {
     required String cardId,
+    void Function(String? statusMessage)? onStatusChanged,
   }) async {
     if (_isBusy) return null;
     _isBusy = true;
+    final opId = ++_activeOpId;
+    final s = AppStrings.current;
     try {
       final source = await showDialog<AnimatedMediaSource>(
         context: context,
@@ -118,8 +143,8 @@ class AnimatedMediaHelper {
           insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
           title: StyledDialogHeader(
             icon: Icons.gif_box_rounded,
-            title: 'Add GIF or Short Video',
-            subtitle: 'Up to 30s clips (auto-trim option if longer)',
+            title: s.t('gif.menu.title'),
+            subtitle: s.t('gif.menu.subtitle'),
             accentColor: Theme.of(ctx).colorScheme.secondary,
           ),
           content: SingleChildScrollView(
@@ -128,20 +153,20 @@ class AnimatedMediaHelper {
               children: [
                 DialogOptionTile(
                   icon: Icons.videocam_rounded,
-                  title: 'Record Video (Max 30s)',
-                  subtitle: 'Shoot a quick clip and auto-convert to GIF',
+                  title: s.t('gif.record.title'),
+                  subtitle: s.t('gif.record.subtitle'),
                   onTap: () => Navigator.pop(ctx, AnimatedMediaSource.recordVideo),
                 ),
                 DialogOptionTile(
                   icon: Icons.video_library_rounded,
-                  title: 'Choose Video (Max 30s)',
-                  subtitle: 'Convert a video or trim first 30s to GIF',
+                  title: s.t('gif.chooseVideo.title'),
+                  subtitle: s.t('gif.chooseVideo.subtitle'),
                   onTap: () => Navigator.pop(ctx, AnimatedMediaSource.galleryVideo),
                 ),
                 DialogOptionTile(
                   icon: Icons.gif_rounded,
-                  title: 'Choose Existing GIF',
-                  subtitle: 'Select a .gif file from your device',
+                  title: s.t('gif.chooseGif.title'),
+                  subtitle: s.t('gif.chooseGif.subtitle'),
                   onTap: () => Navigator.pop(ctx, AnimatedMediaSource.existingGif),
                 ),
               ],
@@ -150,16 +175,20 @@ class AnimatedMediaHelper {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
+              child: Text(s.t('common.cancel')),
             ),
           ],
         ),
       );
 
-      if (source == null || !context.mounted) return null;
+      if (source == null || !context.mounted || opId != _activeOpId) return null;
 
       if (source == AnimatedMediaSource.existingGif) {
-        return await _pickExistingGif(context, cardId: cardId);
+        return await _pickExistingGif(
+          context,
+          cardId: cardId,
+          onStatusChanged: onStatusChanged,
+        );
       }
 
       final cameraSource = source == AnimatedMediaSource.recordVideo
@@ -169,16 +198,22 @@ class AnimatedMediaHelper {
         context,
         source: cameraSource,
         cardId: cardId,
+        onStatusChanged: onStatusChanged,
       );
     } finally {
-      _isBusy = false;
+      onStatusChanged?.call(null);
+      if (opId == _activeOpId) {
+        _isBusy = false;
+      }
     }
   }
 
   static Future<String?> _pickExistingGif(
     BuildContext context, {
     required String cardId,
+    void Function(String? statusMessage)? onStatusChanged,
   }) async {
+    final s = AppStrings.current;
     final allowed = await AppPermissionsHelper.ensureLegacyStorageIfNeeded(context);
     if (!allowed || !context.mounted) return null;
 
@@ -192,7 +227,7 @@ class AnimatedMediaHelper {
         final result = await FilePicker.platform.pickFiles(
           type: FileType.custom,
           allowedExtensions: ['gif'],
-          withData: true,
+          withData: false,
         );
         if (result == null || result.files.isEmpty) return null;
         final pickedFile = result.files.first;
@@ -207,39 +242,42 @@ class AnimatedMediaHelper {
       }
 
       if (pickedPath == null || !context.mounted) return null;
+      if (_isKnownNonGifExtension(pickedPath)) {
+        _showSnack(context, s.t('gif.error.unsupportedFile'));
+        return null;
+      }
       final file = File(pickedPath);
       if (!file.existsSync()) {
-        _showSnack(context, 'Selected GIF file could not be read.');
+        _showSnack(context, s.t('gif.error.readFailed'));
         return null;
       }
 
       final len = file.lengthSync();
       if (len > maxGifFileBytes) {
         if (context.mounted) {
-          _showSnack(
-            context,
-            'GIF is too large (max 15 MB) for smooth card playback & backup.',
-          );
+          _showSnack(context, s.t('gif.error.tooLarge'));
         }
         return null;
       }
 
       if (!isValidGifFileSync(file)) {
         if (context.mounted) {
-          _showSnack(context, 'Please select a valid animated .gif image file.');
+          _showSnack(context, s.t('gif.error.invalidGif'));
         }
         return null;
       }
 
+      onStatusChanged?.call(s.t('media.status.preparingGif'));
       final savedPath = await _persistGif(file.path, cardId: cardId);
       return savedPath;
     } catch (e) {
       debugPrint('[AnimatedMediaHelper] GIF pick failed: $e');
       if (context.mounted) {
-        _showSnack(context, 'Could not load GIF file. Try another clip.');
+        _showSnack(context, s.t('gif.error.loadFailed'));
       }
       return null;
     } finally {
+      onStatusChanged?.call(null);
       if (tempDir != null) {
         try {
           tempDir.deleteSync(recursive: true);
@@ -252,6 +290,7 @@ class AnimatedMediaHelper {
     BuildContext context, {
     required int durationMs,
   }) async {
+    final s = AppStrings.current;
     final seconds = (durationMs / 1000).round();
     final choice = await showDialog<bool>(
       context: context,
@@ -259,12 +298,12 @@ class AnimatedMediaHelper {
         insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
         title: StyledDialogHeader(
           icon: Icons.timelapse_rounded,
-          title: 'Video Longer Than 30s',
-          subtitle: 'Selected clip is ${seconds}s long',
+          title: s.t('gif.tooLong.title'),
+          subtitle: s.t('gif.tooLong.selectedDuration', {'seconds': '$seconds'}),
           accentColor: Theme.of(ctx).colorScheme.tertiary,
         ),
         content: Text(
-          'AAC cards support offline GIF clips up to 30 seconds for fast playback and reliable backups.\n\nTrim and save just the first 30 seconds?',
+          s.t('gif.tooLong.body'),
           style: TextStyle(
             fontSize: 13.5,
             height: 1.4,
@@ -274,12 +313,12 @@ class AnimatedMediaHelper {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(s.t('common.cancel')),
           ),
           FilledButton.icon(
             onPressed: () => Navigator.pop(ctx, true),
             icon: const Icon(Icons.content_cut_rounded, size: 18),
-            label: const Text('Use First 30s'),
+            label: Text(s.t('gif.tooLong.useFirst30s')),
           ),
         ],
       ),
@@ -310,7 +349,9 @@ class AnimatedMediaHelper {
     BuildContext context, {
     required ImageSource source,
     required String cardId,
+    void Function(String? statusMessage)? onStatusChanged,
   }) async {
+    final s = AppStrings.current;
     final allowed = source == ImageSource.camera
         ? await AppPermissionsHelper.ensureVideoRecordingPermissions(context)
         : await AppPermissionsHelper.ensureLegacyStorageIfNeeded(context);
@@ -346,22 +387,22 @@ class AnimatedMediaHelper {
               insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
               title: StyledDialogHeader(
                 icon: Icons.videocam_rounded,
-                title: 'Video Capture Failed',
-                subtitle: 'Unable to launch video recording',
+                title: s.t('gif.captureFailed.title'),
+                subtitle: s.t('gif.captureFailed.subtitle'),
                 accentColor: Theme.of(ctx).colorScheme.error,
               ),
-              content: const Text(
-                'Could not start video recording. Please ensure Camera and Microphone permissions are enabled in App Settings.',
-                style: TextStyle(fontSize: 13, height: 1.4),
+              content: Text(
+                s.t('gif.captureFailed.body'),
+                style: const TextStyle(fontSize: 13, height: 1.4),
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Cancel'),
+                  child: Text(s.t('common.cancel')),
                 ),
                 FilledButton.icon(
                   icon: const Icon(Icons.settings_rounded, size: 18),
-                  label: const Text('Open Settings'),
+                  label: Text(s.t('cardEditor.openSettings')),
                   onPressed: () {
                     Navigator.pop(ctx);
                     AppPermissionsHelper.openSettings();
@@ -375,11 +416,17 @@ class AnimatedMediaHelper {
       }
       if (picked == null || !context.mounted) return null;
       final pickedFile = picked;
+      if (_isKnownNonVideoExtension(pickedFile.path)) {
+        _showSnack(context, s.t('gif.error.unsupportedVideo'));
+        return null;
+      }
 
+      onStatusChanged?.call(s.t('media.status.processingVideo'));
       var trimToLimit = false;
       final probedMs = await _probeVideoDurationMs(pickedFile.path);
       if (!context.mounted) return null;
       if (probedMs != null && probedMs > maxClipDurationMs) {
+        onStatusChanged?.call(null);
         final okTrim = await _confirmTrimLongVideo(
           context,
           durationMs: probedMs,
@@ -400,6 +447,11 @@ class AnimatedMediaHelper {
       }
 
       Future<GifConversionResult> runConversion(bool trim) {
+        onStatusChanged?.call(
+          trim
+              ? s.t('media.status.trimmingVideo')
+              : s.t('media.status.convertingGif'),
+        );
         rootNavigator = Navigator.of(context, rootNavigator: true);
         progressOpen = true;
         showDialog<void>(
@@ -429,6 +481,7 @@ class AnimatedMediaHelper {
           return null;
         }
         if (e.code == 'VIDEO_TOO_LONG' && !trimToLimit && context.mounted) {
+          onStatusChanged?.call(null);
           final rawDuration =
               (e.details is Map ? (e.details['durationMs'] as num?)?.toInt() : null) ??
                   35000;
@@ -450,14 +503,14 @@ class AnimatedMediaHelper {
       final outFile = File(result.outputPath);
       if (!isValidGifFileSync(outFile)) {
         if (context.mounted) {
-          _showSnack(context, 'Converted GIF is invalid or exceeds 15 MB.');
+          _showSnack(context, s.t('gif.error.invalidOutput'));
         }
         return null;
       }
 
       final savedPath = await _persistGif(outFile.path, cardId: cardId);
       if (trimToLimit && context.mounted) {
-        _showSnack(context, 'First 30s saved as animated GIF.');
+        _showSnack(context, s.t('gif.savedFirst30s'));
       }
       return savedPath;
     } on PlatformException catch (e) {
@@ -466,18 +519,19 @@ class AnimatedMediaHelper {
       if (!context.mounted) return null;
       _showSnack(
         context,
-        e.message ?? 'Could not convert video to GIF on this device.',
+        e.message ?? s.t('gif.error.convertFailed'),
       );
       return null;
     } catch (e) {
       closeProgress();
       debugPrint('[AnimatedMediaHelper] Video to GIF failed: $e');
       if (context.mounted) {
-        _showSnack(context, 'Could not convert video to GIF. Try a shorter clip.');
+        _showSnack(context, s.t('gif.error.convertFailed'));
       }
       return null;
     } finally {
       closeProgress();
+      onStatusChanged?.call(null);
       if (workDir != null) {
         try {
           workDir.deleteSync(recursive: true);
@@ -566,7 +620,9 @@ class AnimatedMediaHelper {
   }
 
   static void _showSnack(BuildContext context, String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
       SnackBar(content: Text(msg)),
     );
   }
@@ -600,6 +656,7 @@ class _GifProgressDialogState extends State<_GifProgressDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final s = AppStrings.current;
     return PopScope(
       canPop: false,
       child: AlertDialog(
@@ -632,8 +689,8 @@ class _GifProgressDialogState extends State<_GifProgressDialog> {
                 children: [
                   Text(
                     widget.trim
-                        ? 'Trimming first 30s into GIF...'
-                        : 'Creating offline GIF clip...',
+                        ? s.t('gif.progress.trimmingTitle')
+                        : s.t('gif.progress.creatingTitle'),
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 16,
@@ -642,8 +699,8 @@ class _GifProgressDialogState extends State<_GifProgressDialog> {
                   const SizedBox(height: 3),
                   Text(
                     widget.trim
-                        ? 'Offline • Compact quality'
-                        : 'Max 30s • Compact quality',
+                        ? s.t('gif.progress.trimmingSub')
+                        : s.t('gif.progress.creatingSub'),
                     style: TextStyle(
                       fontSize: 12,
                       color: theme.colorScheme.onSurfaceVariant,
@@ -654,7 +711,7 @@ class _GifProgressDialogState extends State<_GifProgressDialog> {
             ),
             IconButton(
               icon: const Icon(Icons.close_rounded, size: 20),
-              tooltip: 'Cancel',
+              tooltip: s.t('common.cancel'),
               visualDensity: VisualDensity.compact,
               onPressed: _isStopping ? null : _triggerCancel,
             ),
@@ -665,7 +722,9 @@ class _GifProgressDialogState extends State<_GifProgressDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              _isStopping ? 'Stopping processing…' : 'Processing video...',
+              _isStopping
+                  ? s.t('gif.progress.stopping')
+                  : s.t('media.status.processingVideo'),
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
@@ -690,7 +749,9 @@ class _GifProgressDialogState extends State<_GifProgressDialog> {
                     )
                   : const Icon(Icons.close_rounded, size: 16),
               label: Text(
-                _isStopping ? 'Stopping processing…' : 'Cancel processing',
+                _isStopping
+                    ? s.t('gif.progress.stopping')
+                    : s.t('gif.progress.cancelBtn'),
                 style: const TextStyle(fontSize: 13),
               ),
               style: OutlinedButton.styleFrom(

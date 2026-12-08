@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../widgets/caregiver_lock_dialogs.dart';
+import 'app_localization_service.dart';
 
 enum CaregiverAuthMode {
   none,
@@ -254,16 +255,16 @@ class CaregiverLockService {
     final s = CaregiverLockStrings(lang);
     if (!_isEnabled) {
       return switch (_mode) {
-        CaregiverAuthMode.screenLock => 'Off · Screen lock saved',
-        CaregiverAuthMode.customPin => 'Off · Custom PIN saved',
-        CaregiverAuthMode.none => 'Off · Tap to set up',
+        CaregiverAuthMode.screenLock => s.offScreenLockSaved,
+        CaregiverAuthMode.customPin => s.offCustomPinSaved,
+        CaregiverAuthMode.none => s.offTapToSetUp,
       };
     }
     return switch (_mode) {
       CaregiverAuthMode.screenLock => 'On · ${s.useScreenLock}',
       CaregiverAuthMode.customPin =>
-        _legacyDefaultNotice ? 'On · Legacy app PIN' : 'On · Custom PIN',
-      CaregiverAuthMode.none => 'On · Setup required',
+        _legacyDefaultNotice ? 'On · ${s.legacyAppPinLabel}' : 'On · ${s.customPinLabel}',
+      CaregiverAuthMode.none => s.onSetupRequired,
     };
   }
 
@@ -414,7 +415,7 @@ class CaregiverLockService {
                         1000)
                     .ceil()
                     .clamp(1, _cooldownDuration.inSeconds);
-            return 'Too many incorrect PIN attempts. Try again in ${secs}s.';
+            return s.tooManyAttempts(secs);
           }
           if (verifyCustomPin(pin)) {
             _failedAttempts = 0;
@@ -427,10 +428,10 @@ class CaregiverLockService {
             _cooldownUntil = DateTime.now().add(_cooldownDuration);
             _failedAttempts = 0;
             await _persistThrottleState();
-            return 'Too many incorrect PIN attempts. Try again in ${_cooldownDuration.inSeconds}s.';
+            return s.tooManyAttempts(_cooldownDuration.inSeconds);
           }
           await _persistThrottleState();
-          return 'Incorrect PIN. Try again.';
+          return s.incorrectPin;
         },
       ),
     );
@@ -445,14 +446,15 @@ class CaregiverLockService {
 
   /// Toggles Caregiver Lock ON or OFF from the Settings switch.
   Future<bool> handleSwitchToggle(BuildContext context, bool enable) async {
+    final s = CaregiverLockStrings(_language);
     if (!enable) {
       if (!_isEnabled) return true;
       final ok = await authenticate(
         context,
-        title: 'Disable Caregiver Lock',
+        title: s.disableLockTitle,
         reason: _mode == CaregiverAuthMode.screenLock
-            ? 'Confirm phone lock to disable caregiver protection'
-            : 'Enter your Simple AAC caregiver PIN',
+            ? s.disableLockReasonScreenLock
+            : s.enterPinReason,
       );
       if (!ok) return false;
       await setEnabled(false);
@@ -466,10 +468,10 @@ class CaregiverLockService {
     // Re-enabling with saved method requires authenticating that method first.
     final ok = await _authorizeCurrentMode(
       context,
-      title: 'Enable Caregiver Lock',
+      title: s.enableTitle,
       reason: _mode == CaregiverAuthMode.screenLock
-          ? 'Confirm phone lock to enable caregiver protection'
-          : 'Enter your Simple AAC caregiver PIN',
+          ? s.enableLockReasonScreenLock
+          : s.enterPinReason,
     );
     if (!ok) return false;
     await setEnabled(true);
@@ -534,8 +536,8 @@ class CaregiverLockService {
 
     if (!context.mounted) return false;
     final res = await _invokeNativeAuth(
-      title: 'Confirm Screen Lock',
-      reason: 'Confirm your phone lock to use it for Caregiver Lock',
+      title: s.confirmScreenLockTitle,
+      reason: s.confirmScreenLockReason,
     );
     if (res?['success'] != true) return false;
 
@@ -550,13 +552,14 @@ class CaregiverLockService {
     BuildContext context, {
     required bool enableOnSuccess,
   }) async {
+    final s = CaregiverLockStrings(_language);
     final first = await showDialog<String>(
       context: context,
       barrierDismissible: false,
       builder: (_) => CaregiverPinKeypadDialog(
-        title: 'Create Caregiver PIN',
-        subtitle: 'Choose a 4-digit PIN for Simple AAC.',
-        submitLabel: 'Continue',
+        title: s.createPinTitle,
+        subtitle: s.createPinSubtitle,
+        submitLabel: s.continueLabel,
         pinLength: 4,
         language: _language,
       ),
@@ -567,13 +570,13 @@ class CaregiverLockService {
       context: context,
       barrierDismissible: false,
       builder: (_) => CaregiverPinKeypadDialog(
-        title: 'Confirm Caregiver PIN',
-        subtitle: 'Re-enter your 4-digit PIN to confirm.',
-        submitLabel: 'Save PIN',
+        title: s.confirmPinTitle,
+        subtitle: s.confirmPinSubtitle,
+        submitLabel: s.savePin,
         pinLength: 4,
         language: _language,
         onValidatePin: (pin) async =>
-            pin == first ? null : 'PINs do not match. Try again.',
+            pin == first ? null : s.pinsDoNotMatch,
       ),
     );
     if (confirmed == null) return false;
@@ -594,6 +597,7 @@ class CaregiverLockService {
     BuildContext context, {
     bool fromProtectedAction = true,
   }) async {
+    final s = CaregiverLockStrings(_language);
     final proceed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -607,9 +611,8 @@ class CaregiverLockService {
         context: context,
         barrierDismissible: false,
         builder: (_) => CaregiverNoScreenLockDialog(
-          title: 'Set up a screen lock to reset your caregiver PIN',
-          body:
-              'Create a PIN, pattern, or password in Android settings, then return to verify and reset your Simple AAC PIN.',
+          title: s.resetPinNoLockTitle,
+          body: s.resetPinNoLockBody,
           allowCustomPinFallback: false,
           onOpenSecuritySettings: openSecuritySettings,
           onCheckDeviceSecure: isDeviceSecure,
@@ -625,8 +628,8 @@ class CaregiverLockService {
 
     if (!context.mounted) return false;
     final res = await _invokeNativeAuth(
-      title: 'Reset Caregiver PIN',
-      reason: 'Confirm your device screen lock to reset your Simple AAC PIN',
+      title: s.resetPinNativeTitle,
+      reason: s.resetPinNativeReason,
     );
     if (res?['success'] != true || !context.mounted) return false;
 
@@ -640,8 +643,8 @@ class CaregiverLockService {
         SnackBar(
           content: Text(
             fromProtectedAction
-                ? 'Caregiver PIN updated. Retry your action with the new PIN.'
-                : 'Caregiver PIN updated.',
+                ? AppStrings.current.t('toast.pinUpdatedRetry')
+                : AppStrings.current.t('toast.pinUpdated'),
           ),
           behavior: SnackBarBehavior.floating,
         ),
@@ -662,8 +665,8 @@ class CaregiverLockService {
           currentMethodLabel: switch (_mode) {
             CaregiverAuthMode.screenLock => s.useScreenLock,
             CaregiverAuthMode.customPin =>
-              _legacyDefaultNotice ? 'Legacy app PIN' : 'Custom PIN',
-            CaregiverAuthMode.none => 'Not set up yet',
+              _legacyDefaultNotice ? s.legacyAppPinLabel : s.customPinLabel,
+            CaregiverAuthMode.none => s.notSetUpYetLabel,
           },
           isScreenLockMode: _mode == CaregiverAuthMode.screenLock,
           isCustomPinMode: _mode == CaregiverAuthMode.customPin,
@@ -691,8 +694,8 @@ class CaregiverLockService {
           );
           if (changed && context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Caregiver method set to Screen lock.'),
+              SnackBar(
+                content: Text(AppStrings.current.t('toast.methodScreenLock')),
                 behavior: SnackBarBehavior.floating,
               ),
             );
@@ -705,7 +708,7 @@ class CaregiverLockService {
             final ok = await _authorizeCurrentMode(
               context,
               title: s.switchToCustomPin,
-              reason: 'Confirm screen lock before creating a custom PIN',
+              reason: s.switchToCustomPin,
             );
             if (!ok || !context.mounted) continue;
           }
@@ -715,8 +718,8 @@ class CaregiverLockService {
           );
           if (changed && context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Custom caregiver PIN saved.'),
+              SnackBar(
+                content: Text(AppStrings.current.t('toast.pinSaved')),
                 behavior: SnackBarBehavior.floating,
               ),
             );
@@ -726,7 +729,7 @@ class CaregiverLockService {
         case CaregiverManageAction.changePin:
           final ok = await _promptVerifyCustomPin(
             context,
-            title: 'Verify Current PIN',
+            title: AppStrings.current.t('toast.verifyCurrentPin'),
           );
           if (!ok || !context.mounted) continue;
           final changed = await _setupCustomPin(
@@ -735,8 +738,8 @@ class CaregiverLockService {
           );
           if (changed && context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Caregiver PIN changed.'),
+              SnackBar(
+                content: Text(AppStrings.current.t('toast.pinChanged')),
                 behavior: SnackBarBehavior.floating,
               ),
             );

@@ -77,7 +77,8 @@ void main() {
       // Helper
       expect(
           find.text('On smaller screens, swipe to see more cards.'), findsOneWidget);
-      expect(find.text('You can type a number up to 30.'), findsOneWidget);
+      expect(find.text('Use slider or +/- to choose 1–30 columns.'),
+          findsOneWidget);
 
       // Action buttons
       expect(find.byKey(const ValueKey('grid_dialog_cancel')), findsOneWidget);
@@ -208,8 +209,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final input = find.byKey(const ValueKey('grid_columns_input'));
-      await tester.enterText(input, '18');
+      expect(find.byType(TextField), findsNothing);
+      final plusBtn = find.byKey(const ValueKey('grid_stepper_plus'));
+      for (int i = 0; i < 16; i++) {
+        await tester.tap(plusBtn);
+      }
       await tester.pumpAndSettle();
 
       expect(find.text('18 columns selected'), findsOneWidget);
@@ -300,9 +304,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Type 15 columns
-      final input = find.byKey(const ValueKey('grid_columns_input'));
-      await tester.enterText(input, '15');
+      // Select 15 columns using stepper (2 -> 15 = 13 taps)
+      final plusBtn = find.byKey(const ValueKey('grid_stepper_plus'));
+      for (int i = 0; i < 13; i++) {
+        await tester.tap(plusBtn);
+      }
       await tester.pumpAndSettle();
 
       // Tap Apply
@@ -311,8 +317,8 @@ void main() {
 
       // Warning dialog appears
       expect(find.text('High Grid Density'), findsOneWidget);
-      expect(find.textContaining("You've selected 15 columns."), findsOneWidget);
-      expect(find.textContaining("recommend 2–5 columns on phones and up to 15 on larger tablets."), findsOneWidget);
+      expect(find.textContaining("You've selected 15 columns"), findsOneWidget);
+      expect(find.textContaining("Recommended: 2–5 columns on phones"), findsOneWidget);
       expect(find.byKey(const ValueKey('grid_warning_back')), findsOneWidget);
       expect(find.byKey(const ValueKey('grid_warning_confirm')), findsOneWidget);
 
