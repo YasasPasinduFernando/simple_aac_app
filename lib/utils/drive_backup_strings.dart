@@ -12,71 +12,71 @@ class DriveBackupStrings {
 
   String get pageTitle => _pick(
         'Google Drive Backup',
-        'Google Drive උපස්ථය',
-        'Google Drive காப்பு',
+        'Google Drive Backup',
+        'Google Drive Backup',
       );
   String get drawerSubtitle => _pick(
         'Back up or restore with your Google account',
-        'ඔබේ Google ගිණුම සමඟ උපස්ථ හෝ ප්‍රතිසාධනය කරන්න',
-        'உங்கள் Google கணக்கில் காப்பு அல்லது மீட்டெடுப்பு',
+        'ඔයාගේ Google Account එකෙන් Backup හෝ Restore කරන්න',
+        'உங்கள் Google Account மூலம் Backup அல்லது Restore செய்யவும்',
       );
   String get googleAccountLabel => _pick(
         'Google Account',
-        'Google ගිණුම',
-        'Google கணக்கு',
+        'Google Account එක',
+        'Google Account',
       );
   String get notConnected => _pick(
         'Not connected',
-        'සම්බන්ධ කර නැත',
-        'இணைக்கப்படவில்லை',
+        'Connect කර නැත',
+        'Connect செய்யப்படவில்லை',
       );
   String get connectAccount => _pick(
         'Connect Google Account',
-        'Google ගිණුම සම්බන්ධ කරන්න',
-        'Google கணக்கை இணைக்கவும்',
+        'Google Account එක Connect කරන්න',
+        'Google Account Connect செய்யவும்',
       );
   String get changeAccount => _pick(
         'Switch Account',
-        'ගිණුම මාරු කරන්න',
-        'கணக்கை மாற்று',
+        'Account එක මාරු කරන්න',
+        'Account-ஐ மாற்றவும்',
       );
   String get disconnectAccount => _pick(
         'Disconnect Account',
-        'ගිණුම විසන්ධි කරන්න',
-        'கணக்கைத் துண்டிக்கவும்',
+        'Account එක Disconnect කරන්න',
+        'Account-ஐ Disconnect செய்யவும்',
       );
   String get lastBackupLabel => _pick(
         'Last Cloud Backup',
-        'අවසන් වලාකුළු උපස්ථය',
-        'கடைசி மேகக் காப்பு',
+        'අවසන් Cloud Backup එක',
+        'கடைசி Cloud Backup',
       );
   String get noCloudBackupYet => _pick(
         'No backup found in Google Drive yet',
-        'Google Drive හි තවම උපස්ථයක් නොමැත',
-        'Google Drive இல் இன்னும் காப்பு இல்லை',
+        'Google Drive එකේ තවම Backup එකක් නැහැ',
+        'Google Drive-இல் இன்னும் Backup இல்லை',
       );
   String get backUpNow => _pick(
         'Back Up Now',
-        'දැන් උපස්ථ කරන්න',
-        'இப்போது காப்பெடுக்கவும்',
+        'දැන් Backup එකක් ගන්න',
+        'இப்போது Backup எடுக்க',
       );
   String get restoreFromDrive => _pick(
         'Restore from Drive',
-        'Drive වෙතින් ප්‍රතිසාධනය කරන්න',
-        'Drive இலிருந்து மீட்டெடுக்கவும்',
+        'Drive එකෙන් Restore කරන්න',
+        'Drive-இலிருந்து Restore செய்ய',
       );
   String get refreshBackups => _pick(
         'Check for Backups',
-        'උපස්ථ පරීක්ෂා කරන්න',
-        'காப்புகளைச் சரிபார்',
+        'Backups පරීක්ෂා කරන්න',
+        'Backups-ஐச் சரிபார்',
       );
   String get cancel => _pick('Cancel', 'අවලංගු කරන්න', 'ரத்து செய்');
   String get retry => _pick('Retry', 'නැවත උත්සාහ කරන්න', 'மீண்டும் முயற்சி');
-  String get done => _pick('Done', 'අවසන්', 'முடிந்தது');
+  String get done => _pick('Done', 'හරි', 'முடிந்தது');
   String get chooseBackupTitle => _pick(
         'Choose a Drive Backup',
-        'Drive උපස්ථයක් තෝරන්න',
-        'Drive காப்பைத் தேர்ந்தெடுக்கவும்',
+        'Drive Backup එකක් තෝරන්න',
+        'Drive Backup ஒன்றைத் தேர்ந்தெடுக்கவும்',
       );
   String get privacyHeading => _pick(
         'Privacy & App Data Protection',
@@ -85,7 +85,7 @@ class DriveBackupStrings {
       );
   String get privacyBody => _pick(
         'Simple AAC stores backups in your personal Google Drive private app folder (appDataFolder). It cannot see your other Drive files. Security PINs and locks are never uploaded. Backups are transferred over HTTPS and protected by your Google account, but are not client-side password-encrypted.',
-        'Simple AAC ඔබේ පෞද්ගලික Google Drive යෙදුම් ෆෝල්ඩරයේ (appDataFolder) උපස්ථ සුරකියි. එයට ඔබේ අනෙකුත් Drive ගොනු පෙනෙන්නේ නැත. ආරක්ෂක PIN කේත උඩුගත නොවේ. HTTPS හරහා ආරක්ෂිතව යවනු ලැබේ, නමුත් මුරපද-සංකේතනය කර නැත.',
-        'Simple AAC உங்கள் தனிப்பட்ட Google Drive செயலி கோப்புறையில் (appDataFolder) காப்புகளைச் சேமிக்கிறது. பிற Drive கோப்புகளைப் பார்க்க முடியாது. PIN குறியீடுகள் பதிவேற்றப்படாது. HTTPS மூலம் பாதுகாக்கப்படுகிறது, ஆனால் கடவுச்சொல் குறியாக்கம் இல்லை.',
+        'Simple AAC ඔයාගේ පෞද්ගලික Google Drive app folder එකේ (appDataFolder) Backups Save කරයි. එයට ඔයාගේ අනෙක් Drive Files පෙනෙන්නේ නැත. ආරක්ෂක PIN කේත Upload නොවේ. HTTPS හරහා ආරක්ෂිතව යවන අතර ඔයාගේ Google Account එකෙන් ආරක්ෂා වේ, නමුත් Password-encrypted නොවේ.',
+        'Simple AAC உங்கள் தனிப்பட்ட Google Drive app folder-இல் (appDataFolder) Backups-ஐ Save செய்கிறது. மற்ற Drive Files-ஐப் பார்க்க முடியாது. PIN குறியீடுகள் Upload ஆகாது. HTTPS மூலம் பாதுகாப்பாக அனுப்பப்படும், ஆனால் Password-encrypted அல்ல.',
       );
 }

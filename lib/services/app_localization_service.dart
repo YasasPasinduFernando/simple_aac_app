@@ -835,7 +835,7 @@ class AppStrings {
     'settings.exportBackup': 'Backup எடுக்க',
     'settings.exportBackup.subtitle': 'Cards மற்றும் Recordings-ஐ Downloads-ல் Save செய்ய',
     'settings.importRestore': 'Backup-ஐ Restore செய்ய',
-    'settings.importRestore.subtitle': 'Backup File-ல் இருந்து மீட்டெடுக்க',
+    'settings.importRestore.subtitle': 'Backup File-இலிருந்து Restore செய்ய',
     'settings.googleDriveBackup': 'Google Drive Backup',
     'settings.googleDriveBackup.subtitle': 'உங்கள் Google Account மூலம் Backup அல்லது Restore செய்ய',
     'settings.importSharedCards': 'Share செய்த Cards-ஐ Import செய்ய',
