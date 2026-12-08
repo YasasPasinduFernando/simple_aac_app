@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/app_localization_service.dart';
 import '../utils/theme_accessibility.dart';
 import 'dialog_scrollbar.dart';
 import 'preview/live_preview_panel.dart';
@@ -143,15 +144,15 @@ class _ColorVisionDialogState extends State<ColorVisionDialog> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const StyledDialogHeader(
+                    StyledDialogHeader(
                       icon: Icons.visibility_rounded,
-                      title: 'Colour Vision Support',
-                      subtitle: 'Accessibility palettes & high-contrast card borders',
+                      title: AppStrings.current.t('colorVision.title'),
+                      subtitle: AppStrings.current.t('colorVision.subtitle'),
                     ),
                     SizedBox(height: isTight ? 10 : 14),
               // 1. Live Preview Panel showing 3 sample AAC cards
               LivePreviewPanel(
-                title: 'LIVE CARD PREVIEW',
+                title: AppStrings.current.t('colorVision.livePreview'),
                 icon: Icons.remove_red_eye_rounded,
                 minHeight: 110,
                 maxHeight: 145,
@@ -162,9 +163,9 @@ class _ColorVisionDialogState extends State<ColorVisionDialog> {
               // 2. Enable/Disable Master Switch
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text(
-                  'Colour-Blind Safe Mode',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                title: Text(
+                  AppStrings.current.t('colorVision.safeMode'),
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                 ),
                 subtitle: Text(
                   _enabled
@@ -339,7 +340,7 @@ class _ColorVisionDialogState extends State<ColorVisionDialog> {
                       children: [
                         TextButton(
                           onPressed: () => Navigator.pop(context),
-                          child: const Text('Cancel'),
+                          child: Text(AppStrings.current.t('common.cancel')),
                         ),
                         TextButton(
                           onPressed: () {
@@ -352,7 +353,7 @@ class _ColorVisionDialogState extends State<ColorVisionDialog> {
                               _filterImages = true;
                             });
                           },
-                          child: const Text('Reset'),
+                          child: Text(AppStrings.current.t('common.reset')),
                         ),
                         FilledButton(
                           onPressed: () {
@@ -366,7 +367,7 @@ class _ColorVisionDialogState extends State<ColorVisionDialog> {
                             );
                             Navigator.pop(context);
                           },
-                          child: const Text('Apply'),
+                          child: Text(AppStrings.current.t('common.apply')),
                         ),
                       ],
                     ),

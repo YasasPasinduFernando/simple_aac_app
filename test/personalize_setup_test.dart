@@ -89,15 +89,19 @@ void main() {
 
       // Header
       expect(find.text('Personalize Simple AAC'), findsOneWidget);
-      expect(find.text('Choose your language and colours'), findsOneWidget);
+      expect(find.text('Choose your languages and colours'), findsOneWidget);
 
       // Languages
-      expect(find.text('English'), findsOneWidget);
-      expect(find.text('සිංහල'), findsOneWidget);
-      expect(find.text('தமிழ்'), findsOneWidget);
+      expect(find.byKey(const Key('personalize_board_lang_en')), findsOneWidget);
+      expect(find.byKey(const Key('personalize_board_lang_si')), findsOneWidget);
+      expect(find.byKey(const Key('personalize_board_lang_ta')), findsOneWidget);
+      expect(find.byKey(const Key('personalize_app_lang_en')), findsOneWidget);
+      expect(find.byKey(const Key('personalize_app_lang_si')), findsOneWidget);
+      expect(find.byKey(const Key('personalize_app_lang_ta')), findsOneWidget);
 
       // Section titles
-      expect(find.text('Select AAC Language'), findsOneWidget);
+      expect(find.text('Select AAC Board Language'), findsOneWidget);
+      expect(find.text('App Language'), findsOneWidget);
       expect(find.text('App Bar & Menu Colour'), findsOneWidget);
       expect(find.text('Board Background'), findsOneWidget);
       expect(find.text('Live Preview'), findsOneWidget);
@@ -135,14 +139,14 @@ void main() {
       expect(find.text('Water'), findsOneWidget);
 
       // Tap Sinhala
-      await tester.tap(find.text('සිංහල'));
+      await tester.tap(find.byKey(const Key('personalize_board_lang_si')));
       await tester.pumpAndSettle();
 
       expect(find.text('ආයුබෝවන්'), findsOneWidget);
       expect(find.text('වතුර'), findsOneWidget);
 
       // Tap Tamil
-      await tester.tap(find.text('தமிழ்'));
+      await tester.tap(find.byKey(const Key('personalize_board_lang_ta')));
       await tester.pumpAndSettle();
 
       expect(find.text('வணக்கம்'), findsOneWidget);
@@ -216,7 +220,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Select Sinhala
-      await tester.tap(find.text('සිංහල'));
+      await tester.tap(find.byKey(const Key('personalize_board_lang_si')));
       await tester.pumpAndSettle();
 
       // Tap Sage Green (3rd circle, Color(0xFF8DA885))

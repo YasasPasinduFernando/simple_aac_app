@@ -252,17 +252,21 @@ class HomeDrawer extends StatelessWidget {
                       key: const PageStorageKey('settings_drawer_list_view'),
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 children: [
-                _buildSectionHeader(context, 'Connectivity & Privacy', Icons.wifi_protected_setup_rounded),
+                _buildSectionHeader(context, s.t('settings.section.connectivity'), Icons.wifi_protected_setup_rounded),
                 _buildOnlineSwitch(context),
                 const SizedBox(height: 12),
 
-                _buildSectionHeader(context, 'Communication & Speech', Icons.record_voice_over_rounded),
+                _buildSectionHeader(context, s.t('settings.section.commSpeech'), Icons.record_voice_over_rounded),
                 _buildDrawerItem(
                   context,
                   itemKey: editModeKey,
                   icon: Icons.edit_rounded,
-                  title: isEditMode ? 'Exit Edit Mode' : 'Enable Edit Mode',
-                  subtitle: isEditMode ? 'Currently editing cards' : 'Tap to customize board',
+                  title: isEditMode
+                      ? s.t('settings.exitEditMode')
+                      : s.t('settings.enableEditMode'),
+                  subtitle: isEditMode
+                      ? s.t('settings.exitEditMode.subtitle')
+                      : s.t('settings.enableEditMode.subtitle'),
                   active: isEditMode,
                   activeColor: theme.colorScheme.primaryContainer,
                   onTap: () {
@@ -284,8 +288,8 @@ class HomeDrawer extends StatelessWidget {
                   context,
                   itemKey: const ValueKey('open_settings_full_screen_switch'),
                   icon: Icons.open_in_full_rounded,
-                  title: 'Open Settings Full Screen',
-                  subtitle: 'Automatically expand Settings when opened',
+                  title: s.t('settings.openFullScreen'),
+                  subtitle: s.t('settings.openFullScreen.subtitle'),
                   value: openSettingsFullScreen,
                   onChanged: (val) => onToggleOpenSettingsFullScreen?.call(val),
                 ),
@@ -293,8 +297,8 @@ class HomeDrawer extends StatelessWidget {
                   context,
                   itemKey: const ValueKey('disable_back_card_in_pin_mode_switch'),
                   icon: Icons.arrow_back_rounded,
-                  title: 'Disable Back Card in Pin Mode',
-                  subtitle: 'Hide folder Back cards while Pin Mode is active.',
+                  title: s.t('settings.disableBackPin'),
+                  subtitle: s.t('settings.disableBackPin.subtitle'),
                   value: disableBackCardInPinMode,
                   onChanged: (val) =>
                       onToggleDisableBackCardInPinMode?.call(val),
@@ -303,23 +307,23 @@ class HomeDrawer extends StatelessWidget {
                   _buildDrawerItem(
                     context,
                     icon: Icons.record_voice_over_rounded,
-                    title: 'Offline Speech Test',
+                    title: s.t('speech.title'),
                     subtitle: speechStatusLabel,
                     onTap: onShowOfflineSpeech!,
                   ),
                 _buildSwitchItem(
                   context,
                   icon: Icons.label_rounded,
-                  title: 'Show Card Labels',
-                  subtitle: 'Show or hide text labels on all cards',
+                  title: s.t('settings.showCardLabels'),
+                  subtitle: s.t('settings.showCardLabels.subtitle'),
                   value: showCardLabels,
                   onChanged: (_) => onToggleShowCardLabels?.call(),
                 ),
                 _buildSwitchItem(
                   context,
                   icon: Icons.view_headline_rounded,
-                  title: 'Show Sentence Bar',
-                  subtitle: 'Show the top bar for building and speaking sentences',
+                  title: s.t('settings.ttsBar.show'),
+                  subtitle: s.t('settings.showSentenceBar.subtitle'),
                   value: showTtsInput,
                   onChanged: (_) => onToggleTtsInput(),
                 ),
@@ -327,8 +331,8 @@ class HomeDrawer extends StatelessWidget {
                   _buildSwitchItem(
                     context,
                     icon: Icons.text_fields_rounded,
-                    title: 'Hide Text in Sentence Bar',
-                    subtitle: 'Show only card pictures in the sentence bar',
+                    title: s.t('settings.hideTtsText'),
+                    subtitle: s.t('settings.hideTtsText.subtitle'),
                     value: hideTtsText,
                     onChanged: (_) => onToggleTtsText(),
                   ),
@@ -336,31 +340,30 @@ class HomeDrawer extends StatelessWidget {
                   _buildSwitchItem(
                     context,
                     icon: Icons.vibration_rounded,
-                    title: 'Haptic Feedback',
-                    subtitle: 'Vibration and pop feel when tapping cards',
+                    title: s.t('settings.haptics'),
+                    subtitle: s.t('settings.haptics.subtitle'),
                     value: enableHaptics,
                     onChanged: onToggleHaptics!,
                   ),
                 _buildSwitchItem(
                   context,
                   icon: Icons.layers_rounded,
-                  title: 'Overlay Card Labels on Images',
-                  subtitle:
-                      'Show card labels over images instead of below them',
+                  title: s.t('settings.overlayLabels'),
+                  subtitle: s.t('settings.overlayLabels.subtitle'),
                   value: useImageOverlayLabel,
                   onChanged: (_) => onToggleCardImageLabel(),
                 ),
                 _buildSwitchItem(
                   context,
                   icon: Icons.format_color_text_rounded,
-                  title: 'Custom Card Text Colour',
-                  subtitle: 'Apply custom colour to all card labels',
+                  title: s.t('settings.customCardTextColor'),
+                  subtitle: s.t('settings.customCardTextColor.subtitle'),
                   value: applyTextColorToCards,
                   onChanged: (_) => onToggleApplyTextColorToCards(),
                 ),
                 const SizedBox(height: 12),
 
-                _buildSectionHeader(context, 'Layout & Display', Icons.dashboard_customize_rounded),
+                _buildSectionHeader(context, s.t('settings.section.layoutDisplay'), Icons.dashboard_customize_rounded),
                 _buildDrawerItem(
                   context,
                   icon: Icons.grid_view_rounded,
@@ -429,37 +432,37 @@ class HomeDrawer extends StatelessWidget {
                 _buildDrawerItem(
                   context,
                   icon: Icons.format_size_rounded,
-                  title: 'Card Text Size',
+                  title: s.t('settings.cardTextSize'),
                   subtitle: cardTextScaleLabel,
                   onTap: onShowCardTextSize ?? () {},
                 ),
                 _buildDrawerItem(
                   context,
                   icon: Icons.text_increase_rounded,
-                  title: 'TTS Bar Settings',
-                  subtitle: 'Bar size, Delete & Clear buttons',
+                  title: s.t('settings.ttsBar'),
+                  subtitle: s.t('ttsBar.drawerSubtitle'),
                   onTap: onShowTtsBarSize,
                 ),
                 const SizedBox(height: 12),
 
-                _buildSectionHeader(context, 'Appearance & Theme', Icons.palette_rounded),
+                _buildSectionHeader(context, s.t('settings.section.appearanceTheme'), Icons.palette_rounded),
                 _buildAppearanceThemeSection(context),
                 const SizedBox(height: 8),
                 _buildColorAccessibilityCard(context),
                 const SizedBox(height: 12),
 
-                _buildSectionHeader(context, 'Cards & Storage', Icons.folder_rounded),
+                _buildSectionHeader(context, s.t('settings.section.cardsStorage'), Icons.folder_rounded),
                 _buildDrawerItem(
                   context,
                   icon: Icons.category_rounded,
-                  title: 'Choose Categories',
+                  title: s.t('settings.chooseCategories'),
                   subtitle: selectedCategory,
                   onTap: onSelectCategory,
                 ),
                 _buildDrawerItem(
                   context,
                   icon: Icons.create_new_folder_rounded,
-                  title: 'Add New Category',
+                  title: s.t('settings.addNewCategory'),
                   onTap: onAddCategory,
                 ),
                 _buildDrawerItem(
@@ -519,8 +522,8 @@ class HomeDrawer extends StatelessWidget {
                     context,
                     itemKey: const ValueKey('drawer_starter_pack_item'),
                     icon: Icons.auto_awesome_rounded,
-                    title: 'Starter Card Pack',
-                    subtitle: '128 cards in 13 categories (Sri Lanka)',
+                    title: s.t('settings.starterPack.title'),
+                    subtitle: s.t('settings.starterPack.subtitle'),
                     onTap: onShowStarterPack!,
                   ),
                 if (onOpenRecycleBin != null)
@@ -528,8 +531,8 @@ class HomeDrawer extends StatelessWidget {
                     context,
                     itemKey: const ValueKey('drawer_recycle_bin_item'),
                     icon: Icons.restore_from_trash_outlined,
-                    title: 'Recycle Bin',
-                    subtitle: 'Recover deleted cards for up to 30 days',
+                    title: s.t('settings.recycleBin'),
+                    subtitle: s.t('settings.recycleBin.subtitle'),
                     onTap: onOpenRecycleBin!,
                   ),
                 _buildDrawerItem(
@@ -909,7 +912,7 @@ class HomeDrawer extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'Dark Mode',
+                              AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('settings.darkMode'),
                               style: TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w600,
@@ -919,8 +922,8 @@ class HomeDrawer extends StatelessWidget {
                             const SizedBox(height: 1.5),
                             Text(
                               isDarkMode
-                                  ? 'Full dark look active'
-                                  : 'Switch on for full dark theme',
+                                  ? AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('appearance.darkMode.on')
+                                  : AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('appearance.darkMode.off'),
                               style: TextStyle(
                                 fontSize: 11.5,
                                 color: colorScheme.onSurfaceVariant,
@@ -946,10 +949,10 @@ class HomeDrawer extends StatelessWidget {
             _buildColorPickerRow(
               context,
               icon: Icons.tune_rounded,
-              title: 'Personalize App',
+              title: AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('appearance.personalizeApp'),
               subtitle: isDarkMode
-                  ? 'Language & theme setup'
-                  : 'Language, App Bar & Board colours',
+                  ? AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('appearance.personalizeApp.dark')
+                  : AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('appearance.personalizeApp.light'),
               previewChip: _PersonalizePreviewChip(
                 appBarColor: primaryColorSwatch,
                 boardColor: backgroundColorSwatch,
@@ -962,8 +965,10 @@ class HomeDrawer extends StatelessWidget {
           _buildColorPickerRow(
             context,
             icon: Icons.palette_rounded,
-            title: 'Primary App Colour',
-            subtitle: isDarkMode ? 'Saved for Normal Mode' : 'App bars, headers & key UI',
+            title: AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('settings.primaryColor'),
+            subtitle: isDarkMode
+                ? AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('appearance.savedForNormal')
+                : AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('appearance.primary.subtitle'),
             previewChip: _PrimaryColorPreviewChip(
               color: primaryColorSwatch,
               isDarkMode: isDark,
@@ -975,8 +980,10 @@ class HomeDrawer extends StatelessWidget {
           _buildColorPickerRow(
             context,
             icon: Icons.format_size_rounded,
-            title: 'Global Text Colour',
-            subtitle: isDarkMode ? 'Saved for Normal Mode' : 'Text across the entire app',
+            title: AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('appearance.globalText'),
+            subtitle: isDarkMode
+                ? AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('appearance.savedForNormal')
+                : AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('appearance.globalText.subtitle'),
             previewChip: _TextColorPreviewChip(
               color: textColorSwatch,
               isDarkMode: isDark,
@@ -988,8 +995,10 @@ class HomeDrawer extends StatelessWidget {
           _buildColorPickerRow(
             context,
             icon: Icons.format_color_text_rounded,
-            title: 'Card Text Colour',
-            subtitle: isDarkMode ? 'Saved for Normal Mode' : 'Colour of text on AAC cards',
+            title: AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('appearance.cardText'),
+            subtitle: isDarkMode
+                ? AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('appearance.savedForNormal')
+                : AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('appearance.cardText.subtitle'),
             previewChip: _CardTextColorPreviewChip(
               color: cardTextColorSwatch,
               isDarkMode: isDark,
@@ -1001,8 +1010,10 @@ class HomeDrawer extends StatelessWidget {
           _buildColorPickerRow(
             context,
             icon: Icons.label_outline_rounded,
-            title: 'Card Label Colour (Global)',
-            subtitle: isDarkMode ? 'Saved for Normal Mode' : 'Background colour of the text label on cards',
+            title: AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('appearance.cardLabelBg'),
+            subtitle: isDarkMode
+                ? AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('appearance.savedForNormal')
+                : AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('appearance.cardLabelBg.subtitle'),
             previewChip: _CardLabelColorPreviewChip(
               color: cardLabelBgColorSwatch,
               isDarkMode: isDark,
@@ -1014,8 +1025,10 @@ class HomeDrawer extends StatelessWidget {
           _buildColorPickerRow(
             context,
             icon: Icons.layers_rounded,
-            title: 'Board Background Colour',
-            subtitle: isDarkMode ? 'Saved for Normal Mode' : 'Background of communication boards',
+            title: AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('appearance.boardBg'),
+            subtitle: isDarkMode
+                ? AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('appearance.savedForNormal')
+                : AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('appearance.boardBg.subtitle'),
             previewChip: _BackgroundColorPreviewChip(
               color: backgroundColorSwatch,
               isDarkMode: isDark,
@@ -1028,8 +1041,8 @@ class HomeDrawer extends StatelessWidget {
           _buildColorPickerRow(
             context,
             icon: Icons.chat_bubble_outline_rounded,
-            title: 'Text-to-Speech Bar Colour',
-            subtitle: 'Customise the sentence bar background',
+            title: AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('appearance.ttsBarColor'),
+            subtitle: AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('appearance.ttsBarColor.subtitle'),
             previewChip: _TtsBarColorPreviewChip(
               color: ttsBarColorSwatch,
               isDarkMode: isDark,
@@ -1174,7 +1187,7 @@ class HomeDrawer extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Colour Vision Support',
+                  AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('colorVision.title'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -1188,8 +1201,8 @@ class HomeDrawer extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           _ColorBlindRadioOption(
-            title: 'Normal (Custom Colours)',
-            subtitle: 'Keep default & customized colours',
+            title: AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('colorVision.normal'),
+            subtitle: AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('colorVision.normal.subtitle'),
             selected: !isColorBlindMode,
             onTap: () => onChangeColorBlindMode(false),
             preview: ColorVisionPreviewChip(
@@ -1199,10 +1212,10 @@ class HomeDrawer extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           _ColorBlindRadioOption(
-            title: 'Colour-Blind Safe Mode',
+            title: AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('colorVision.safeMode'),
             subtitle: isColorBlindMode
                 ? _getColorBlindSubtitle()
-                : 'High-contrast colour-safe palette',
+                : AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('colorVision.safeMode.subtitle'),
             selected: isColorBlindMode,
             onTap: () {
               if (!isColorBlindMode) {
@@ -1265,7 +1278,7 @@ class HomeDrawer extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Online Features',
+                        AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('settings.onlineFeatures'),
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
@@ -1274,8 +1287,8 @@ class HomeDrawer extends StatelessWidget {
                       ),
                       Text(
                         isOnlineEnabled
-                            ? 'Active (Smart Image Search Enabled)'
-                            : 'OFF (100% Strict Offline Privacy)',
+                            ? AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('settings.onlineFeatures.on')
+                            : AppStrings.of(appLanguage ?? AppLocalization.appLanguage).t('settings.onlineFeatures.off'),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,

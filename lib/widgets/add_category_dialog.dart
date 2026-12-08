@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/aac_card_model.dart';
+import '../services/app_localization_service.dart';
 import '../utils/card_image.dart';
 import 'dialog_scrollbar.dart';
 import 'preview/live_preview_panel.dart';
@@ -381,8 +382,9 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
     final isKeyboardOpen = keyboardInset > 60;
     final accentColor = Color(_selectedColorValue);
 
+    final s = AppStrings.current;
     final categoryNameDisplay = _nameController.text.trim().isEmpty
-        ? 'Category Name'
+        ? s.t('category.name')
         : _nameController.text.trim();
 
     final filteredList = _filteredCards;
@@ -395,7 +397,7 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
     final headerWidget = StyledDialogHeader(
       icon: Icons.create_new_folder_rounded,
       accentColor: accentColor,
-      title: 'Add New Category',
+      title: s.t('settings.addNewCategory'),
       subtitle: 'Create, customize & assign cards',
       trailing: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
@@ -427,7 +429,7 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(s.t('common.cancel')),
         ),
         TextButton(
           style: TextButton.styleFrom(
@@ -436,7 +438,7 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
           onPressed: _resetForm,
-          child: const Text('Reset'),
+          child: Text(s.t('common.reset')),
         ),
         const SizedBox(width: 6),
         Expanded(
@@ -456,8 +458,8 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
                 icon: const Icon(Icons.add_rounded, size: 18),
                 label: Text(
                   _selectedCardIds.isEmpty
-                      ? 'Add Category'
-                      : 'Add Category (${_selectedCardIds.length})',
+                      ? s.t('category.createBtn')
+                      : '${s.t('category.createBtn')} (${_selectedCardIds.length})',
                   overflow: TextOverflow.ellipsis,
                 ),
                 onPressed: _canSubmit ? _submit : null,
@@ -662,7 +664,7 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
                 autofocus: false,
                 textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
-                  labelText: 'Category Name',
+                  labelText: s.t('category.name'),
                   hintText: 'e.g., Food, School, Emotions',
                   prefixIcon: Icon(_selectedIcon, color: accentColor),
                   suffixIcon: _nameController.text.isNotEmpty
@@ -699,7 +701,7 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
                   ),
                   const SizedBox(width: 5),
                   Text(
-                    'QUICK PRESETS',
+                    s.t('category.quickPresets').toUpperCase(),
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w800,
@@ -776,7 +778,7 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
                   ),
                   const SizedBox(width: 5),
                   Text(
-                    'CHOOSE ICON',
+                    s.t('category.chooseIcon').toUpperCase(),
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w800,
@@ -855,7 +857,7 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
                   ),
                   const SizedBox(width: 5),
                   Text(
-                    'COLOUR ACCENT',
+                    s.t('category.colorAccent').toUpperCase(),
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w800,
@@ -941,7 +943,7 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
                         const SizedBox(width: 5),
                         Flexible(
                           child: Text(
-                            'ASSIGN CARDS TO CATEGORY',
+                            s.t('category.assignCards').toUpperCase(),
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 10.5,
@@ -972,7 +974,7 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
               TextField(
                 controller: _searchController,
                 decoration: InputDecoration(
-                  hintText: 'Search cards to assign...',
+                  hintText: s.t('category.searchCards'),
                   prefixIcon: const Icon(Icons.search_rounded, size: 20),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
@@ -1026,7 +1028,7 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
                       onPressed: _selectAllFiltered,
                       icon: const Icon(Icons.done_all_rounded, size: 15),
                       label: Text(
-                        'Select All (${filteredList.length})',
+                        '${s.t('category.selectAll')} (${filteredList.length})',
                         style: const TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
@@ -1049,9 +1051,9 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
                       ),
                       onPressed: _clearSelected,
                       icon: const Icon(Icons.clear_all_rounded, size: 15),
-                      label: const Text(
-                        'Clear Selection',
-                        style: TextStyle(
+                      label: Text(
+                        s.t('category.clearSelection'),
+                        style: const TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
                         ),

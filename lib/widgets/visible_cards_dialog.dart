@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/aac_card_model.dart';
+import '../services/app_localization_service.dart';
 import '../utils/card_image.dart';
 import 'dialog_scrollbar.dart';
 import 'preview/live_preview_panel.dart';
@@ -312,9 +313,10 @@ class _VisibleCardsDialogState extends State<VisibleCardsDialog> {
         .where((c) => currentSelectedIds.contains(c.id))
         .length;
 
+    final s = AppStrings.current;
     final headerWidget = StyledDialogHeader(
       icon: Icons.remove_red_eye_rounded,
-      title: isRoot ? 'Visible Cards' : 'Manage Sub-cards',
+      title: isRoot ? s.t('visibleCards.title') : 'Manage Sub-cards',
       subtitle: isRoot
           ? 'Choose cards shown on your board'
           : 'Show or hide individual cards',
@@ -459,16 +461,16 @@ class _VisibleCardsDialogState extends State<VisibleCardsDialog> {
       if (isRoot) ...[
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(s.t('common.cancel')),
         ),
         if (currentCards.isNotEmpty)
           TextButton(
             onPressed: _handleReset,
-            child: const Text('Reset'),
+            child: Text(s.t('common.reset')),
           ),
         FilledButton(
           onPressed: _handleDone,
-          child: const Text('Done'),
+          child: Text(s.t('common.done')),
         ),
       ] else ...[
         OutlinedButton.icon(
@@ -480,11 +482,11 @@ class _VisibleCardsDialogState extends State<VisibleCardsDialog> {
           ),
           onPressed: _navigateBack,
           icon: const Icon(Icons.arrow_back_rounded, size: 16),
-          label: const Text('Back'),
+          label: Text(s.t('common.back')),
         ),
         FilledButton(
           onPressed: _handleDone,
-          child: const Text('Done'),
+          child: Text(s.t('common.done')),
         ),
       ],
     ];

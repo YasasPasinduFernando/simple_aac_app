@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/aac_card_model.dart';
 import '../models/category_metadata.dart';
+import '../services/app_localization_service.dart';
 import '../utils/card_image.dart';
 import '../utils/category_helper.dart';
 import 'dialog_scrollbar.dart';
@@ -299,7 +300,7 @@ class _SelectCategoryDialogState extends State<SelectCategoryDialog> {
                   children: [
                     StyledDialogHeader(
                       iconWidget: _build4ColorGridIcon(),
-                      title: 'Choose Categories',
+                      title: AppStrings.current.t('settings.chooseCategories'),
                       subtitle: 'Select the categories to show on your board',
                     ),
                     SizedBox(height: isTight ? 10 : 14),
@@ -782,9 +783,9 @@ class _SelectCategoryDialogState extends State<SelectCategoryDialog> {
                       children: [
                         TextButton(
                           onPressed: () => Navigator.pop(context),
-                          child: const Text(
-                            'Cancel',
-                            style: TextStyle(
+                          child: Text(
+                            AppStrings.current.t('common.cancel'),
+                            style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
                             ),

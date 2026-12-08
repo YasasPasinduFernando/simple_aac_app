@@ -3,10 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simple_aac_app/models/aac_card_model.dart';
 import 'package:simple_aac_app/pages/card_search_page.dart';
+import 'package:simple_aac_app/pages/recycle_bin_page.dart';
 import 'package:simple_aac_app/services/app_localization_service.dart';
 import 'package:simple_aac_app/services/card_search_service.dart';
 import 'package:simple_aac_app/utils/card_search_strings.dart';
+import 'package:simple_aac_app/widgets/color_vision_dialog.dart';
 import 'package:simple_aac_app/widgets/home_drawer.dart';
+import 'package:simple_aac_app/widgets/personalize_setup_dialog.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -214,7 +217,17 @@ void main() {
               placeholderRegex.allMatches(raw).map((m) => m.group(0)!).toSet();
           expect(localePlaceholders, enPlaceholders,
               reason: 'Placeholder mismatch for "$key" in "$locale"');
-          expect(AppStrings.of(locale).t(key, {'count': '2', 'version': '2.0.1', 'card': 'A', 'dest': 'B', 'seconds': '30'}),
+          expect(
+              AppStrings.of(locale).t(key, {
+                'count': '2',
+                'version': '2.0.1',
+                'card': 'A',
+                'dest': 'B',
+                'seconds': '30',
+                'engine': 'Google',
+                'locale': 'en-US',
+                'percent': '100',
+              }),
               isNot(equals(key)));
         }
       }
@@ -257,6 +270,217 @@ void main() {
         boardLanguage: 'si',
       );
       expect(searchMatches, hasLength(1));
+    });
+  });
+
+  group('PersonalizeSetupDialog & Remaining Dialog Localization', () {
+    testWidgets(
+        'PersonalizeSetupDialog separates Board Language and App Language independently',
+        (tester) async {
+      PersonalizeSetupResult? capturedResult;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => ElevatedButton(
+                onPressed: () async {
+                  capturedResult = await PersonalizeSetupDialog.show(
+                    ctx,
+                    initialLanguage: 'en',
+                    initialAppLanguage: 'en',
+                    isFirstLaunch: false,
+                  );
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      // Renamed Board Language header + compact App Language selector visible
+      expect(find.text('Select AAC Board Language'), findsOneWidget);
+      expect(find.text('App Language'), findsOneWidget);
+      expect(find.byKey(const Key('personalize_app_lang_si')), findsOneWidget);
+      expect(find.byKey(const Key('personalize_app_lang_ta')), findsOneWidget);
+
+      // Select Sinhala App Language -> UI previews Sinhala immediately while Board stays English
+      await tester.tap(find.byKey(const Key('personalize_app_lang_si')));
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.of('si').t('personalize.title')), findsOneWidget);
+      expect(find.text('Hello'), findsOneWidget);
+
+      // Select Tamil Board Language -> Live preview switches to Tamil while App UI stays Sinhala
+      await tester.tap(find.text('தமிழ்').first);
+      await tester.pumpAndSettle();
+      expect(find.text('வணக்கம்'), findsOneWidget);
+      expect(find.text(AppStrings.of('si').t('personalize.title')), findsOneWidget);
+
+      // Tap Continue -> returns both languages independently
+      final continueBtn = find.text(AppStrings.of('si').t('common.continue'));
+      await tester.ensureVisible(continueBtn);
+      await tester.tap(continueBtn);
+      await tester.pumpAndSettle();
+
+      expect(capturedResult, isNotNull);
+      expect(capturedResult!.appLanguage, 'si');
+      expect(capturedResult!.language, 'ta');
+    });
+
+    testWidgets('PersonalizeSetupDialog Use Defaults resets both languages to English',
+        (tester) async {
+      PersonalizeSetupResult? capturedResult;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => ElevatedButton(
+                onPressed: () async {
+                  capturedResult = await PersonalizeSetupDialog.show(
+                    ctx,
+                    initialLanguage: 'si',
+                    initialAppLanguage: 'ta',
+                    isFirstLaunch: false,
+                  );
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      final defaultsBtn = find.text(AppStrings.of('ta').t('personalize.useDefaults'));
+      await tester.ensureVisible(defaultsBtn);
+      await tester.tap(defaultsBtn);
+      await tester.pumpAndSettle();
+
+      expect(capturedResult, isNotNull);
+      expect(capturedResult!.language, 'en');
+      expect(capturedResult!.appLanguage, 'en');
+    });
+
+    testWidgets('ColorVisionDialog and RecycleBinPage localize in Sinhala and Tamil',
+        (tester) async {
+      for (final lang in ['si', 'ta']) {
+        AppLocalization.setForTesting(appLanguage: lang, boardLanguage: 'en');
+        final s = AppStrings.of(lang);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey('drawer_test_$lang'),
+            home: Scaffold(
+              body: ColorVisionDialog(
+                initialColorBlind: false,
+                initialType: 'universal',
+                initialBorderWidth: 2.5,
+                initialBorderColor: 'auto',
+                initialBoldText: true,
+                initialFilterImages: true,
+                isDarkMode: false,
+                onApply: (_, __, ___, ____, _____, ______) {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(s.t('colorVision.title')), findsOneWidget);
+        expect(find.text(s.t('common.apply')), findsOneWidget);
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: RecycleBinPage(
+              activeCards: [],
+              currentLanguage: 'en',
+              themePrimary: Color(0xFF0277BD),
+              themeText: Colors.black,
+              initialEntriesForTesting: [],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(s.t('recycle.title')), findsOneWidget);
+        expect(find.text(s.t('recycle.empty')), findsOneWidget);
+      }
+    });
+
+    testWidgets('HomeDrawer renders Sinhala and Tamil section headers and items',
+        (tester) async {
+      for (final lang in ['si', 'ta']) {
+        AppLocalization.setForTesting(appLanguage: lang, boardLanguage: 'en');
+        final s = AppStrings.of(lang);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey('drawer_test_$lang'),
+            home: Scaffold(
+              body: HomeDrawer(
+                selectedCategory: 'All',
+                currentLanguageLabel: 'English',
+                gridColumns: 2,
+                visibleCardsLabel: 'All cards',
+                isEditMode: false,
+                showTtsInput: true,
+                orientationLabel: 'Portrait',
+                fullScreen: false,
+                headerColor: Colors.blue,
+                headerTextColor: Colors.white,
+                hideTtsText: false,
+                useImageOverlayLabel: false,
+                applyTextColorToCards: false,
+                isDarkMode: false,
+                isColorBlindMode: false,
+                primaryColorSwatch: Colors.blue,
+                textColorSwatch: Colors.white,
+                backgroundColorSwatch: Colors.white,
+                isOnlineEnabled: false,
+                onToggleOnline: (_) {},
+                onToggleDarkMode: (_) {},
+                onChangeColorBlindMode: (_) {},
+                onSelectCategory: () {},
+                onAddCategory: () {},
+                onToggleEdit: () {},
+                onToggleTtsInput: () {},
+                onToggleTtsText: () {},
+                onToggleCardImageLabel: () {},
+                onToggleApplyTextColorToCards: () {},
+                onChangeOrientation: () {},
+                onPickPrimaryColor: () {},
+                onPickTextColor: () {},
+                onPickBackgroundColor: () {},
+                onShowTtsBarSize: () {},
+                onToggleFullScreen: () {},
+                onShowLanguage: () {},
+                onShowAppLanguage: () {},
+                onShowGrid: () {},
+                onShowVisibleCount: () {},
+                onBackup: () {},
+                onRestore: () {},
+                onResetSettings: () {},
+                onShowAbout: () {},
+                onShowOfflineSpeech: () {},
+                languageCode: 'en',
+                appLanguage: lang,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(s.t('settings.section.connectivity')), findsOneWidget);
+        expect(find.text(s.t('settings.section.commSpeech')), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text(s.t('speech.title')),
+          200,
+        );
+        expect(find.text(s.t('speech.title')), findsOneWidget);
+      }
     });
   });
 }

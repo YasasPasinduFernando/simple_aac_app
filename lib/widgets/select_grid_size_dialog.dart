@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/aac_card_model.dart';
+import '../services/app_localization_service.dart';
 import 'dialog_scrollbar.dart';
 import 'preview/grid_density_preview.dart';
 
@@ -182,7 +183,7 @@ class _SelectGridSizeDialogState extends State<SelectGridSizeDialog> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'Select Grid Size',
+                            AppStrings.current.t('grid.selectSizeTitle'),
                             style: TextStyle(
                               fontSize: 19,
                               fontWeight: FontWeight.w700,
@@ -506,7 +507,7 @@ class _SelectGridSizeDialogState extends State<SelectGridSizeDialog> {
                         ),
                         onPressed: () => Navigator.of(context).pop(),
                         child: Text(
-                          'Cancel',
+                          AppStrings.current.t('common.cancel'),
                           style: TextStyle(
                             color: isDark ? Colors.white : const Color(0xFF334155),
                             fontWeight: FontWeight.w700,
@@ -529,7 +530,7 @@ class _SelectGridSizeDialogState extends State<SelectGridSizeDialog> {
                         ),
                         onPressed: () => _updateColumns(2),
                         child: Text(
-                          'Reset',
+                          AppStrings.current.t('common.reset'),
                           style: TextStyle(
                             color: isDark ? Colors.white : const Color(0xFF334155),
                             fontWeight: FontWeight.w700,
@@ -549,9 +550,9 @@ class _SelectGridSizeDialogState extends State<SelectGridSizeDialog> {
                           ),
                         ),
                         onPressed: _handleApply,
-                        child: const Text(
-                          'Apply',
-                          style: TextStyle(
+                        child: Text(
+                          AppStrings.current.t('common.apply'),
+                          style: const TextStyle(
                             fontWeight: FontWeight.w700,
                             color: Colors.white,
                           ),

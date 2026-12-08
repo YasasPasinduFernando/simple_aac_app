@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/aac_card_model.dart';
 import '../models/recycle_bin_entry.dart';
+import '../services/app_localization_service.dart';
 import '../services/recycle_bin_service.dart';
 import '../utils/card_image.dart';
 import '../widgets/dialog_scrollbar.dart';
@@ -106,17 +107,18 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
 
   void _confirmDeletePermanent(RecycleBinEntry entry) {
     final cardLabel = entry.card.getLabel(widget.currentLanguage);
+    final s = AppStrings.current;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Permanently?'),
+        title: Text(s.t('recycle.deleteForever')),
         content: Text(
           'Remove "$cardLabel" forever? This action cannot be undone.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(s.t('common.cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red.shade600),
@@ -142,7 +144,7 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
                 );
               }
             },
-            child: const Text('Delete'),
+            child: Text(s.t('common.delete')),
           ),
         ],
       ),
@@ -150,17 +152,18 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
   }
 
   void _confirmEmptyRecycleBin() {
+    final s = AppStrings.current;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Empty Recycle Bin?'),
+        title: Text(s.t('recycle.emptyConfirm')),
         content: const Text(
           'All deleted cards and folders will be permanently removed. This cannot be undone.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(s.t('common.cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red.shade600),
@@ -185,7 +188,7 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
                 );
               }
             },
-            child: const Text('Empty'),
+            child: Text(s.t('recycle.emptyBtn')),
           ),
         ],
       ),
@@ -327,9 +330,9 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text(
-                        'Recycle Bin',
-                        style: TextStyle(
+                      Text(
+                        AppStrings.current.t('recycle.title'),
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
@@ -600,9 +603,9 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 icon: const Icon(Icons.replay_rounded, size: 15),
-                label: const Text(
-                  'Restore',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                label: Text(
+                  AppStrings.current.t('recycle.restore'),
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
                 ),
                 onPressed: () => _restoreEntry(entry),
               ),
@@ -629,9 +632,9 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
             ),
             icon: const Icon(Icons.delete_outline_rounded, size: 18),
-            label: const Text(
-              'Empty Recycle Bin',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+            label: Text(
+              AppStrings.current.t('recycle.emptyConfirm').replaceAll('?', ''),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
             ),
             onPressed: _confirmEmptyRecycleBin,
           ),
@@ -681,7 +684,7 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Your Recycle Bin is empty',
+              AppStrings.current.t('recycle.empty'),
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.bold,

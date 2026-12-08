@@ -406,6 +406,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         final result = await PersonalizeSetupDialog.show(
           context,
           initialLanguage: currentLanguage,
+          initialAppLanguage: AppLocalization.appLanguage,
           initialAppBarColor: Color(_themePrimaryColor),
           initialBoardColor: Color(_themeBackgroundColor),
           isFirstLaunch: true,
@@ -421,6 +422,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             });
             await prefs.setString('language', currentLanguage);
             await AppLocalization.setBoardLanguage(currentLanguage,
+                providedPrefs: prefs);
+            await AppLocalization.setAppLanguage(result.appLanguage,
                 providedPrefs: prefs);
             await prefs.setInt('themePrimaryColor', _themePrimaryColor);
             await prefs.setInt('themeBackgroundColor', _themeBackgroundColor);
@@ -2052,11 +2055,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               ('ta', 'Tamil (தமிழ்)', 'ta-IN'),
             ];
 
+            final s = AppStrings.current;
             return ResponsiveScrollDialog(
-              title: const StyledDialogHeader(
+              title: StyledDialogHeader(
                 icon: Icons.record_voice_over_rounded,
-                title: 'Offline Speech Test',
-                subtitle: 'Test voice output & verify offline speech engine',
+                title: s.t('speech.title'),
+                subtitle: s.t('speech.subtitle'),
               ),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -2066,7 +2070,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: Text(
-                        'Engine: ${report!.defaultEngine}',
+                        s.t('speech.engine', {'engine': report!.defaultEngine!}),
                         style: Theme.of(dialogContext).textTheme.bodySmall,
                       ),
                     ),
@@ -2077,12 +2081,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         final offlineReady = status?.hasOfflineVoice ?? false;
                         final available = status?.isLanguageAvailable ?? false;
                         final sub = status == null
-                            ? 'Checking device speech engine...'
+                            ? s.t('speech.checking')
                             : (offlineReady
-                                ? 'Offline voice ready ($locale)'
+                                ? s.t('speech.readyOffline', {'locale': locale})
                                 : (available
-                                    ? 'Voice ready ($locale, uses device fallback)'
-                                    : 'Language pack not installed ($locale)'));
+                                    ? s.t('speech.readyFallback',
+                                        {'locale': locale})
+                                    : s.t('speech.notInstalled',
+                                        {'locale': locale})));
                         return DialogOptionTile(
                           icon: offlineReady || available
                               ? Icons.volume_up_rounded
@@ -2117,7 +2123,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       unawaited(SpeechEngine.instance.openSystemTtsInstaller());
                     },
                     icon: const Icon(Icons.download_rounded, size: 18),
-                    label: const Text('Install Voices'),
+                    label: Text(s.t('speech.installVoices')),
                   ),
                 OutlinedButton.icon(
                   onPressed: () {
@@ -2129,11 +2135,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     unawaited(_speak(sample));
                   },
                   icon: const Icon(Icons.volume_up_rounded, size: 18),
-                  label: const Text('Test Voice'),
+                  label: Text(s.t('speech.testVoice')),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Done'),
+                  child: Text(s.t('common.done')),
                 ),
               ],
             );
@@ -2250,12 +2256,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void _confirmResetSettings() {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) {
+        final s = AppStrings.current;
+        return AlertDialog(
         insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
         title: StyledDialogHeader(
           icon: Icons.restart_alt_rounded,
-          title: 'Reset Settings',
-          subtitle: 'Restore default look & layout',
+          title: s.t('settings.resetSettings'),
+          subtitle: s.t('reset.subtitle'),
           accentColor: Colors.orange.shade700,
         ),
         content: Column(
@@ -2274,10 +2282,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   Icon(Icons.tune_rounded,
                       color: Colors.orange.shade700, size: 20),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Resets grid size, colours, language & layout to defaults.',
-                      style: TextStyle(fontSize: 12.5, height: 1.35),
+                      s.t('reset.warning'),
+                      style: const TextStyle(fontSize: 12.5, height: 1.35),
                     ),
                   ),
                 ],
@@ -2296,10 +2304,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   Icon(Icons.verified_user_rounded,
                       color: Colors.green.shade700, size: 20),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Your AAC cards, photos & voice recordings stay safe.',
-                      style: TextStyle(fontSize: 12.5, height: 1.35),
+                      s.t('reset.safeNotice'),
+                      style: const TextStyle(fontSize: 12.5, height: 1.35),
                     ),
                   ),
                 ],
@@ -2310,7 +2318,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: Text(s.t('common.cancel')),
           ),
           FilledButton.icon(
             style: FilledButton.styleFrom(
@@ -2318,7 +2326,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               foregroundColor: Colors.white,
             ),
             icon: const Icon(Icons.restart_alt_rounded, size: 18),
-            label: const Text('Reset'),
+            label: Text(s.t('common.reset')),
             onPressed: () {
               debugPrint(
                 '[HomePage] resetting settings only; card data is preserved',
@@ -2328,7 +2336,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             },
           ),
         ],
-      ),
+      );
+      },
     );
   }
 
@@ -3593,6 +3602,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final result = await PersonalizeSetupDialog.show(
       context,
       initialLanguage: currentLanguage,
+      initialAppLanguage: AppLocalization.appLanguage,
       initialAppBarColor: Color(_themePrimaryColor),
       initialBoardColor: Color(_themeBackgroundColor),
       isFirstLaunch: false,
@@ -3605,6 +3615,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       });
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('language', currentLanguage);
+      await AppLocalization.setBoardLanguage(currentLanguage,
+          providedPrefs: prefs);
+      await AppLocalization.setAppLanguage(result.appLanguage,
+          providedPrefs: prefs);
       await prefs.setInt('themePrimaryColor', _themePrimaryColor);
       await prefs.setInt('themeBackgroundColor', _themeBackgroundColor);
       await _saveCards();
@@ -3674,17 +3688,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       builder: (context) => StatefulBuilder(
         builder: (context, setLocalState) {
           final colorScheme = Theme.of(context).colorScheme;
+          final s = AppStrings.current;
           return ResponsiveScrollDialog(
-            title: const StyledDialogHeader(
+            title: StyledDialogHeader(
               icon: Icons.text_increase_rounded,
-              title: 'TTS Bar Settings',
-              subtitle: 'Configure size, Delete & Clear action buttons',
+              title: s.t('settings.ttsBar'),
+              subtitle: s.t('ttsBar.subtitle'),
             ),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                   LivePreviewPanel(
-                    title: 'LIVE PREVIEW',
+                    title: s.t('common.livePreview').toUpperCase(),
                     icon: Icons.record_voice_over_rounded,
                     minHeight: 80,
                     maxHeight: 140,
@@ -3715,7 +3730,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      'Size: ${(tempSize * 100).round()}%',
+                      s.t('ttsBar.sizeLabel',
+                          {'percent': '${(tempSize * 100).round()}'}),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -3752,14 +3768,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             ),
                             secondary:
                                 const Icon(Icons.backspace_outlined, size: 20),
-                            title: const Text(
-                              'Show Delete Button',
-                              style: TextStyle(
+                            title: Text(
+                              s.t('settings.ttsBar.showDelete'),
+                              style: const TextStyle(
                                   fontSize: 14, fontWeight: FontWeight.w600),
                             ),
-                            subtitle: const Text(
-                              'Remove last tapped word card',
-                              style: TextStyle(fontSize: 12),
+                            subtitle: Text(
+                              s.t('settings.ttsBar.showDelete.subtitle'),
+                              style: const TextStyle(fontSize: 12),
                             ),
                             value: tempShowDelete,
                             onChanged: (value) {
@@ -3781,14 +3797,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             ),
                             secondary:
                                 const Icon(Icons.clear_rounded, size: 20),
-                            title: const Text(
-                              'Show Clear Button',
-                              style: TextStyle(
+                            title: Text(
+                              s.t('settings.ttsBar.showClear'),
+                              style: const TextStyle(
                                   fontSize: 14, fontWeight: FontWeight.w600),
                             ),
-                            subtitle: const Text(
-                              'Clear entire sentence bar',
-                              style: TextStyle(fontSize: 12),
+                            subtitle: Text(
+                              s.t('settings.ttsBar.showClear.subtitle'),
+                              style: const TextStyle(fontSize: 12),
                             ),
                             value: tempShowClear,
                             onChanged: (value) {
@@ -3804,7 +3820,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel'),
+                child: Text(s.t('common.cancel')),
               ),
               TextButton(
                 onPressed: () {
@@ -3814,7 +3830,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     tempShowClear = true;
                   });
                 },
-                child: const Text('Reset'),
+                child: Text(s.t('common.reset')),
               ),
               FilledButton(
                 onPressed: () {
@@ -3826,7 +3842,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   _saveCards();
                   Navigator.pop(context);
                 },
-                child: const Text('Apply'),
+                child: Text(s.t('common.apply')),
               ),
             ],
           );
@@ -5428,7 +5444,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
           title: StyledDialogHeader(
             icon: Icons.forum_rounded,
-            title: 'About Simple AAC',
+            title: AppStrings.current.t('settings.about'),
             subtitle: 'Simple AAC Sri Lanka • v${AppVersion.versionName}',
           ),
           content: SingleChildScrollView(
@@ -5443,7 +5459,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Text(
-                    'Created to support Sri Lankan children with speech and communication difficulties using an accessible, offline-ready communication board.',
+                    AppStrings.current.t('about.description'),
                     style: TextStyle(
                       fontSize: 13,
                       height: 1.4,
@@ -5480,7 +5496,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           actions: [
             FilledButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Close'),
+              child: Text(AppStrings.current.t('common.close')),
             ),
           ],
         );

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
+import '../services/app_localization_service.dart';
 import 'dialog_scrollbar.dart';
 
 enum ColorPickerPreviewType {
@@ -1493,12 +1494,12 @@ class _ProfessionalColorPickerDialogState
               color: colorScheme.primary,
             ),
             const SizedBox(width: 8),
-            const Expanded(
+            Expanded(
               child: Text(
-                'Quick colours',
+                AppStrings.current.t('colorPicker.quickColors'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
@@ -1583,12 +1584,12 @@ class _ProfessionalColorPickerDialogState
                 color: colorScheme.primary,
               ),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Custom colour',
+                  AppStrings.current.t('colorPicker.customColor'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1745,7 +1746,7 @@ class _ProfessionalColorPickerDialogState
               borderRadius: BorderRadius.circular(12),
             ),
           ),
-          child: const Text('Cancel'),
+          child: Text(AppStrings.current.t('common.cancel')),
         ),
         if (widget.defaultColor != null)
           TextButton(
@@ -1759,7 +1760,7 @@ class _ProfessionalColorPickerDialogState
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
-            child: const Text('Reset'),
+            child: Text(AppStrings.current.t('common.reset')),
           ),
         FilledButton.icon(
           onPressed: () {
@@ -1774,7 +1775,7 @@ class _ProfessionalColorPickerDialogState
             ),
           ),
           icon: const Icon(Icons.check_rounded, size: 18),
-          label: const Text('Apply'),
+          label: Text(AppStrings.current.t('common.apply')),
         ),
       ],
     );

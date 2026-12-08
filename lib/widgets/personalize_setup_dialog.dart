@@ -1,15 +1,18 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../services/app_localization_service.dart';
 import 'dialog_scrollbar.dart';
 
 /// Result returned from the PersonalizeSetupDialog.
 class PersonalizeSetupResult {
   final String language;
+  final String appLanguage;
   final Color appBarColor;
   final Color boardColor;
 
   const PersonalizeSetupResult({
     required this.language,
+    this.appLanguage = 'en',
     required this.appBarColor,
     required this.boardColor,
   });
@@ -35,6 +38,7 @@ class BoardColorOption {
 /// 6. Safe persistence and re-configurability anytime from Settings.
 class PersonalizeSetupDialog extends StatefulWidget {
   final String initialLanguage;
+  final String initialAppLanguage;
   final Color initialAppBarColor;
   final Color initialBoardColor;
   final bool isFirstLaunch;
@@ -42,6 +46,7 @@ class PersonalizeSetupDialog extends StatefulWidget {
   const PersonalizeSetupDialog({
     Key? key,
     this.initialLanguage = 'en',
+    this.initialAppLanguage = 'en',
     this.initialAppBarColor = const Color(0xFF0277BD),
     this.initialBoardColor = const Color(0xFFFFFFFF),
     this.isFirstLaunch = true,
@@ -69,6 +74,7 @@ class PersonalizeSetupDialog extends StatefulWidget {
   static Future<PersonalizeSetupResult?> show(
     BuildContext context, {
     String initialLanguage = 'en',
+    String initialAppLanguage = 'en',
     Color initialAppBarColor = const Color(0xFF0277BD),
     Color initialBoardColor = const Color(0xFFFFFFFF),
     bool isFirstLaunch = true,
@@ -81,6 +87,7 @@ class PersonalizeSetupDialog extends StatefulWidget {
       enableDrag: !isFirstLaunch,
       builder: (ctx) => PersonalizeSetupDialog(
         initialLanguage: initialLanguage,
+        initialAppLanguage: initialAppLanguage,
         initialAppBarColor: initialAppBarColor,
         initialBoardColor: initialBoardColor,
         isFirstLaunch: isFirstLaunch,
@@ -94,6 +101,7 @@ class PersonalizeSetupDialog extends StatefulWidget {
 
 class _PersonalizeSetupDialogState extends State<PersonalizeSetupDialog> {
   late String _selectedLanguage;
+  late String _selectedAppLanguage;
   late Color _selectedAppBarColor;
   late Color _selectedBoardColor;
   late final ScrollController _scrollController;
@@ -104,6 +112,9 @@ class _PersonalizeSetupDialogState extends State<PersonalizeSetupDialog> {
     _scrollController = ScrollController();
     _selectedLanguage = ['en', 'si', 'ta'].contains(widget.initialLanguage)
         ? widget.initialLanguage
+        : 'en';
+    _selectedAppLanguage = ['en', 'si', 'ta'].contains(widget.initialAppLanguage)
+        ? widget.initialAppLanguage
         : 'en';
 
     // Find closest matching app bar color or fallback to default
@@ -131,6 +142,7 @@ class _PersonalizeSetupDialogState extends State<PersonalizeSetupDialog> {
     Navigator.of(context).pop(
       const PersonalizeSetupResult(
         language: 'en',
+        appLanguage: 'en',
         appBarColor: Color(0xFF0277BD),
         boardColor: Color(0xFFFFFFFF),
       ),
@@ -141,6 +153,7 @@ class _PersonalizeSetupDialogState extends State<PersonalizeSetupDialog> {
     Navigator.of(context).pop(
       PersonalizeSetupResult(
         language: _selectedLanguage,
+        appLanguage: _selectedAppLanguage,
         appBarColor: _selectedAppBarColor,
         boardColor: _selectedBoardColor,
       ),
@@ -149,6 +162,7 @@ class _PersonalizeSetupDialogState extends State<PersonalizeSetupDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(_selectedAppLanguage);
     final mediaQuery = MediaQuery.of(context);
     final maxHeight = mediaQuery.size.height * 0.92;
 
@@ -183,19 +197,19 @@ class _PersonalizeSetupDialogState extends State<PersonalizeSetupDialog> {
                   children: [
                     _buildDragHandle(),
                     const SizedBox(height: 10),
-                    _buildHeader(),
+                    _buildHeader(s),
                     const SizedBox(height: 18),
-                    _buildLanguageSection(),
+                    _buildLanguageSection(s),
                     const SizedBox(height: 20),
-                    _buildAppBarColorSection(),
+                    _buildAppBarColorSection(s),
                     const SizedBox(height: 20),
-                    _buildBoardBackgroundSection(),
+                    _buildBoardBackgroundSection(s),
                     const SizedBox(height: 20),
-                    _buildLivePreviewSection(),
+                    _buildLivePreviewSection(s),
                     const SizedBox(height: 22),
-                    _buildFooterActions(),
+                    _buildFooterActions(s),
                     const SizedBox(height: 10),
-                    _buildSettingsHint(),
+                    _buildSettingsHint(s),
                   ],
                 ),
               ),
@@ -219,7 +233,7 @@ class _PersonalizeSetupDialogState extends State<PersonalizeSetupDialog> {
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(AppStrings s) {
     return Row(
       children: [
         Container(
@@ -236,23 +250,23 @@ class _PersonalizeSetupDialogState extends State<PersonalizeSetupDialog> {
           ),
         ),
         const SizedBox(width: 14),
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Personalize Simple AAC',
-                style: TextStyle(
+                s.t('personalize.title'),
+                style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
                   color: Color(0xFF0F172A),
                   letterSpacing: -0.2,
                 ),
               ),
-              SizedBox(height: 2),
+              const SizedBox(height: 2),
               Text(
-                'Choose your language and colours',
-                style: TextStyle(
+                s.t('personalize.subtitle'),
+                style: const TextStyle(
                   fontSize: 13.5,
                   color: Color(0xFF64748B),
                 ),
@@ -284,25 +298,27 @@ class _PersonalizeSetupDialogState extends State<PersonalizeSetupDialog> {
           ),
         ),
         const SizedBox(width: 10),
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 15.5,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF0F172A),
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(
+              fontSize: 15.5,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF0F172A),
+            ),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildLanguageSection() {
+  Widget _buildLanguageSection(AppStrings s) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildSectionHeader(
           icon: Icons.people_alt_outlined,
-          title: 'Select AAC Language',
+          title: s.t('personalize.boardLanguage'),
         ),
         const SizedBox(height: 12),
         Row(
@@ -314,7 +330,84 @@ class _PersonalizeSetupDialogState extends State<PersonalizeSetupDialog> {
             Expanded(child: _buildLanguageCard('ta', 'தமிழ்')),
           ],
         ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            const Icon(
+              Icons.translate_rounded,
+              color: Color(0xFF0284C7),
+              size: 16,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                s.t('settings.appLanguage'),
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 3),
+        Text(
+          s.t('settings.appLanguage.subtitle'),
+          style: const TextStyle(
+            fontSize: 12.5,
+            color: Color(0xFF64748B),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _buildAppLanguageChip('en', 'English'),
+            _buildAppLanguageChip('si', 'සිංහල'),
+            _buildAppLanguageChip('ta', 'தமிழ்'),
+          ],
+        ),
+        const SizedBox(height: 12),
+        const Divider(height: 1, color: Color(0xFFE2E8F0)),
       ],
+    );
+  }
+
+  Widget _buildAppLanguageChip(String code, String label) {
+    final isSelected = _selectedAppLanguage == code;
+    return Material(
+      color: isSelected ? const Color(0xFFF1F5F9) : Colors.transparent,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        key: Key('personalize_app_lang_$code'),
+        onTap: () {
+          setState(() {
+            _selectedAppLanguage = code;
+          });
+        },
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: isSelected
+                ? Border.all(color: const Color(0xFFCBD5E1), width: 1)
+                : null,
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              color: isSelected
+                  ? const Color(0xFF0F172A)
+                  : const Color(0xFF64748B),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -322,6 +415,7 @@ class _PersonalizeSetupDialogState extends State<PersonalizeSetupDialog> {
     final isSelected = _selectedLanguage == code;
 
     return GestureDetector(
+      key: Key('personalize_board_lang_$code'),
       onTap: () {
         setState(() {
           _selectedLanguage = code;
@@ -388,13 +482,13 @@ class _PersonalizeSetupDialogState extends State<PersonalizeSetupDialog> {
     );
   }
 
-  Widget _buildAppBarColorSection() {
+  Widget _buildAppBarColorSection(AppStrings s) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildSectionHeader(
           icon: Icons.palette_outlined,
-          title: 'App Bar & Menu Colour',
+          title: s.t('personalize.appBarColor'),
         ),
         const SizedBox(height: 12),
         Row(
@@ -445,13 +539,13 @@ class _PersonalizeSetupDialogState extends State<PersonalizeSetupDialog> {
     );
   }
 
-  Widget _buildBoardBackgroundSection() {
+  Widget _buildBoardBackgroundSection(AppStrings s) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildSectionHeader(
           icon: Icons.layers_outlined,
-          title: 'Board Background',
+          title: s.t('personalize.boardBg'),
         ),
         const SizedBox(height: 12),
         Row(
@@ -531,7 +625,7 @@ class _PersonalizeSetupDialogState extends State<PersonalizeSetupDialog> {
     );
   }
 
-  Widget _buildLivePreviewSection() {
+  Widget _buildLivePreviewSection(AppStrings s) {
     final helloLabel = switch (_selectedLanguage) {
       'si' => 'ආයුබෝවන්',
       'ta' => 'வணக்கம்',
@@ -549,7 +643,7 @@ class _PersonalizeSetupDialogState extends State<PersonalizeSetupDialog> {
       children: [
         _buildSectionHeader(
           icon: Icons.visibility_outlined,
-          title: 'Live Preview',
+          title: s.t('common.livePreview'),
         ),
         const SizedBox(height: 12),
         Container(
@@ -752,7 +846,7 @@ class _PersonalizeSetupDialogState extends State<PersonalizeSetupDialog> {
     );
   }
 
-  Widget _buildFooterActions() {
+  Widget _buildFooterActions(AppStrings s) {
     return Row(
       children: [
         Expanded(
@@ -765,9 +859,11 @@ class _PersonalizeSetupDialogState extends State<PersonalizeSetupDialog> {
                 side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
-              child: const Text(
-                'Use Defaults',
-                style: TextStyle(
+              child: Text(
+                s.t('personalize.useDefaults'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
                 ),
@@ -787,18 +883,22 @@ class _PersonalizeSetupDialogState extends State<PersonalizeSetupDialog> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 elevation: 0,
               ),
-              child: const Row(
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    'Continue',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
+                  Flexible(
+                    child: Text(
+                      s.t('common.continue'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
-                  SizedBox(width: 6),
-                  Icon(Icons.arrow_forward_rounded, size: 18),
+                  const SizedBox(width: 6),
+                  const Icon(Icons.arrow_forward_rounded, size: 18),
                 ],
               ),
             ),
@@ -808,17 +908,20 @@ class _PersonalizeSetupDialogState extends State<PersonalizeSetupDialog> {
     );
   }
 
-  Widget _buildSettingsHint() {
-    return const Row(
+  Widget _buildSettingsHint(AppStrings s) {
+    return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(Icons.settings_outlined, size: 13.5, color: Color(0xFF64748B)),
-        SizedBox(width: 5),
-        Text(
-          'Change anytime in Settings',
-          style: TextStyle(
-            fontSize: 12,
-            color: Color(0xFF64748B),
+        const Icon(Icons.settings_outlined, size: 13.5, color: Color(0xFF64748B)),
+        const SizedBox(width: 5),
+        Flexible(
+          child: Text(
+            s.t('personalize.settingsHint'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 12,
+              color: Color(0xFF64748B),
+            ),
           ),
         ),
       ],
