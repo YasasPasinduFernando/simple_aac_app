@@ -299,6 +299,8 @@ class AppStrings {
 
     // Caregiver Lock
     'caregiver.title': 'Caregiver Lock',
+    'caregiver.status.on': 'On · Caregiver protection active',
+    'caregiver.status.off': 'Off · Tap to set up',
     'caregiver.enable': 'Enable Caregiver Lock',
     'caregiver.disable': 'Disable Caregiver Lock',
     'caregiver.manage': 'Manage Caregiver Lock',
@@ -366,6 +368,7 @@ class AppStrings {
     'settings.cardTextSize': 'Card Text Size',
     'settings.chooseCategories': 'Choose Categories',
     'settings.addNewCategory': 'Add New Category',
+    'settings.addNewCategory.subtitle': 'Create a custom card category',
     'settings.starterPack.title': 'Starter Card Pack',
     'settings.starterPack.subtitle': '128 cards in 13 categories (Sri Lanka)',
     'settings.recycleBin.subtitle': 'Recover deleted cards for up to 30 days',
@@ -399,6 +402,8 @@ class AppStrings {
     'colorVision.normal.subtitle': 'Keep default & customized colours',
     'colorVision.safeMode': 'Colour-Blind Safe Mode',
     'colorVision.safeMode.subtitle': 'High-contrast colour-safe palette',
+    'colorVision.enabledSubtitle': 'Custom colour-safe palette & borders active',
+    'colorVision.disabledSubtitle': 'Disabled (Cards show standard default colours)',
 
     // Categories, Recycle Bin, Reset & About
     'category.name': 'Category Name',
@@ -410,8 +415,13 @@ class AppStrings {
     'category.selectAll': 'Select All',
     'category.clearSelection': 'Clear Selection',
     'category.createBtn': 'Add Category',
+    'category.dialogSubtitle': 'Create, customize & assign cards',
+    'category.chooseSubtitle': 'Select the categories to show on your board',
     'grid.selectSizeTitle': 'Select Grid Size',
+    'grid.selectSizeSubtitle': 'Choose card size & column density.',
     'visibleCards.title': 'Visible Cards',
+    'visibleCards.subtitleRoot': 'Choose cards shown on your board',
+    'visibleCards.subtitleSub': 'Show or hide individual cards',
     'recycle.title': 'Recycle Bin',
     'recycle.recentlyDeleted': 'Recently Deleted',
     'recycle.empty': 'Your Recycle Bin is empty',
@@ -602,6 +612,8 @@ class AppStrings {
 
     // Caregiver Lock
     'caregiver.title': 'Caregiver Lock',
+    'caregiver.status.on': 'On · Caregiver ආරක්ෂාව සක්‍රීයයි',
+    'caregiver.status.off': 'Off · සකසන්න Tap කරන්න',
     'caregiver.enable': 'Caregiver Lock On කරන්න',
     'caregiver.disable': 'Caregiver Lock Off කරන්න',
     'caregiver.manage': 'Caregiver Lock සැකසුම්',
@@ -669,6 +681,7 @@ class AppStrings {
     'settings.cardTextSize': 'කාඩ් අකුරු Size එක',
     'settings.chooseCategories': 'කාණ්ඩ තෝරන්න',
     'settings.addNewCategory': 'අලුත් කාණ්ඩයක් හදන්න',
+    'settings.addNewCategory.subtitle': 'ඔබේම card category එකක් හදන්න',
     'settings.starterPack.title': 'Starter Card Pack',
     'settings.starterPack.subtitle': 'කාණ්ඩ 13ක කාඩ් 128ක් (ශ්‍රී ලංකාව)',
     'settings.recycleBin.subtitle': 'මකපු කාඩ් දින 30ක් දක්වා ආපසු ගන්න',
@@ -702,6 +715,8 @@ class AppStrings {
     'colorVision.normal.subtitle': 'සාමාන්‍ය සහ තෝරාගත් පාට තබාගන්න',
     'colorVision.safeMode': 'Colour-Blind Safe Mode',
     'colorVision.safeMode.subtitle': 'වැඩි පැහැදිලි පාට සැකැස්ම',
+    'colorVision.enabledSubtitle': 'පැහැදිලි පාට සහ Borders සක්‍රීයයි',
+    'colorVision.disabledSubtitle': 'අක්‍රීයයි (සාමාන්‍ය පාට පෙන්වයි)',
 
     // Categories, Recycle Bin, Reset & About
     'category.name': 'කාණ්ඩයේ නම',
@@ -713,8 +728,13 @@ class AppStrings {
     'category.selectAll': 'සියල්ල තෝරන්න',
     'category.clearSelection': 'තෝරපු දේ ඉවත් කරන්න',
     'category.createBtn': 'කාණ්ඩය හදන්න',
+    'category.dialogSubtitle': 'නව category එකක් හදා cards එක් කරන්න',
+    'category.chooseSubtitle': 'Board එකේ පෙන්වන categories තෝරන්න',
     'grid.selectSizeTitle': 'Grid ප්‍රමාණය තෝරන්න',
+    'grid.selectSizeSubtitle': 'Card ප්‍රමාණය සහ තීරු ගණන තෝරන්න.',
     'visibleCards.title': 'පෙනෙන Cards',
+    'visibleCards.subtitleRoot': 'Board එකේ පෙන්වන cards තෝරන්න',
+    'visibleCards.subtitleSub': 'එක් එක් cards පෙන්වන්න හෝ සඟවන්න',
     'recycle.title': 'මකපු කාඩ් (Recycle Bin)',
     'recycle.recentlyDeleted': 'මෑතකදී මකපු දේ',
     'recycle.empty': 'මකපු කාඩ් නැහැ',
@@ -905,6 +925,8 @@ class AppStrings {
 
     // Caregiver Lock
     'caregiver.title': 'Caregiver Lock',
+    'caregiver.status.on': 'On · Caregiver பாதுகாப்பு இயக்கத்தில்',
+    'caregiver.status.off': 'Off · அமைக்க Tap செய்யவும்',
     'caregiver.enable': 'Caregiver Lock On செய்ய',
     'caregiver.disable': 'Caregiver Lock Off செய்ய',
     'caregiver.manage': 'Caregiver Lock அமைப்புகள்',
@@ -972,6 +994,7 @@ class AppStrings {
     'settings.cardTextSize': 'Card எழுத்து அளவு',
     'settings.chooseCategories': 'வகைகளைத் தேர்வு செய்யவும்',
     'settings.addNewCategory': 'புதிய வகையை உருவாக்கவும்',
+    'settings.addNewCategory.subtitle': 'உங்கள் சொந்த card category உருவாக்கவும்',
     'settings.starterPack.title': 'Starter Card Pack',
     'settings.starterPack.subtitle': '13 வகைகளில் 128 Cards (இலங்கை)',
     'settings.recycleBin.subtitle': 'நீக்கிய Cards-ஐ 30 நாட்கள் வரை மீட்டெடுக்கலாம்',
@@ -1005,6 +1028,8 @@ class AppStrings {
     'colorVision.normal.subtitle': 'இயல்பு மற்றும் தேர்ந்தெடுத்த நிறங்களை வைக்கவும்',
     'colorVision.safeMode': 'Colour-Blind Safe Mode',
     'colorVision.safeMode.subtitle': 'அதிக தெளிவான பாதுகாப்பான நிறங்கள்',
+    'colorVision.enabledSubtitle': 'பாதுகாப்பான நிறங்கள் & Borders இயக்கத்தில்',
+    'colorVision.disabledSubtitle': 'முடக்கப்பட்டது (இயல்பு நிறங்கள்)',
 
     // Categories, Recycle Bin, Reset & About
     'category.name': 'வகையின் பெயர்',
@@ -1016,8 +1041,13 @@ class AppStrings {
     'category.selectAll': 'அனைத்தையும் தேர்வு செய்யவும்',
     'category.clearSelection': 'தேர்வுகளை நீக்கவும்',
     'category.createBtn': 'வகையை உருவாக்க',
+    'category.dialogSubtitle': 'உருவாக்கி, தனிப்பயனாக்கி & cards சேர்க்கவும்',
+    'category.chooseSubtitle': 'Board-இல் காட்ட வேண்டிய categories தேர்வு செய்யவும்',
     'grid.selectSizeTitle': 'Grid அளவைத் தேர்வு செய்யவும்',
+    'grid.selectSizeSubtitle': 'Card அளவு & நெடுவரிசை எண்ணிக்கையைத் தேர்ந்தெடுக்கவும்.',
     'visibleCards.title': 'தெரியும் Cards',
+    'visibleCards.subtitleRoot': 'Board-இல் காட்டும் cards தேர்வு செய்யவும்',
+    'visibleCards.subtitleSub': 'தனிப்பட்ட cards காட்டவும் அல்லது மறைக்கவும்',
     'recycle.title': 'நீக்கப்பட்ட Cards (Recycle Bin)',
     'recycle.recentlyDeleted': 'சமீபத்தில் நீக்கப்பட்டவை',
     'recycle.empty': 'நீக்கப்பட்ட Cards இல்லை',

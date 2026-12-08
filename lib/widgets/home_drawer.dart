@@ -278,8 +278,8 @@ class HomeDrawer extends StatelessWidget {
                   context,
                   subtitle: caregiverLockSubtitle ??
                       (isCaregiverLockEnabled
-                          ? 'On · Caregiver protection active'
-                          : 'Off · Tap to set up'),
+                          ? s.t('caregiver.status.on')
+                          : s.t('caregiver.status.off')),
                   value: isCaregiverLockEnabled,
                   onManage: onManageCaregiverLock,
                   onChanged: (val) => onToggleCaregiverLock?.call(val),
@@ -463,6 +463,7 @@ class HomeDrawer extends StatelessWidget {
                   context,
                   icon: Icons.create_new_folder_rounded,
                   title: s.t('settings.addNewCategory'),
+                  subtitle: s.t('settings.addNewCategory.subtitle'),
                   onTap: onAddCategory,
                 ),
                 _buildDrawerItem(
@@ -539,6 +540,7 @@ class HomeDrawer extends StatelessWidget {
                   context,
                   icon: Icons.restart_alt_rounded,
                   title: s.t('settings.resetSettings'),
+                  subtitle: s.t('settings.resetSettings.subtitle'),
                   onTap: onResetSettings,
                 ),
                 if (onManagePermissions != null)

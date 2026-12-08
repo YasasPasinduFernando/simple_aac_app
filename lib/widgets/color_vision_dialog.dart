@@ -169,8 +169,8 @@ class _ColorVisionDialogState extends State<ColorVisionDialog> {
                 ),
                 subtitle: Text(
                   _enabled
-                      ? 'Custom colour-safe palette & borders active'
-                      : 'Disabled (Cards show standard default colours)',
+                      ? AppStrings.current.t('colorVision.enabledSubtitle')
+                      : AppStrings.current.t('colorVision.disabledSubtitle'),
                   style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
                 ),
                 value: _enabled,

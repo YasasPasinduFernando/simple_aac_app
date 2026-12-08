@@ -398,7 +398,7 @@ class _AddCategoryDialogState extends State<AddCategoryDialog> {
       icon: Icons.create_new_folder_rounded,
       accentColor: accentColor,
       title: s.t('settings.addNewCategory'),
-      subtitle: 'Create, customize & assign cards',
+      subtitle: s.t('category.dialogSubtitle'),
       trailing: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         decoration: BoxDecoration(

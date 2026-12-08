@@ -301,7 +301,7 @@ class _SelectCategoryDialogState extends State<SelectCategoryDialog> {
                     StyledDialogHeader(
                       iconWidget: _build4ColorGridIcon(),
                       title: AppStrings.current.t('settings.chooseCategories'),
-                      subtitle: 'Select the categories to show on your board',
+                      subtitle: AppStrings.current.t('category.chooseSubtitle'),
                     ),
                     SizedBox(height: isTight ? 10 : 14),
               // ==========================================

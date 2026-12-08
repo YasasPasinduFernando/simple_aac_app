@@ -318,8 +318,8 @@ class _VisibleCardsDialogState extends State<VisibleCardsDialog> {
       icon: Icons.remove_red_eye_rounded,
       title: isRoot ? s.t('visibleCards.title') : 'Manage Sub-cards',
       subtitle: isRoot
-          ? 'Choose cards shown on your board'
-          : 'Show or hide individual cards',
+          ? s.t('visibleCards.subtitleRoot')
+          : s.t('visibleCards.subtitleSub'),
       trailing: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         decoration: BoxDecoration(

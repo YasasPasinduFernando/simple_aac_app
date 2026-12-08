@@ -192,7 +192,7 @@ class _SelectGridSizeDialogState extends State<SelectGridSizeDialog> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Choose card size & column density.',
+                            AppStrings.current.t('grid.selectSizeSubtitle'),
                             style: TextStyle(
                               fontSize: 13,
                               color: isDark ? Colors.white70 : const Color(0xFF64748B),
