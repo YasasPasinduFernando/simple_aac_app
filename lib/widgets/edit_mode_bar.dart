@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../services/app_localization_service.dart';
+
 class EditModeBar extends StatelessWidget {
   final VoidCallback onCancel;
   final VoidCallback onDone;
@@ -28,6 +30,7 @@ class EditModeBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.current;
     final buttonBg = textColor.withValues(alpha: 0.16);
     final borderColor = textColor.withValues(alpha: 0.25);
     final cancelBg = textColor.withValues(alpha: 0.12);
@@ -41,7 +44,7 @@ class EditModeBar extends StatelessWidget {
         final cancelButton = _EditBarButton(
           key: cancelKey ?? const ValueKey('edit_mode_cancel_btn'),
           icon: Icons.close_rounded,
-          label: 'Cancel',
+          label: s.t('common.cancel'),
           onTap: onCancel,
           backgroundColor: cancelBg,
           foregroundColor: textColor,
@@ -51,7 +54,7 @@ class EditModeBar extends StatelessWidget {
         final doneButton = _EditBarButton(
           key: doneKey ?? const ValueKey('edit_mode_done_btn'),
           icon: Icons.check_rounded,
-          label: 'Done',
+          label: s.t('common.done'),
           onTap: onDone,
           backgroundColor: const Color(0xFF43A047),
           foregroundColor: Colors.white,
@@ -60,7 +63,7 @@ class EditModeBar extends StatelessWidget {
         final undoButton = _EditBarButton(
           key: undoKey ?? const ValueKey('edit_mode_undo_btn'),
           icon: Icons.undo_rounded,
-          label: 'Undo',
+          label: s.t('common.undo'),
           onTap: onUndo,
           backgroundColor: buttonBg,
           foregroundColor: textColor,
@@ -70,7 +73,7 @@ class EditModeBar extends StatelessWidget {
         final addButton = _EditBarButton(
           key: addKey ?? const ValueKey('edit_mode_add_btn'),
           icon: Icons.add_rounded,
-          label: 'Add New',
+          label: s.t('card.addNew'),
           onTap: onAdd,
           backgroundColor: buttonBg,
           foregroundColor: textColor,

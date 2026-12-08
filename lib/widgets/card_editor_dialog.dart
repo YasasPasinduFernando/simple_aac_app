@@ -8,6 +8,7 @@ import 'package:record/record.dart';
 
 import '../models/aac_card_model.dart';
 import '../models/tutorial_step.dart';
+import '../services/app_localization_service.dart';
 import '../services/card_editor_draft_service.dart';
 import '../services/card_storage_service.dart';
 import '../services/multilingual_concept_service.dart';
@@ -1191,7 +1192,9 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
           icon: widget.isNew
               ? Icons.add_photo_alternate_rounded
               : Icons.edit_rounded,
-          title: widget.isNew ? 'Create New Card' : 'Edit Card',
+          title: widget.isNew
+              ? AppStrings.current.t('card.createNew.title')
+              : AppStrings.current.t('card.edit.title'),
           trailing: IconButton(
             tooltip: 'Close',
             icon: const Icon(Icons.close_rounded),
@@ -1399,14 +1402,14 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
                     if (!mounted) return;
                     await _saveCard();
                   },
-            child: const Text(
-              'Save Card',
-              style: TextStyle(fontWeight: FontWeight.w700),
+            child: Text(
+              AppStrings.current.t('card.save.title'),
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
         ],
       ),
-      TutorialOverlay(language: widget.language, isDialog: true),
+      TutorialOverlay(language: AppLocalization.appLanguage, isDialog: true),
     ],
   ),
 );
@@ -2308,7 +2311,7 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
           TextField(
             controller: _controllerEn,
             decoration: InputDecoration(
-              labelText: 'English Label',
+              labelText: AppStrings.current.t('card.label.en'),
               hintText: 'e.g., Cat, Water, Happy',
               prefixIcon: const Icon(Icons.language_rounded, size: 20),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -2320,7 +2323,7 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
           TextField(
             controller: _controllerSi,
             decoration: InputDecoration(
-              labelText: 'Sinhala Label (සිංහල)',
+              labelText: '${AppStrings.current.t('card.label.si')} (සිංහල)',
               hintText: 'e.g., පූසා, වතුර, සතුටුයි',
               prefixIcon: const Icon(Icons.translate_rounded, size: 20),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -2332,7 +2335,7 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
           TextField(
             controller: _controllerTa,
             decoration: InputDecoration(
-              labelText: 'Tamil Label (தமிழ்)',
+              labelText: '${AppStrings.current.t('card.label.ta')} (தமிழ்)',
               hintText: 'e.g., பூனை, தண்ணீர், மகிழ்ச்சி',
               prefixIcon: const Icon(Icons.g_translate_rounded, size: 20),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -2362,12 +2365,13 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
             children: [
               Icon(Icons.mic_rounded, size: 18, color: colorScheme.primary),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Voice Recording (Optional)',
+                  AppStrings.current.t('card.voiceOptional'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: 13),
                 ),
               ),
             ],
@@ -2389,7 +2393,9 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
                     size: 18,
                   ),
                   label: Text(
-                    _isRecording ? 'Stop Recording' : 'Record Voice',
+                    _isRecording
+                        ? AppStrings.current.t('card.stopRecording')
+                        : AppStrings.current.t('card.recordVoice'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -2457,7 +2463,7 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
         initialValue: _selectedCategory,
         isExpanded: true,
         decoration: InputDecoration(
-          labelText: 'Category',
+          labelText: AppStrings.current.t('card.category'),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -2481,19 +2487,21 @@ class _CardEditorDialogState extends State<CardEditorDialog> {
         initialValue: _selectedType,
         isExpanded: true,
         decoration: InputDecoration(
-          labelText: 'Card Type',
+          labelText: AppStrings.current.t('card.type'),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         ),
-        items: const [
+        items: [
           DropdownMenuItem(
             value: 'word',
-            child: Text('Word Card', maxLines: 1, overflow: TextOverflow.ellipsis),
+            child: Text(AppStrings.current.t('card.type.word'),
+                maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
           DropdownMenuItem(
             value: 'folder',
-            child: Text('Folder Card', maxLines: 1, overflow: TextOverflow.ellipsis),
+            child: Text(AppStrings.current.t('card.type.folderCard'),
+                maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
         ],
         onChanged: (value) {

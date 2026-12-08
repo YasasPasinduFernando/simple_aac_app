@@ -15,6 +15,7 @@ import '../data/default_seed_cards.dart';
 import '../models/aac_card_model.dart';
 import '../models/tts_token.dart';
 import '../models/tutorial_step.dart';
+import '../services/app_localization_service.dart';
 import '../services/backup_service.dart';
 import '../services/card_package_service.dart';
 import '../services/card_storage_service.dart';
@@ -419,6 +420,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               _themeBackgroundColor = result.boardColor.value;
             });
             await prefs.setString('language', currentLanguage);
+            await AppLocalization.setBoardLanguage(currentLanguage,
+                providedPrefs: prefs);
             await prefs.setInt('themePrimaryColor', _themePrimaryColor);
             await prefs.setInt('themeBackgroundColor', _themeBackgroundColor);
             await _saveCards();
@@ -431,7 +434,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       if (!HomePage.enableTutorialInit) return;
       await TutorialService.instance.init();
       if (mounted && TutorialService.instance.isWelcomeVisibleNotifier.value) {
-        unawaited(WelcomeTourDialog.show(context, language: currentLanguage));
+        unawaited(WelcomeTourDialog.show(context,
+            language: AppLocalization.appLanguage));
       }
     });
   }
@@ -489,7 +493,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final nextFullScreen = prefs.getBool('fullScreen') ?? true;
       final nextLandscapeSidebarHidden =
           prefs.getBool('landscapeSidebarHidden') ?? false;
-      final nextLanguage = prefs.getString('language') ?? 'en';
+      final nextLanguage = AppLocalization.normalize(prefs.getString('language'));
+      await AppLocalization.init(prefs);
       final nextPrimary =
           prefs.getInt('themePrimaryColor') ?? _defaultPrimaryColorValue;
       final nextText = prefs.getInt('themeTextColor') ?? Colors.white.value;
@@ -1352,7 +1357,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         isNew: isNew,
         categories: allCategories.toList(),
         audioPlayer: _audioPlayer,
-        language: currentLanguage,
+        language: AppLocalization.appLanguage,
         parentStackIds: _parentStack.map((c) => c.id).toList(),
         onMoveSubCardsToHome: (moved) {
           movedCardsToHome.addAll(moved);
@@ -1397,7 +1402,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         await SharePackageDialog.show(
           context,
           card: card,
-          language: currentLanguage,
+          language: AppLocalization.appLanguage,
         );
       }
     } else if (action == CardEditorAction.saved) {
@@ -1833,24 +1838,129 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
+  void _showAppLanguageDialog() {
+    bool alsoChangeBoard = false;
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        final s = AppStrings.of(AppLocalization.appLanguage);
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            Future<void> selectAppLang(String code) async {
+              await AppLocalization.setAppLanguage(code);
+              CaregiverLockService.instance.setLanguage(code);
+              if (alsoChangeBoard) {
+                if (mounted) {
+                  setState(() {
+                    currentLanguage = code;
+                  });
+                }
+                await AppLocalization.setBoardLanguage(code);
+                unawaited(_initTts());
+                await _saveCards();
+              }
+              if (dialogContext.mounted) {
+                Navigator.pop(dialogContext);
+              }
+            }
+
+            return ResponsiveScrollDialog(
+              title: StyledDialogHeader(
+                icon: Icons.translate_rounded,
+                title: s.t('settings.appLanguage.dialogTitle'),
+                subtitle: s.t('settings.appLanguage.dialogSubtitle'),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DialogOptionTile(
+                    icon: Icons.language_rounded,
+                    badgeText: 'EN',
+                    title: 'English',
+                    subtitle: s.t('settings.lang.en.desc'),
+                    selected: AppLocalization.appLanguage == 'en',
+                    onTap: () => selectAppLang('en'),
+                  ),
+                  DialogOptionTile(
+                    icon: Icons.translate_rounded,
+                    badgeText: 'සි',
+                    title: 'සිංහල',
+                    subtitle: s.t('settings.lang.si.desc'),
+                    selected: AppLocalization.appLanguage == 'si',
+                    onTap: () => selectAppLang('si'),
+                  ),
+                  DialogOptionTile(
+                    icon: Icons.g_translate_rounded,
+                    badgeText: 'த',
+                    title: 'தமிழ்',
+                    subtitle: s.t('settings.lang.ta.desc'),
+                    selected: AppLocalization.appLanguage == 'ta',
+                    onTap: () => selectAppLang('ta'),
+                  ),
+                  const SizedBox(height: 8),
+                  CheckboxListTile(
+                    key: const ValueKey(
+                        'app_language_also_change_board_checkbox'),
+                    value: alsoChangeBoard,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(
+                      s.t('settings.appLanguage.alsoChangeBoard'),
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    onChanged: (val) {
+                      setDialogState(() {
+                        alsoChangeBoard = val ?? false;
+                      });
+                    },
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: Text(s.t('common.cancel')),
+                ),
+                TextButton(
+                  onPressed: () => selectAppLang('en'),
+                  child: Text(s.t('common.reset')),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   void _showLanguageDialog() {
     showDialog(
       context: context,
-      builder: (context) {
-        void selectLang(String code) {
-          setState(() {
-            currentLanguage = code;
-          });
+      builder: (dialogContext) {
+        final s = AppStrings.of(AppLocalization.appLanguage);
+        Future<void> selectLang(String code) async {
+          if (mounted) {
+            setState(() {
+              currentLanguage = code;
+            });
+          }
+          await AppLocalization.setBoardLanguage(code);
           unawaited(_initTts());
-          _saveCards();
-          Navigator.pop(context);
+          await _saveCards();
+          if (dialogContext.mounted) {
+            Navigator.pop(dialogContext);
+          }
         }
 
         return ResponsiveScrollDialog(
-          title: const StyledDialogHeader(
-            icon: Icons.translate_rounded,
-            title: 'Select Language',
-            subtitle: 'Board & voice output language',
+          title: StyledDialogHeader(
+            icon: Icons.grid_view_rounded,
+            title: s.t('settings.boardLanguage.dialogTitle'),
+            subtitle: s.t('settings.boardLanguage.dialogSubtitle'),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1883,12 +1993,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(s.t('common.cancel')),
             ),
             TextButton(
               onPressed: () => selectLang('en'),
-              child: const Text('Reset'),
+              child: Text(s.t('common.reset')),
             ),
           ],
         );
@@ -2354,6 +2464,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       orientationMode = 'portrait';
       fullScreen = true;
       currentLanguage = 'en';
+      unawaited(AppLocalization.setAppLanguage('en'));
+      unawaited(AppLocalization.setBoardLanguage('en'));
       _themePrimaryColor = _defaultPrimaryColorValue;
       _themeTextColor = Colors.white.value;
       _themeBackgroundColor = Colors.white.value;
@@ -2448,6 +2560,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         builder: (_) => CardSearchPage(
           allCards: cards,
           boardLanguage: currentLanguage,
+          appLanguage: AppLocalization.appLanguage,
           gridColumns: gridColumns,
           onSpeakCard: _speakCardInSearch,
         ),
@@ -2465,6 +2578,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       'orientationMode': orientationMode,
       'fullScreen': fullScreen,
       'language': currentLanguage,
+      'appLanguage': AppLocalization.appLanguage,
       'themePrimaryColor': _themePrimaryColor,
       'themeTextColor': _themeTextColor,
       'themeBackgroundColor': _themeBackgroundColor,
@@ -2872,7 +2986,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final validationError = _validateCardHierarchy(cards);
     if (validationError != null) {
       debugPrint('[HomePage] Edit Words save blocked: $validationError');
-      final friendlyMsg = switch (currentLanguage) {
+      final friendlyMsg = switch (AppLocalization.appLanguage) {
         'si' =>
           'දැනට සමහර කාඩ්පත්වල එකම හඳුනාගැනීමේ අංකයක් ඇත. යෙදුම නැවත ආරම්භ කරන්න; ඔබගේ සියලුම කාඩ්පත් සුරැකිව පවතී.',
         'ta' =>
@@ -3147,17 +3261,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _saveCards();
     HapticFeedback.heavyImpact();
 
-    final movedMessage = switch (currentLanguage) {
+    final movedMessage = switch (AppLocalization.appLanguage) {
       'si' => '$cardName $destinationName වෙත ගෙන යන ලදී',
       'ta' => '$cardName $destinationName க்கு நகர்த்தப்பட்டது',
       _ => 'Moved $cardName to $destinationName',
     };
-    final viewLabel = switch (currentLanguage) {
+    final viewLabel = switch (AppLocalization.appLanguage) {
       'si' => 'බලන්න',
       'ta' => 'பார்',
       _ => 'View',
     };
-    final undoLabel = switch (currentLanguage) {
+    final undoLabel = switch (AppLocalization.appLanguage) {
       'si' => 'පෙරට',
       'ta' => 'செயல்தவிர்',
       _ => 'UNDO',
@@ -4302,7 +4416,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     required CardPackageErrorCode errorCode,
   }) async {
     if (!mounted) return false;
-    final lang = currentLanguage;
+    final lang = AppLocalization.appLanguage;
     final String title;
     final String message;
 
@@ -4435,7 +4549,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         context,
         preview: preview!,
         currentCards: cards,
-        language: currentLanguage,
+        language: AppLocalization.appLanguage,
       );
 
       if (decision == null || !mounted) {
@@ -4604,7 +4718,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         context,
         filePath: sharePath!,
         title: 'Full Backup',
-        language: currentLanguage,
+        language: AppLocalization.appLanguage,
         offer: NearbyTransferOffer(
           endpointId: '',
           title: 'Full Backup',
@@ -4636,7 +4750,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
     final receivedFile = await NearbyTransferDialog.showReceive(
       context,
-      language: currentLanguage,
+      language: AppLocalization.appLanguage,
     );
     if (receivedFile == null || !mounted) return;
 
@@ -4697,7 +4811,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (!ExternalImportService.tryBeginOperation(request.operationId)) {
       if (ExternalImportService.isOperationActive) {
         _showMessage(
-          ExternalImportStrings(currentLanguage)
+          ExternalImportStrings(AppLocalization.appLanguage)
               .errorCopy('CONCURRENT_OPERATION')
               .heading,
         );
@@ -4714,7 +4828,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       MaterialPageRoute<void>(
         builder: (_) => ExternalImportPage(
           request: request,
-          language: currentLanguage,
+          language: AppLocalization.appLanguage,
           currentCards: cards,
           visibleCardIdsByParent: visibleCardIdsByParent,
           buildBackupSettings: _buildBackupSettings,
@@ -4737,7 +4851,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => GoogleDriveBackupPage(
-          language: currentLanguage,
+          language: AppLocalization.appLanguage,
           cardCount: CardStorageService.countCards(cards),
           folderCount: cards.where((c) => c.isFolder || c.subCards.isNotEmpty).length,
           onBuildBackupZipFile: () => BackupService.buildBackupZipToTempFile(
@@ -5103,7 +5217,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       orientationMode =
           settings['orientationMode']?.toString() ?? orientationMode;
       fullScreen = settings['fullScreen'] as bool? ?? fullScreen;
-      currentLanguage = settings['language']?.toString() ?? currentLanguage;
+      currentLanguage = AppLocalization.normalize(
+          settings['language']?.toString() ?? currentLanguage);
+      unawaited(AppLocalization.setBoardLanguage(currentLanguage));
+      if (settings['appLanguage'] != null) {
+        unawaited(
+            AppLocalization.setAppLanguage(settings['appLanguage'].toString()));
+      }
       _themePrimaryColor = (settings['themePrimaryColor'] as num?)?.toInt() ??
           _themePrimaryColor;
       _themeTextColor =
@@ -5370,10 +5490,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Future<void> _handleTogglePin() async {
     if (isPinned && CaregiverLockService.instance.isEnabled) {
+      final s = AppStrings.current;
+      CaregiverLockService.instance.setLanguage(AppLocalization.appLanguage);
       final allowed = await CaregiverLockService.instance.authenticate(
         context,
-        title: 'Unlock Board',
-        reason: 'Confirm screen lock to unpin communication board',
+        title: s.t('board.unlockTitle'),
+        reason: s.t('board.unlockReason'),
         autoDismissOnInactivity: true,
       );
       if (!allowed || !mounted) return;
@@ -5391,11 +5513,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     try {
       HapticFeedback.selectionClick();
     } catch (_) {}
-    final message = currentLanguage == 'si'
-        ? 'Unpin කිරීමට ඔබාගෙන සිටින්න'
-        : currentLanguage == 'ta'
-            ? 'அன்பின் செய்ய அழுத்திப் பிடிக்கவும்'
-            : 'Press and hold to unpin';
+    final message = AppStrings.current.t('board.pressHoldUnpin');
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -5418,13 +5536,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Future<void> _handleToggleCaregiverLock(bool enabled) async {
-    CaregiverLockService.instance.setLanguage(currentLanguage);
+    CaregiverLockService.instance.setLanguage(AppLocalization.appLanguage);
     await CaregiverLockService.instance.handleSwitchToggle(context, enabled);
     if (mounted) setState(() {});
   }
 
   Future<void> _handleManageCaregiverLock() async {
-    CaregiverLockService.instance.setLanguage(currentLanguage);
+    CaregiverLockService.instance.setLanguage(AppLocalization.appLanguage);
     await CaregiverLockService.instance.openManagementSheet(context);
     if (mounted) setState(() {});
   }
@@ -5576,7 +5694,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     isCaregiverLockEnabled:
                         CaregiverLockService.instance.isEnabled,
                     caregiverLockSubtitle: CaregiverLockService.instance
-                        .getMethodSummary(lang: currentLanguage),
+                        .getMethodSummary(lang: AppLocalization.appLanguage),
                     onToggleCaregiverLock: _handleToggleCaregiverLock,
                     onManageCaregiverLock: _handleManageCaregiverLock,
                     openSettingsFullScreen: _openSettingsFullScreen,
@@ -5745,6 +5863,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       _saveCards();
                       _applyCurrentSystemUi();
                     },
+                    onShowAppLanguage: _showAppLanguageDialog,
                     onShowLanguage: _showLanguageDialog,
                     onShowOfflineSpeech: _showOfflineSpeechDialog,
                     onShowGrid: _showGridOptions,
@@ -5774,13 +5893,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       TutorialService.instance.resetAndReplayTour();
                     },
                     onShowMiniGuides: () => MiniGuidesDialog.show(context,
-                        language: currentLanguage),
+                        language: AppLocalization.appLanguage),
                     showStartupTips: _showStartupTips,
                     onToggleShowStartupTips: _handleShowStartupTipsChanged,
                     onShowFeatureTips: _showFeatureTipsManual,
                     keepScreenOn: _keepScreenOn,
                     onToggleKeepScreenOn: _toggleKeepScreenOn,
                     languageCode: currentLanguage,
+                    appLanguage: AppLocalization.appLanguage,
                     onShowAbout: _showAbout,
                   ),
             body: SafeArea(
@@ -5921,7 +6041,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                           _toggleKeepScreenOn(),
                                       onHideBar: () =>
                                           _setLandscapeSidebarHidden(true),
-                                      hideBarLabel: switch (currentLanguage) {
+                                      hideBarLabel: switch (
+                                          AppLocalization.appLanguage) {
                                         'si' => 'තීරුව සඟවන්න',
                                         'ta' => 'பட்டையை மறை',
                                         _ => 'Hide Bar',
@@ -5961,7 +6082,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                 alignment: Alignment.centerRight,
                                 child: Semantics(
                                   button: true,
-                                  label: switch (currentLanguage) {
+                                  label: switch (AppLocalization.appLanguage) {
                                     'si' => 'සංචාලන තීරුව පෙන්වන්න',
                                     'ta' => 'வழிசெலுத்தல் பட்டையைக் காட்டு',
                                     _ => 'Show navigation bar',
@@ -6006,7 +6127,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     ),
             ),
           ),
-          TutorialOverlay(language: currentLanguage),
+          TutorialOverlay(language: AppLocalization.appLanguage),
           if (!_splashDismissed && _showStartupLoader)
             Positioned.fill(
               child: IgnorePointer(
@@ -6025,7 +6146,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   },
                   child: ChildFriendlySplash(
                     key: const ValueKey('home_animated_splash'),
-                    language: currentLanguage,
+                    language: AppLocalization.appLanguage,
                     errorMessage: _hasStartupError
                         ? (_startupErrorMessage ?? 'Initialization error')
                         : null,

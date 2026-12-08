@@ -71,9 +71,18 @@ class AACCard {
   }
 
   String getLabel(String language) {
+    String firstNonEmpty() {
+      if (label.trim().isNotEmpty) return label;
+      final si = labelSinhala?.trim();
+      if (si != null && si.isNotEmpty) return si;
+      final ta = labelTamil?.trim();
+      if (ta != null && ta.isNotEmpty) return ta;
+      return label;
+    }
+
     String localizedOrDefault(String? localized) {
       final value = localized?.trim();
-      if (value == null || value.isEmpty) return label;
+      if (value == null || value.isEmpty) return firstNonEmpty();
       return value;
     }
 
@@ -83,7 +92,7 @@ class AACCard {
       case 'ta':
         return localizedOrDefault(labelTamil);
       default:
-        return label;
+        return firstNonEmpty();
     }
   }
 }

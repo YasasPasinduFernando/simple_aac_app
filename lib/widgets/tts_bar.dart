@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/tts_token.dart';
+import '../services/app_localization_service.dart';
 import '../utils/card_image.dart';
 
 class TtsBar extends StatelessWidget {
@@ -38,6 +39,7 @@ class TtsBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final s = AppStrings.current;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = speakerColor ?? colorScheme.primary;
     final barBg = backgroundColor ?? (isDark ? const Color(0xFF1B2027) : Colors.grey.shade100);
@@ -66,7 +68,7 @@ class TtsBar extends StatelessWidget {
                 ? Padding(
                     padding: EdgeInsets.symmetric(horizontal: 4 * sizeFactor),
                     child: Text(
-                      'Tap cards to build a sentence...',
+                      s.t('board.ttsHint'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -148,7 +150,7 @@ class TtsBar extends StatelessWidget {
                 if (showDelete) ...[
                   _TtsActionPill(
                     icon: Icons.backspace_outlined,
-                    label: 'Delete',
+                    label: s.t('common.delete'),
                     sizeFactor: sizeFactor,
                     enabled: hasTokens,
                     backgroundColor: chipBg,
@@ -161,7 +163,7 @@ class TtsBar extends StatelessWidget {
                 if (showClear)
                   _TtsActionPill(
                     icon: Icons.clear_rounded,
-                    label: 'Clear',
+                    label: s.t('common.clear'),
                     sizeFactor: sizeFactor,
                     enabled: hasTokens,
                     backgroundColor: chipBg,

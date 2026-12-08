@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/aac_card_model.dart';
+import '../services/app_localization_service.dart';
 import '../services/card_search_service.dart';
 import '../services/starter_pack_service.dart';
 import '../utils/card_image.dart';
@@ -11,6 +12,7 @@ import '../widgets/dialog_scrollbar.dart';
 class CardSearchPage extends StatefulWidget {
   final List<AACCard> allCards;
   final String boardLanguage;
+  final String? appLanguage;
   final int gridColumns;
   final Future<void> Function(AACCard card) onSpeakCard;
 
@@ -18,6 +20,7 @@ class CardSearchPage extends StatefulWidget {
     Key? key,
     required this.allCards,
     required this.boardLanguage,
+    this.appLanguage,
     required this.gridColumns,
     required this.onSpeakCard,
   }) : super(key: key);
@@ -33,7 +36,8 @@ class _CardSearchPageState extends State<CardSearchPage> {
   late List<CardSearchResult> _results;
   String? _speakingCardKey;
 
-  CardSearchStrings get _s => CardSearchStrings(widget.boardLanguage);
+  CardSearchStrings get _s =>
+      CardSearchStrings(widget.appLanguage ?? AppLocalization.appLanguage);
 
   @override
   void initState() {

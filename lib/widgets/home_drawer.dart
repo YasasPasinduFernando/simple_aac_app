@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/app_localization_service.dart';
 import '../services/tutorial_service.dart';
 import '../utils/app_version.dart';
 import '../utils/card_search_strings.dart';
@@ -96,6 +97,8 @@ class HomeDrawer extends StatelessWidget {
   final bool keepScreenOn;
   final ValueChanged<bool>? onToggleKeepScreenOn;
   final String languageCode;
+  final String? appLanguage;
+  final VoidCallback? onShowAppLanguage;
 
   const HomeDrawer({
     Key? key,
@@ -186,6 +189,8 @@ class HomeDrawer extends StatelessWidget {
     this.keepScreenOn = false,
     this.onToggleKeepScreenOn,
     this.languageCode = 'en',
+    this.appLanguage,
+    this.onShowAppLanguage,
   }) : super(key: key);
 
   void _handleClose(BuildContext context) {
@@ -204,6 +209,8 @@ class HomeDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final effectiveAppLang = appLanguage ?? AppLocalization.appLanguage;
+    final s = AppStrings.of(effectiveAppLang);
     final screenWidth = MediaQuery.of(context).size.width;
     final standardWidth = (screenWidth * 0.82).clamp(280.0, 360.0);
     final drawerWidth = isExpanded ? screenWidth : standardWidth;
@@ -356,38 +363,31 @@ class HomeDrawer extends StatelessWidget {
                 _buildSectionHeader(context, 'Layout & Display', Icons.dashboard_customize_rounded),
                 _buildDrawerItem(
                   context,
-                  icon: Icons.translate_rounded,
-                  title: 'Language',
-                  subtitle: currentLanguageLabel,
-                  onTap: onShowLanguage,
-                ),
-                _buildDrawerItem(
-                  context,
                   icon: Icons.grid_view_rounded,
-                  title: 'Grid Columns',
-                  subtitle:
-                      '$gridColumns ${gridColumns == 1 ? "column" : "columns"}',
+                  title: s.t('settings.gridColumns'),
+                  subtitle: s.t('settings.gridColumns.subtitle',
+                      {'count': '$gridColumns'}),
                   onTap: onShowGrid,
                 ),
                 _buildDrawerItem(
                   context,
                   icon: Icons.visibility_rounded,
-                  title: 'Visible Cards Count',
+                  title: s.t('settings.visibleCards'),
                   subtitle: visibleCardsLabel,
                   onTap: onShowVisibleCount,
                 ),
                 _buildDrawerItem(
                   context,
                   icon: Icons.screen_rotation_rounded,
-                  title: 'Screen Orientation',
+                  title: s.t('settings.orientation'),
                   subtitle: orientationLabel,
                   onTap: onChangeOrientation,
                 ),
                 _buildSwitchItem(
                   context,
                   icon: Icons.fullscreen_rounded,
-                  title: 'Full Screen Mode',
-                  subtitle: 'Hide Android system bars',
+                  title: s.t('settings.fullScreen'),
+                  subtitle: s.t('settings.fullScreen.subtitle'),
                   value: fullScreen,
                   onChanged: (_) => onToggleFullScreen(),
                 ),
@@ -398,22 +398,34 @@ class HomeDrawer extends StatelessWidget {
                     icon: keepScreenOn
                         ? Icons.wb_sunny_rounded
                         : Icons.wb_sunny_outlined,
-                    title: switch (languageCode) {
-                      'si' => 'තිරය සක්‍රියව තබන්න',
-                      'ta' => 'திரையை இயக்கத்தில் வைத்திரு',
-                      _ => 'Keep Screen On',
-                    },
-                    subtitle: switch (languageCode) {
-                      'si' =>
-                        'Simple AAC භාවිතයේදී තිරය නිවී යාම වළක්වන්න (බැටරි භාවිතය වැඩි විය හැක).',
-                      'ta' =>
-                        'Simple AAC பயன்படுத்தும்போது திரை அணைவதைத் தடுக்கவும் (பேட்டரி பயன்பாடு அதிகரிக்கலாம்).',
-                      _ =>
-                        'Prevent the screen from turning off while using Simple AAC (may use more battery).',
-                    },
+                    title: s.t('settings.keepScreenOn'),
+                    subtitle: s.t('settings.keepScreenOn.subtitle'),
                     value: keepScreenOn,
                     onChanged: (val) => onToggleKeepScreenOn!(val),
                   ),
+                const SizedBox(height: 12),
+
+                _buildSectionHeader(
+                    context, s.t('settings.section.language'), Icons.translate_rounded),
+                _buildDrawerItem(
+                  context,
+                  itemKey: const ValueKey('drawer_app_language_item'),
+                  icon: Icons.translate_rounded,
+                  title: s.t('settings.appLanguage'),
+                  subtitle: s.t('settings.appLanguage.subtitle'),
+                  trailingText:
+                      AppLocalization.nativeDisplayName(effectiveAppLang),
+                  onTap: onShowAppLanguage ?? onShowLanguage,
+                ),
+                _buildDrawerItem(
+                  context,
+                  itemKey: const ValueKey('drawer_board_language_item'),
+                  icon: Icons.grid_view_rounded,
+                  title: s.t('settings.boardLanguage'),
+                  subtitle: s.t('settings.boardLanguage.subtitle'),
+                  trailingText: AppLocalization.nativeDisplayName(languageCode),
+                  onTap: onShowLanguage,
+                ),
                 _buildDrawerItem(
                   context,
                   icon: Icons.format_size_rounded,
@@ -453,15 +465,15 @@ class HomeDrawer extends StatelessWidget {
                 _buildDrawerItem(
                   context,
                   icon: Icons.backup_rounded,
-                  title: 'Export Backup',
-                  subtitle: 'Save cards and audio to Downloads',
+                  title: s.t('settings.exportBackup'),
+                  subtitle: s.t('settings.exportBackup.subtitle'),
                   onTap: onBackup,
                 ),
                 _buildDrawerItem(
                   context,
                   icon: Icons.restore_page_rounded,
-                  title: 'Import Restore',
-                  subtitle: 'Restore board from zip backup',
+                  title: s.t('settings.importRestore'),
+                  subtitle: s.t('settings.importRestore.subtitle'),
                   onTap: onRestore,
                 ),
                 if (onOpenGoogleDriveBackup != null)
@@ -469,8 +481,8 @@ class HomeDrawer extends StatelessWidget {
                     context,
                     itemKey: const ValueKey('drawer_google_drive_backup_item'),
                     icon: Icons.add_to_drive_rounded,
-                    title: 'Google Drive Backup',
-                    subtitle: 'Back up or restore with your Google account',
+                    title: s.t('settings.googleDriveBackup'),
+                    subtitle: s.t('settings.googleDriveBackup.subtitle'),
                     onTap: onOpenGoogleDriveBackup!,
                   ),
                 if (onImportSharedCards != null)
@@ -478,9 +490,8 @@ class HomeDrawer extends StatelessWidget {
                     context,
                     itemKey: const ValueKey('drawer_import_shared_cards_item'),
                     icon: Icons.download_for_offline_rounded,
-                    title: 'Import Shared Cards',
-                    subtitle:
-                        'Safely add cards or folders shared from another device.',
+                    title: s.t('settings.importSharedCards'),
+                    subtitle: s.t('settings.importSharedCards.subtitle'),
                     onTap: onImportSharedCards!,
                   ),
                 if (onReceiveNearby != null)
@@ -488,9 +499,8 @@ class HomeDrawer extends StatelessWidget {
                     context,
                     itemKey: const ValueKey('drawer_receive_nearby_item'),
                     icon: Icons.wifi_tethering_rounded,
-                    title: 'Receive Nearby',
-                    subtitle:
-                        'Connect directly to receive cards or backup offline',
+                    title: s.t('settings.receiveNearby'),
+                    subtitle: s.t('settings.receiveNearby.subtitle'),
                     onTap: onReceiveNearby!,
                   ),
                 if (onSearchCards != null) ...[
@@ -498,20 +508,9 @@ class HomeDrawer extends StatelessWidget {
                     context,
                     itemKey: const ValueKey('drawer_search_cards_item'),
                     icon: Icons.search_rounded,
-                    title: CardSearchStrings(
-                      currentLanguageLabel.contains('සිංහල')
-                          ? 'si'
-                          : currentLanguageLabel.contains('தமிழ்')
-                              ? 'ta'
-                              : 'en',
-                    ).title,
-                    subtitle: CardSearchStrings(
-                      currentLanguageLabel.contains('සිංහල')
-                          ? 'si'
-                          : currentLanguageLabel.contains('தமிழ்')
-                              ? 'ta'
-                              : 'en',
-                    ).settingsSubtitle,
+                    title: CardSearchStrings(effectiveAppLang).title,
+                    subtitle:
+                        CardSearchStrings(effectiveAppLang).settingsSubtitle,
                     onTap: onSearchCards!,
                   ),
                 ],
@@ -536,25 +535,25 @@ class HomeDrawer extends StatelessWidget {
                 _buildDrawerItem(
                   context,
                   icon: Icons.restart_alt_rounded,
-                  title: 'Reset Settings',
+                  title: s.t('settings.resetSettings'),
                   onTap: onResetSettings,
                 ),
                 if (onManagePermissions != null)
                   _buildDrawerItem(
                     context,
                     icon: Icons.admin_panel_settings_rounded,
-                    title: 'App Permissions',
-                    subtitle: 'Check or grant Camera & Mic access',
+                    title: s.t('settings.appPermissions'),
+                    subtitle: s.t('settings.appPermissions.subtitle'),
                     onTap: onManagePermissions!,
                   ),
                 const SizedBox(height: 12),
 
-                _buildSectionHeader(context, 'Help & Guides', Icons.help_outline_rounded),
+                _buildSectionHeader(context, s.t('settings.section.help'), Icons.help_outline_rounded),
                 _buildDrawerItem(
                   context,
                   icon: Icons.school_rounded,
-                  title: 'Interactive App Guide',
-                  subtitle: 'Replay step-by-step walkthrough anytime',
+                  title: s.t('settings.interactiveGuide'),
+                  subtitle: s.t('settings.interactiveGuide.subtitle'),
                   onTap: () {
                     _handleClose(context);
                     if (onReplayTutorial != null) {
@@ -567,13 +566,14 @@ class HomeDrawer extends StatelessWidget {
                 _buildDrawerItem(
                   context,
                   icon: Icons.menu_book_rounded,
-                  title: 'Feature Guides',
-                  subtitle: 'PIN, Backup, Permissions & Privacy',
+                  title: s.t('settings.featureGuides'),
+                  subtitle: s.t('settings.featureGuides.subtitle'),
                   onTap: () {
                     if (onShowMiniGuides != null) {
                       onShowMiniGuides!();
                     } else {
-                      MiniGuidesDialog.show(context, language: 'en');
+                      MiniGuidesDialog.show(context,
+                          language: effectiveAppLang);
                     }
                   },
                 ),
@@ -581,8 +581,8 @@ class HomeDrawer extends StatelessWidget {
                   _buildSwitchItem(
                     context,
                     icon: Icons.tips_and_updates_outlined,
-                    title: 'Show Tips on Startup',
-                    subtitle: 'Show one helpful feature tip per session',
+                    title: s.t('settings.showTipsStartup'),
+                    subtitle: s.t('settings.showTipsStartup.subtitle'),
                     value: showStartupTips,
                     onChanged: (val) => onToggleShowStartupTips!(val),
                   ),
@@ -591,8 +591,8 @@ class HomeDrawer extends StatelessWidget {
                     context,
                     itemKey: const ValueKey('drawer_feature_tips_item'),
                     icon: Icons.lightbulb_outline_rounded,
-                    title: 'Feature Tips',
-                    subtitle: 'Browse offline tips & shortcuts anytime',
+                    title: s.t('settings.featureTips'),
+                    subtitle: s.t('settings.featureTips.subtitle'),
                     onTap: () {
                       _handleClose(context);
                       onShowFeatureTips!();
@@ -600,12 +600,13 @@ class HomeDrawer extends StatelessWidget {
                   ),
                 const SizedBox(height: 12),
 
-                _buildSectionHeader(context, 'About', Icons.info_outline_rounded),
+                _buildSectionHeader(context, s.t('settings.section.about'), Icons.info_outline_rounded),
                 _buildDrawerItem(
                   context,
                   icon: Icons.info_outline_rounded,
-                  title: 'About Simple AAC',
-                  subtitle: 'Version ${AppVersion.versionName}',
+                  title: s.t('settings.about'),
+                  subtitle: s.t('common.versionLabel',
+                      {'version': AppVersion.versionName}),
                   onTap: onShowAbout,
                 ),
                 const SizedBox(height: 24),
@@ -1314,6 +1315,7 @@ class HomeDrawer extends StatelessWidget {
     required IconData icon,
     required String title,
     String? subtitle,
+    String? trailingText,
     bool active = false,
     Color? activeColor,
     required VoidCallback onTap,
@@ -1386,6 +1388,25 @@ class HomeDrawer extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
+                if (trailingText != null) ...[
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: colorScheme.primaryContainer.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      trailingText,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: colorScheme.onPrimaryContainer,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                ],
                 Icon(
                   Icons.chevron_right_rounded,
                   size: 20,

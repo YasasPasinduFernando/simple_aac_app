@@ -7,6 +7,7 @@ import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 
 import 'pages/home_page.dart';
+import 'services/app_localization_service.dart';
 import 'services/network_policy_service.dart';
 import 'utils/app_version.dart';
 import 'utils/theme_accessibility.dart';
@@ -17,11 +18,12 @@ void main() async {
   // Strict offline requirement: Prevent GoogleFonts from ever making runtime network requests
   GoogleFonts.config.allowRuntimeFetching = false;
 
-  // Initialize application offline gate (default: false/offline) and theme state in parallel
+  // Initialize application offline gate (default: false/offline), theme, version, and localization in parallel
   await Future.wait([
     NetworkPolicyService.instance.init(),
     ThemeAccessibility.initDarkMode(),
     AppVersion.init(),
+    AppLocalization.init(),
   ]);
 
   // Adaptive bounded image cache based on Android memoryClass to protect 1-2 GB devices
@@ -127,14 +129,19 @@ class AACApp extends StatelessWidget {
     return ValueListenableBuilder<bool>(
       valueListenable: ThemeAccessibility.darkModeNotifier,
       builder: (context, isDark, _) {
-        return MaterialApp(
-          navigatorKey: navigatorKey,
-          title: 'Simple AAC Sri Lanka',
-          debugShowCheckedModeBanner: false,
-          themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
-          theme: _buildTheme(Brightness.light),
-          darkTheme: _buildTheme(Brightness.dark),
-          home: const HomePage(),
+        return ValueListenableBuilder<String>(
+          valueListenable: AppLocalization.appLanguageNotifier,
+          builder: (context, _, __) {
+            return MaterialApp(
+              navigatorKey: navigatorKey,
+              title: 'Simple AAC Sri Lanka',
+              debugShowCheckedModeBanner: false,
+              themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
+              theme: _buildTheme(Brightness.light),
+              darkTheme: _buildTheme(Brightness.dark),
+              home: const HomePage(),
+            );
+          },
         );
       },
     );
