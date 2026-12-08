@@ -482,5 +482,47 @@ void main() {
         expect(find.text(s.t('speech.title')), findsOneWidget);
       }
     });
+
+    test('Unicode integrity: all Sinhala and Tamil strings use valid codepoints and combining sequences',
+        () {
+      final invalidTamilCluster = RegExp(r'[\x00-\x7f][\u0BBE-\u0BCD\u0BD7]');
+      final invalidSinhalaCluster = RegExp(r'[\x00-\x7f][\u0DCA-\u0DDF\u0DF2-\u0DF3]');
+      final doubleVirama = RegExp(r'[\u0BCD\u0DCA]{2,}');
+
+      for (final key in AppStrings.allKeys) {
+        for (final locale in AppLocalization.supportedLanguages) {
+          final raw = AppStrings.rawTemplate(key, locale)!;
+          expect(raw.contains('\uFFFD'), isFalse,
+              reason: 'Replacement char U+FFFD in $locale/$key');
+          expect(invalidTamilCluster.hasMatch(raw), isFalse,
+              reason: 'Orphaned Tamil combining mark in $locale/$key: $raw');
+          expect(invalidSinhalaCluster.hasMatch(raw), isFalse,
+              reason: 'Orphaned Sinhala combining mark in $locale/$key: $raw');
+          expect(doubleVirama.hasMatch(raw), isFalse,
+              reason: 'Double virama in $locale/$key: $raw');
+
+          for (final rune in raw.runes) {
+            if (rune < 128) continue;
+            final isAllowedPunct = rune == 0x00B7 ||
+                rune == 0x2013 ||
+                rune == 0x2014 ||
+                rune == 0x2018 ||
+                rune == 0x2019 ||
+                rune == 0x201C ||
+                rune == 0x201D ||
+                rune == 0x2022 ||
+                rune == 0x2026 ||
+                rune == 0x2192 ||
+                rune == 0x200C ||
+                rune == 0x200D;
+            final isSinhala = rune >= 0x0D80 && rune <= 0x0DFF;
+            final isTamil = rune >= 0x0B80 && rune <= 0x0BFF;
+            expect(isAllowedPunct || isSinhala || isTamil, isTrue,
+                reason:
+                    'Unexpected codepoint U+${rune.toRadixString(16)} in $locale/$key');
+          }
+        }
+      }
+    });
   });
 }
