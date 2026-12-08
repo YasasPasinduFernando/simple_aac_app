@@ -25,132 +25,132 @@ class CaregiverLockStrings {
       };
 
   String get caregiverLock =>
-      _pick('Caregiver Lock', 'රැකවරණ අගුල', 'பராமரிப்பாளர் பூட்டு');
+      _pick('Caregiver Lock', 'Caregiver Lock', 'Caregiver Lock');
 
   String get enableTitle => _pick(
-      'Enable Caregiver Lock', 'රැකවරණ අගුල සක්‍රිය කරන්න', 'பராமரிப்பாளர் பூட்டை இயக்கு');
+      'Enable Caregiver Lock', 'Caregiver Lock On කරන්න', 'Caregiver Lock On செய்');
 
   String get enableSubtitle => _pick(
         'Choose how to prevent accidental changes to cards and settings.',
-        'කාඩ්පත් සහ සැකසුම් අහම්බෙන් වෙනස් වීම වැළැක්වීමට ක්‍රමයක් තෝරන්න.',
-        'அட்டைகள் மற்றும் அமைப்புகளில் தற்செயலான மாற்றங்களைத் தடுக்க ஒரு முறையைத் தேர்ந்தெடுக்கவும்.',
+        'කාඩ් සහ Settings අහම්බෙන් වෙනස් වෙන එක නවත්තන්න ක්‍රමයක් තෝරන්න.',
+        'Cards மற்றும் Settings தற்செயலாக மாறுவதைத் தடுக்க ஒரு முறையைத் தேர்ந்தெடுக்கவும்.',
       );
 
   String get useScreenLock => _pick(
         'Use phone screen lock',
-        'දුරකථන තිර අගුල භාවිතා කරන්න',
-        'தொலைபேசி திரை பூட்டைப் பயன்படுத்து',
+        'Phone Screen Lock එක භාවිතා කරන්න',
+        'Phone Screen Lock பயன்படுத்து',
       );
 
   String get switchToScreenLock => _pick(
         'Switch to phone screen lock',
-        'දුරකථන තිර අගුලට මාරු වන්න',
-        'தொலைபேசி திரை பூட்டுக்கு மாறு',
+        'Phone Screen Lock එකට මාරු වෙන්න',
+        'Phone Screen Lock-க்கு மாற',
       );
 
   String get recommended =>
-      _pick('Recommended', 'නිර්දේශිත', 'பரிந்துரைக்கப்பட்டது');
+      _pick('Recommended', 'Recommended', 'Recommended');
 
   String get useScreenLockDesc => _pick(
         'Optional: use your phone PIN, pattern or password.',
-        'විකල්ප: ඔබේ දුරකථන PIN, රටාව හෝ මුරපදය භාවිතා කරන්න.',
-        'விருப்பம்: உங்கள் தொலைபேசி PIN, வடிவம் அல்லது கடவுச்சொல்லைப் பயன்படுத்தவும்.',
+        'Phone එකේ PIN, Pattern හෝ Password එක භාවිතා කරන්න.',
+        'Phone-ன் PIN, Pattern அல்லது Password-ஐப் பயன்படுத்தவும்.',
       );
 
   String get createCustomPin => _pick(
         'Create caregiver PIN',
-        'රැකවරණ PIN එකක් සාදන්න',
-        'பராமரிப்பாளர் PIN உருவாக்கு',
+        'Custom PIN එකක් හදන්න',
+        'Custom PIN உருவாக்கு',
       );
 
   String get switchToCustomPin => _pick(
         'Switch to caregiver PIN',
-        'රැකවරණ PIN වෙත මාරු වන්න',
-        'பராமரிப்பாளர் PIN க்கு மாறு',
+        'Custom PIN එකට මාරු වෙන්න',
+        'Custom PIN-க்கு மாற',
       );
 
   String get createCustomPinDesc => _pick(
         'Simple 4-digit app PIN. No phone lock required.',
-        'සරල අංක 4ක යෙදුම් PIN එකක්. දුරකථන අගුල අවශ්‍ය නොවේ.',
-        'எளிய 4-இலக்க செயலி PIN. தொலைபேசி பூட்டு தேவையில்லை.',
+        'අංක 4ක PIN එකක්. Phone Lock එකක් අවශ්‍ය නැහැ.',
+        '4 இலக்க PIN. Phone Lock தேவையில்லை.',
       );
 
   String get accidentalProtectionNote => _pick(
         'For accidental-change protection, not high-security access control.',
-        'මෙය අහම්බෙන් වෙනස්වීම් වැළැක්වීම සඳහා මිස ඉහළ ආරක්ෂක පාලනයක් නොවේ.',
-        'இது தற்செயலான மாற்றங்களைத் தடுக்க மட்டுமே, உயர்ந்த பாதுகாப்புக் கட்டுப்பாடு அல்ல.',
+        'මෙය අහම්බෙන් වෙනස්වීම් වැළැක්වීමට මිස High-Security Lock එකක් නෙවෙයි.',
+        'இது தற்செயலான மாற்றங்களைத் தடுக்க மட்டுமே, High-Security Lock அல்ல.',
       );
 
   String get noScreenLockTitle =>
-      _pick('No screen lock set', 'තිර අගුලක් සකසා නැත', 'திரை பூட்டு அமைக்கப்படவில்லை');
+      _pick('No screen lock set', 'Phone Screen Lock එකක් නැහැ', 'Phone Screen Lock இல்லை');
 
   String get noScreenLockBody => _pick(
         'This device does not have a secure screen lock. Set one up or choose an app PIN.',
-        'මෙම උපාංගයේ ආරක්ෂිත තිර අගුලක් නොමැත. එකක් සකසන්න හෝ යෙදුම් PIN එකක් තෝරන්න.',
-        'இந்தச் சாதனத்தில் பாதுகாப்பான திரை பூட்டு இல்லை. ஒன்றை அமைக்கவும் அல்லது செயலி PIN ஐத் தேர்ந்தெடுக்கவும்.',
+        'මේ Phone එකේ Screen Lock එකක් දාලා නැහැ. එකක් දාන්න හෝ App PIN එකක් තෝරන්න.',
+        'இந்த Phone-ல் Screen Lock இல்லை. ஒன்றை அமைக்கவும் அல்லது App PIN தேர்வு செய்யவும்.',
       );
 
   String get setUpScreenLock =>
-      _pick('Set up screen lock', 'තිර අගුල සකසන්න', 'திரை பூட்டை அமை');
+      _pick('Set up screen lock', 'Screen Lock එකක් දාන්න', 'Screen Lock அமை');
 
   String get openAndroidSecurity => _pick(
         'Open Android security settings.',
-        'Android ආරක්ෂක සැකසුම් විවෘත කරන්න.',
-        'Android பாதுகாப்பு அமைப்புகளைத் திற.',
+        'Android Security Settings Open කරන්න.',
+        'Android Security Settings திற.',
       );
 
   String get useAppPinInstead => _pick(
       'Use app PIN instead',
-      'ඒ වෙනුවට යෙදුම් PIN භාවිතා කරන්න',
-      'அதற்குப் பதிலாக செயலி PIN பயன்படுத்து');
+      'ඒ වෙනුවට App PIN දාන්න',
+      'அதற்குப் பதிலாக App PIN பயன்படுத்து');
 
   String get useAppPinInsteadDesc => _pick(
         'Create your own 4-digit PIN without a phone lock.',
-        'දුරකථන අගුලක් නොමැතිව ඔබේම අංක 4ක PIN එකක් සාදන්න.',
-        'தொலைபேசி பூட்டு இல்லாமல் 4-இலக்க PIN ஐ உருவாக்கவும்.',
+        'Phone Lock නැතුව අංක 4ක PIN එකක් හදන්න.',
+        'Phone Lock இல்லாமல் 4 இலக்க PIN உருவாக்கு.',
       );
 
   String get enterPinReason => _pick(
         'Enter your Simple AAC caregiver PIN.',
-        'ඔබේ Simple AAC රැකවරණ PIN කේතය ඇතුළත් කරන්න.',
-        'உங்கள் Simple AAC பராமரிப்பாளர் PIN ஐ உள்ளிடவும்.',
+        'ඔබේ Simple AAC Caregiver PIN එක දෙන්න.',
+        'உங்கள் Simple AAC Caregiver PIN-ஐ உள்ளிடவும்.',
       );
 
   String get legacyPinNotice => _pick(
         'Previous app default PIN was 1234 (not your phone PIN). Replace it with your own PIN or switch to screen lock.',
-        'පෙර යෙදුම් පෙරනිමි PIN එක 1234 විය (ඔබේ දුරකථන PIN එක නොවේ). ඔබේම PIN එකක් හෝ තිර අගුලක් භාවිතා කරන්න.',
-        'முந்தைய இயல்புநிலை செயலி PIN 1234 ஆகும் (உங்கள் தொலைபேசி PIN அல்ல). உங்கள் சொந்த PIN அல்லது திரை பூட்டிற்கு மாற்றவும்.',
+        'කලින් App එකේ Default PIN එක 1234 (Phone PIN එක නෙවෙයි). ඔබේම PIN එකක් දාන්න හෝ Screen Lock එකට මාරු වෙන්න.',
+        'பழைய Default App PIN 1234 (உங்கள் Phone PIN அல்ல). புதிய PIN அல்லது Screen Lock-க்கு மாறவும்.',
       );
 
-  String get unlock => _pick('Unlock', 'අගුළු හරින්න', 'திற');
-  String get cancel => _pick('Cancel', 'අවලංගු කරන්න', 'ரத்து செய்');
-  String get done => _pick('Done', 'අවසන්', 'முடிந்தது');
-  String get clear => _pick('Clear', 'මකන්න', 'அழி');
-  String get forgotPin => _pick('Forgot PIN?', 'PIN අමතකද?', 'PIN மறந்துவிட்டதா?');
-  String get continueLabel => _pick('Continue', 'ඉදිරියට', 'தொடரவும்');
+  String get unlock => _pick('Unlock', 'Unlock', 'Unlock');
+  String get cancel => _pick('Cancel', 'Cancel', 'Cancel');
+  String get done => _pick('Done', 'Done', 'Done');
+  String get clear => _pick('Clear', 'Clear', 'Clear');
+  String get forgotPin => _pick('Forgot PIN?', 'PIN අමතකද?', 'PIN மறந்ததா?');
+  String get continueLabel => _pick('Continue', 'Continue', 'Continue');
 
   String get manageTitle =>
-      _pick('Manage Caregiver Lock', 'රැකවරණ අගුල කළමනාකරණය', 'பராமரிப்பாளர் பூட்டை நிர்வகி');
+      _pick('Manage Caregiver Lock', 'Caregiver Lock සැකසුම්', 'Caregiver Lock Settings');
 
   String get manageSubtitle => _pick(
         'Choose how your board is protected. Changing the method does not change On/Off.',
-        'ඔබේ පුවරුව ආරක්ෂා කරන ආකාරය තෝරන්න. ක්‍රමය වෙනස් කිරීමෙන් On/Off වෙනස් නොවේ.',
-        'உங்கள் பலகை எவ்வாறு பாதுகாக்கப்படுகிறது என்பதைத் தேர்ந்தெடுக்கவும். முறையை மாற்றுவது On/Off ஐ மாற்றாது.',
+        'Board එක ආරක්ෂා කරන ක්‍රමය තෝරන්න. ක්‍රමය වෙනස් කළාට Lock එකේ On/Off තත්ත්වය වෙනස් වෙන්නේ නැහැ.',
+        'Board-ஐப் பாதுகாக்கும் முறையைத் தேர்ந்தெடுக்கவும். முறையை மாற்றினாலும் Lock On/Off நிலை மாறாது.',
       );
 
   String get resetPinTitle =>
-      _pick('Reset caregiver PIN', 'රැකවරණ PIN යළි සකසන්න', 'பராமரிப்பாளர் PIN ஐ மீட்டமை');
+      _pick('Reset caregiver PIN', 'Caregiver PIN Reset කරන්න', 'Caregiver PIN Reset செய்');
 
   String get resetPinBody => _pick(
         'Reset your caregiver PIN using your device screen lock. Your cards and recordings will not be deleted.',
-        'ඔබේ උපාංගයේ තිර අගුල භාවිතයෙන් රැකවරණ PIN යළි සකසන්න. ඔබේ කාඩ්පත් සහ හඬපට මකා නොදැමේ.',
-        'உங்கள் சாதன திரை பூட்டைப் பயன்படுத்தி பராமரிப்பாளர் PIN ஐ மீட்டமைக்கவும். உங்கள் அட்டைகளும் பதிவுகளும் அழிக்கப்படாது.',
+        'Phone Screen Lock එක භාවිතා කරලා Caregiver PIN එක Reset කරන්න. ඔබේ කාඩ් සහ Voice Record මැකෙන්නේ නැහැ.',
+        'Phone Screen Lock மூலம் Caregiver PIN-ஐ Reset செய்யவும். உங்கள் Cards மற்றும் Voice Recordings அழியாது.',
       );
 
   String get resetTradeoffNote => _pick(
         'If no screen lock exists, anyone able to set and authenticate a device lock can reset the app PIN.',
-        'තිර අගුලක් නොමැති නම්, උපාංග අගුලක් සැකසිය හැකි ඕනෑම අයෙකුට යෙදුම් PIN යළි සැකසිය හැක.',
-        'திரை பூட்டு இல்லையெனில், சாதன பூட்டை அமைத்து சரிபார்க்கக்கூடிய எவரும் செயலி PIN ஐ மீட்டமைலாம்.',
+        'Phone Screen Lock එකක් නැත්නම්, Phone Lock එකක් දාලා Verify කරන්න පුළුවන් ඕනෑම කෙනෙක්ට App PIN එක Reset කරන්න පුළුවන්.',
+        'Screen Lock இல்லையெனில், Phone Lock அமைத்து சரிபார்க்கக்கூடிய எவரும் App PIN-ஐ Reset செய்யலாம்.',
       );
 
   String tooManyAttempts(int secs) => _pick(
@@ -260,30 +260,30 @@ class CaregiverLockStrings {
       _pick('Not set up yet', 'තවම සකසා නැත', 'இன்னும் அமைக்கப்படவில்லை');
 
   String get currentMethodLabel =>
-      _pick('Current method:', 'දැනට ඇති ක්‍රමය:', 'தற்போதைய முறை:');
+      _pick('Current method:', 'දැනට භාවිතා කරන ක්‍රමය:', 'தற்போதைய Lock முறை:');
 
   String get changePinTitle => _pick(
         'Change caregiver PIN',
-        'Caregiver PIN වෙනස් කරන්න',
-        'Caregiver PIN-ஐ மாற்று',
+        'PIN එක වෙනස් කරන්න',
+        'PIN மாற்ற',
       );
 
   String get changePinSubtitle => _pick(
         'Confirm your current PIN, then choose a new one.',
-        'දැනට ඇති PIN එක තහවුරු කර, අලුත් PIN එකක් තෝරන්න.',
-        'தற்போதைய PIN-ஐ உறுதிப்படுத்தி, புதிய PIN-ஐத் தேர்வு செய்யவும்.',
+        'දැනට තියෙන PIN එක දීලා අලුත් PIN එකක් හදන්න.',
+        'தற்போதைய PIN-ஐ கொடுத்து புதிய PIN உருவாக்கவும்.',
       );
 
   String get forgotOrResetPinTitle => _pick(
         'Forgot PIN? / Reset PIN',
-        'PIN අමතකද? / Reset කරන්න',
-        'PIN மறந்ததா? / Reset செய்',
+        'PIN එක අමතකද? / Reset PIN',
+        'PIN மறந்ததா? / Reset PIN',
       );
 
   String get forgotOrResetPinSubtitle => _pick(
         'Confirm your phone screen lock to reset your app PIN.',
-        'App PIN එක Reset කිරීමට Phone Screen Lock තහවුරු කරන්න.',
-        'App PIN-ஐ Reset செய்ய Phone Screen Lock-ஐ உறுதிப்படுத்தவும்.',
+        'Phone Screen Lock එක භාවිතා කරලා App PIN එක Reset කරන්න.',
+        'Phone Screen Lock மூலம் App PIN-ஐ Reset செய்ய.',
       );
 
   String get offScreenLockSaved => _pick(
