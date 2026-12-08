@@ -4183,21 +4183,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       );
       if (!allowed || !mounted) return;
     }
+    final s = AppStrings.current;
     showDialog(
       context: context,
       builder: (context) => ResponsiveScrollDialog(
-        title: const StyledDialogHeader(
+        title: StyledDialogHeader(
           icon: Icons.backup_rounded,
-          title: 'Export Backup',
-          subtitle: 'Save cards, photos & voices cleanly',
+          title: s.t('backup.export.title'),
+          subtitle: s.t('backup.export.subtitle'),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             DialogOptionTile(
               icon: Icons.folder_rounded,
-              title: 'App Folder',
-              subtitle: 'Save locally inside app storage',
+              title: s.t('backup.appFolder'),
+              subtitle: s.t('backup.appFolder.exportSubtitle'),
               onTap: () async {
                 Navigator.pop(context);
                 await _backupToAppDocsZip();
@@ -4205,8 +4206,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
             DialogOptionTile(
               icon: Icons.download_rounded,
-              title: 'Downloads',
-              subtitle: 'Save Simple AAC backup (.zip) to Downloads',
+              title: s.t('backup.downloads'),
+              subtitle: s.t('backup.downloads.subtitle'),
               onTap: () async {
                 Navigator.pop(context);
                 await _backupToDownloads();
@@ -4214,8 +4215,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
             DialogOptionTile(
               icon: Icons.share_rounded,
-              title: 'Share Backup',
-              subtitle: 'Send zip via messaging or Drive',
+              title: s.t('backup.shareBackup'),
+              subtitle: s.t('backup.shareBackup.subtitle'),
               onTap: () async {
                 Navigator.pop(context);
                 await _backupAndShare();
@@ -4224,8 +4225,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             if (NearbySharingService.isSupportedPlatform)
               DialogOptionTile(
                 icon: Icons.wifi_tethering_rounded,
-                title: 'Share Nearby',
-                subtitle: 'Send directly to another phone offline',
+                title: s.t('backup.shareNearby'),
+                subtitle: s.t('backup.shareNearby.subtitle'),
                 onTap: () async {
                   Navigator.pop(context);
                   await _backupAndShareNearby();
@@ -4236,7 +4237,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: Text(s.t('common.cancel')),
           ),
         ],
       ),
@@ -4259,21 +4260,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           await File('${docsDir.path}/aac_pre_restore_backup.zip').exists();
     } catch (_) {}
     if (!mounted) return;
+    final s = AppStrings.current;
     showDialog(
       context: context,
       builder: (context) => ResponsiveScrollDialog(
-        title: const StyledDialogHeader(
+        title: StyledDialogHeader(
           icon: Icons.restore_page_rounded,
-          title: 'Import Restore',
-          subtitle: 'Restore board & media from zip',
+          title: s.t('backup.import.dialogTitle'),
+          subtitle: s.t('backup.import.dialogSubtitle'),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             DialogOptionTile(
               icon: Icons.folder_rounded,
-              title: 'App Folder',
-              subtitle: 'Restore from saved local zip',
+              title: s.t('backup.appFolder'),
+              subtitle: s.t('backup.appFolder.importSubtitle'),
               onTap: () async {
                 Navigator.pop(context);
                 await _restoreFromAppDocsZip();
@@ -4281,8 +4283,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
             DialogOptionTile(
               icon: Icons.file_open_rounded,
-              title: 'Pick Backup File',
-              subtitle: 'Browse zip file from device',
+              title: s.t('backup.pickFile'),
+              subtitle: s.t('backup.pickFile.subtitle'),
               onTap: () async {
                 Navigator.pop(context);
                 await _restoreFromPickedFile();
@@ -4291,8 +4293,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             if (hasSafetySnapshot)
               DialogOptionTile(
                 icon: Icons.health_and_safety_rounded,
-                title: 'Pre-Restore Safety Snapshot',
-                subtitle: 'Recover board saved before last restore',
+                title: s.t('backup.safetySnapshot'),
+                subtitle: s.t('backup.safetySnapshot.subtitle'),
                 onTap: () async {
                   Navigator.pop(context);
                   await _restoreFromSafetySnapshot();
@@ -4303,7 +4305,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: Text(s.t('common.cancel')),
           ),
         ],
       ),

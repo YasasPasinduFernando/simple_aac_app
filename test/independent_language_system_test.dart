@@ -10,6 +10,7 @@ import 'package:simple_aac_app/utils/card_search_strings.dart';
 import 'package:simple_aac_app/widgets/color_vision_dialog.dart';
 import 'package:simple_aac_app/widgets/home_drawer.dart';
 import 'package:simple_aac_app/widgets/personalize_setup_dialog.dart';
+import 'package:simple_aac_app/widgets/select_grid_size_dialog.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -522,6 +523,41 @@ void main() {
                     'Unexpected codepoint U+${rune.toRadixString(16)} in $locale/$key');
           }
         }
+      }
+    });
+
+    testWidgets(
+        'SelectGridSizeDialog localizes in Sinhala and Tamil with compact single-line action buttons',
+        (tester) async {
+      for (final lang in ['si', 'ta']) {
+        AppLocalization.setForTesting(appLanguage: lang, boardLanguage: 'en');
+        final s = AppStrings.of(lang);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey('grid_dialog_test_$lang'),
+            home: Scaffold(
+              body: SelectGridSizeDialog(
+                currentColumns: 2,
+                cards: const [],
+                currentLanguage: 'en',
+                cardTextScale: 1.0,
+                cardTextColor: 0xFF000000,
+                onApply: (_) {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(s.t('grid.columnsPerRow')), findsOneWidget);
+        expect(
+            find.text(s.t('grid.selectedColumnsPlural', {'count': '2'})),
+            findsOneWidget);
+        expect(find.text(s.t('grid.swipeHint')), findsOneWidget);
+        expect(find.text('Cancel'), findsOneWidget);
+        expect(find.text('Reset'), findsOneWidget);
+        expect(find.text('Apply'), findsOneWidget);
       }
     });
   });

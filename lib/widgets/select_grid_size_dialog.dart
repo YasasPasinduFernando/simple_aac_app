@@ -252,7 +252,7 @@ class _SelectGridSizeDialogState extends State<SelectGridSizeDialog> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Columns per row',
+                        AppStrings.current.t('grid.columnsPerRow'),
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
@@ -431,7 +431,12 @@ class _SelectGridSizeDialogState extends State<SelectGridSizeDialog> {
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      '$_tempColumns ${_tempColumns == 1 ? "column" : "columns"} selected',
+                      _tempColumns == 1
+                          ? AppStrings.current.t('grid.selectedColumnsSingular')
+                          : AppStrings.current.t(
+                              'grid.selectedColumnsPlural',
+                              {'count': '$_tempColumns'},
+                            ),
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -467,7 +472,7 @@ class _SelectGridSizeDialogState extends State<SelectGridSizeDialog> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'On smaller screens, swipe to see more cards.',
+                              AppStrings.current.t('grid.swipeHint'),
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
@@ -476,7 +481,7 @@ class _SelectGridSizeDialogState extends State<SelectGridSizeDialog> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'You can type a number up to 30.',
+                              AppStrings.current.t('grid.maxHint'),
                               style: TextStyle(
                                 fontSize: 11.5,
                                 color: isDark ? Colors.white70 : const Color(0xFF64748B),
@@ -506,11 +511,17 @@ class _SelectGridSizeDialogState extends State<SelectGridSizeDialog> {
                           ),
                         ),
                         onPressed: () => Navigator.of(context).pop(),
-                        child: Text(
-                          AppStrings.current.t('common.cancel'),
-                          style: TextStyle(
-                            color: isDark ? Colors.white : const Color(0xFF334155),
-                            fontWeight: FontWeight.w700,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            AppStrings.current.t('common.cancel'),
+                            maxLines: 1,
+                            softWrap: false,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: isDark ? Colors.white : const Color(0xFF334155),
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ),
@@ -529,11 +540,17 @@ class _SelectGridSizeDialogState extends State<SelectGridSizeDialog> {
                           ),
                         ),
                         onPressed: () => _updateColumns(2),
-                        child: Text(
-                          AppStrings.current.t('common.reset'),
-                          style: TextStyle(
-                            color: isDark ? Colors.white : const Color(0xFF334155),
-                            fontWeight: FontWeight.w700,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            AppStrings.current.t('common.reset'),
+                            maxLines: 1,
+                            softWrap: false,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: isDark ? Colors.white : const Color(0xFF334155),
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ),
@@ -550,11 +567,17 @@ class _SelectGridSizeDialogState extends State<SelectGridSizeDialog> {
                           ),
                         ),
                         onPressed: _handleApply,
-                        child: Text(
-                          AppStrings.current.t('common.apply'),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            AppStrings.current.t('common.apply'),
+                            maxLines: 1,
+                            softWrap: false,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ),
